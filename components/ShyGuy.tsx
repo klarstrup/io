@@ -32,11 +32,12 @@ export function ShyGuy({
       inView &&
       typeof document !== "undefined" &&
       document.visibilityState === "visible" &&
-      (!requireScroll ||
-        !lastScrolledTimestampRef.current ||
-        // The user must have scrolled within the last 100ms to consider the element "seen",
-        // this is to avoid onSeen happening because of changes to the page unrelated to interaction with the user
-        Date.now() - lastScrolledTimestampRef.current < 100)
+      (requireScroll
+        ? lastScrolledTimestampRef.current &&
+          // The user must have scrolled within the last 100ms to consider the element "seen",
+          // this is to avoid onSeen happening because of changes to the page unrelated to interaction with the user
+          Date.now() - lastScrolledTimestampRef.current < 100
+        : true)
     ) {
       const prom = onSeen();
       if (prom && prom instanceof Promise) {
