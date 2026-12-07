@@ -1,19 +1,18 @@
 import { TZDate } from "@date-fns/tz";
-import { expect, test } from "bun:test";
-import { describe } from "node:test";
+import { describe, expect, test } from "bun:test";
 import {
   dayStartHour,
   endOfDayButItRespectsDayStartHour,
   startOfDayButItRespectsDayStartHour,
 } from "../utils";
 
-await describe("dayStartHour", () => {
+describe("dayStartHour", () => {
   test("dayStartHour", () => {
     expect(dayStartHour).toBe(5);
   });
 });
 
-await describe("startOfDayButItRespectsDayStartHour", () => {
+describe("startOfDayButItRespectsDayStartHour", () => {
   test("startOfDayButItRespectsDayStartHour", () => {
     expect(
       startOfDayButItRespectsDayStartHour(
@@ -142,7 +141,7 @@ await describe("startOfDayButItRespectsDayStartHour", () => {
   });
 });
 
-await describe("endOfDayButItRespectsDayStartHour", () => {
+describe("endOfDayButItRespectsDayStartHour", () => {
   test("endOfDayButItRespectsDayStartHour", () => {
     expect(
       endOfDayButItRespectsDayStartHour(
