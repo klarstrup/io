@@ -4,18 +4,25 @@ import { useApolloNetworkStatus } from "../ApolloWrapper";
 
 export default function LoadingIndicator() {
   const networkStatus = useApolloNetworkStatus();
+  const isLoading =
+    networkStatus.numPendingQueries > 0 ||
+    networkStatus.numPendingMutations > 0;
 
   // Don't return early because I want the div to be animating continuously,
   // so it doesn't jump back to 0 rotation when the network status changes.
-  // Instead, conditionally render the hourglass inside the div.
+  // Instead, conditionally render the hourglass inside the div. The animation
+  // is paused while nothing loads, as running it costs a style recalculation
+  // every frame, and resumes from where it was.
 
   return (
     <div className="pointer-events-none fixed top-4 right-4 z-200 flex items-center justify-center p-4">
-      <span className="animate-spin text-4xl">
-        {networkStatus.numPendingQueries === 0 &&
-        networkStatus.numPendingMutations === 0
-          ? null
-          : "⏳"}
+      <span
+        className={
+          "animate-spin text-4xl" +
+          (isLoading ? "" : " [animation-play-state:paused]")
+        }
+      >
+        {isLoading ? "⏳" : null}
       </span>
     </div>
   );
