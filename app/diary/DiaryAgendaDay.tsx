@@ -88,10 +88,17 @@ export const UserJournalEntriesDocument = graphql(`
     $before: String
     $on: String
     $type: String
+    $includeSpanning: Boolean
   ) {
     user {
       id
-      journalEntries(after: $after, before: $before, on: $on, type: $type) {
+      journalEntries(
+        after: $after
+        before: $before
+        on: $on
+        type: $type
+        includeSpanning: $includeSpanning
+      ) {
         __typename
         pageInfo {
           hasNextPage
@@ -888,6 +895,8 @@ export function DiaryAgendaDay({
                   before:
                     data?.user?.journalEntries.pageInfo.startCursor ||
                     undefined,
+                  // The already-loaded range covers anything spanning this one
+                  includeSpanning: false,
                 },
                 updateQuery(previousData, { fetchMoreResult }) {
                   if (!fetchMoreResult?.user?.journalEntries)
@@ -999,6 +1008,8 @@ export function DiaryAgendaDay({
                       ),
                     ),
                   ),
+                  // The already-loaded range covers anything spanning this one
+                  includeSpanning: false,
                 },
                 updateQuery(previousData, { fetchMoreResult }) {
                   if (!fetchMoreResult?.user?.journalEntries)

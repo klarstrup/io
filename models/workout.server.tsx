@@ -1,7 +1,10 @@
 import {
   addHours,
   addQuarters,
+  type Interval,
+  isBefore,
   isFuture,
+  isWithinInterval,
   max,
   subDays,
   subMonths,
@@ -288,10 +291,21 @@ interface GetNextSetsDoc {
 export async function* getNextSets(
   userId: string,
   exerciseSchedules: ITodoScheduleWithExerciseProgram[],
-  { asOf }: { asOf?: Date | null } = {},
+  {
+    asOf,
+    interval,
+  }: {
+    asOf?: Date | null;
+    /** Only yield next sets due within this interval */
+    interval?: Interval | null;
+  } = {},
 ) {
   const enabled = exerciseSchedules.filter((s) => s.enabled);
   if (enabled.length === 0) return [];
+
+  // dueOn is never earlier than now (see computeNextSetFromWorkout), so an
+  // interval entirely in the past can't contain any and the queries can be skipped
+  if (interval && isBefore(interval.end, new Date())) return [];
 
   const enabledExerciseIds = Array.from(
     new Set(enabled.map((s) => s.exerciseProgram.exerciseId)),
@@ -386,7 +400,10 @@ export async function* getNextSets(
           ? firstSuccessfulByScheduleId.get(schedule.id)
           : undefined) ??
         mostRecentByExerciseId.get(schedule.exerciseProgram.exerciseId);
-      yield computeNextSetFromWorkout(workout ?? null, schedule);
+      const nextSet = computeNextSetFromWorkout(workout ?? null, schedule);
+      if (interval && !isWithinInterval(nextSet.dueOn, interval)) continue;
+
+      yield nextSet;
     }
   }
 }

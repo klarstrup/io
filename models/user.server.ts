@@ -32,6 +32,7 @@ import {
   getURLsFromString,
   getUserIcalEventsBetween,
   getUserIcalTodosBetween,
+  type IcalBetweenOptions,
   IcalEvents,
 } from "../sources/ical.server";
 import { MeyersMenus } from "../sources/meyers.server";
@@ -98,6 +99,7 @@ export const getUserJournalEntries = async (
   fromDay: Date,
   toDay: Date,
   typeFilter?: JournalEntryType | null,
+  { includeSpanning = true }: IcalBetweenOptions = {},
 ) => {
   const now = new Date();
   const interval = {
@@ -123,12 +125,14 @@ export const getUserJournalEntries = async (
         hasNextPage = true;
         hasPreviousPage = true;
         promises.push(
-          Array.fromAsync(getUserIcalTodosBetween(userId, interval), (todo) =>
-            entries.push({
-              ...todo,
-              id: todo.uid,
-              __typename: "Todo",
-            } satisfies GQTodo),
+          Array.fromAsync(
+            getUserIcalTodosBetween(userId, interval, { includeSpanning }),
+            (todo) =>
+              entries.push({
+                ...todo,
+                id: todo.uid,
+                __typename: "Todo",
+              } satisfies GQTodo),
           ),
         );
         break;
@@ -137,7 +141,7 @@ export const getUserJournalEntries = async (
         hasPreviousPage = true;
         promises.push(
           Array.fromAsync(
-            getUserIcalEventsBetween(userId, interval),
+            getUserIcalEventsBetween(userId, interval, { includeSpanning }),
             (event) => {
               const ioDeclined =
                 (event.attendee &&
@@ -252,15 +256,13 @@ export const getUserJournalEntries = async (
           Array.fromAsync(
             getNextSets(
               userId,
-              ((await authUser())?.todoSchedules || []).filter(
+              (user.todoSchedules || []).filter(
                 (schedule): schedule is ITodoScheduleWithExerciseProgram =>
                   Boolean(schedule.exerciseProgram),
               ),
+              { interval },
             ),
             (nextSet) => {
-              // Todo: Bake this into getNextSets instead of filtering here
-              if (!isWithinInterval(nextSet.dueOn, interval)) return;
-
               entries.push({
                 ...nextSet,
                 __typename: "NextSet",

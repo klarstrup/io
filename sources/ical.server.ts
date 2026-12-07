@@ -30,9 +30,22 @@ export const getURLsFromString = (str: string) => {
       .map((url) => url.replace(/<\/a>$/, "")) || []
   );
 };
+export interface IcalBetweenOptions {
+  /**
+   * Include entries that span the entire interval: events that start before
+   * and end after it, and incomplete todos that were due before it.
+   *
+   * Pass `false` when paginating into a range adjacent to one that has already
+   * been fetched: anything spanning the new range also crosses into the
+   * already-fetched range, so it was returned by that earlier query.
+   */
+  includeSpanning?: boolean;
+}
+
 export async function* getUserIcalEventsBetween(
   userId: string,
   interval: Interval<Date, Date> | Interval<TZDate, TZDate>,
+  { includeSpanning = true }: IcalBetweenOptions = {},
 ) {
   const user = await authUser();
   if (!user?.id || userId !== user.id) throw new Error("Unauthorized");
@@ -42,7 +55,9 @@ export async function* getUserIcalEventsBetween(
     $or: [
       { start: { $gte: interval.start, $lte: interval.end } },
       { end: { $gte: interval.start, $lte: interval.end } },
-      { start: { $lte: interval.start }, end: { $gte: interval.end } },
+      ...(includeSpanning
+        ? [{ start: { $lte: interval.start }, end: { $gte: interval.end } }]
+        : []),
     ],
   } satisfies FilterOperators<Omit<VEvent, "recurrences">>;
 
@@ -228,20 +243,26 @@ export async function* getUserIcalEventsBetween(
 export async function* getUserIcalTodosBetween(
   userId: string,
   interval?: Interval<Date, Date> | Interval<TZDate, TZDate> | null,
+  { includeSpanning = true }: IcalBetweenOptions = {},
 ) {
   const { start, end } = interval || {};
   const user = await authUser();
   if (!user || userId !== user.id) throw new Error("Unauthorized");
+
+  // Incomplete todos due before the interval are still open, so they span it
+  const openDateRange = includeSpanning
+    ? { $lte: end }
+    : { $gte: start, $lte: end };
 
   // Sadly we can't select the date range from the database because of recurrence logic
   const dateSelector =
     start && end
       ? {
           $or: [
-            { start: { $lte: end }, completed: { $exists: false } },
-            { start: { $lte: end }, completed: null },
-            { due: { $lte: end }, completed: { $exists: false } },
-            { due: { $lte: end }, completed: null },
+            { start: openDateRange, completed: { $exists: false } },
+            { start: openDateRange, completed: null },
+            { due: openDateRange, completed: { $exists: false } },
+            { due: openDateRange, completed: null },
             { completed: { $gte: start, $lte: end } },
           ],
         }

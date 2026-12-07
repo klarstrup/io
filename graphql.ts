@@ -214,7 +214,9 @@ export const resolvers: GQResolvers<
       }
 
       const { entries, hasNextPage, hasPreviousPage } =
-        await getUserJournalEntries(parent.id, after, before, type);
+        await getUserJournalEntries(parent.id, after, before, type, {
+          includeSpanning: args.includeSpanning ?? true,
+        });
 
       return {
         __typename: "JournalEntriesConnection",
@@ -1794,6 +1796,11 @@ export const typeDefs = gql`
       before: String
       on: String
       type: String
+      """
+      Include entries spanning the whole range (ongoing events, overdue open todos).
+      Set to false when paginating into a range adjacent to an already fetched one.
+      """
+      includeSpanning: Boolean = true
     ): JournalEntriesConnection!
     todos(interval: IntervalInput): [Todo!]
     events(interval: IntervalInput!): [Event!]

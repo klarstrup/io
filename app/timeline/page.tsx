@@ -489,6 +489,8 @@ export default function TimelinePage({
                       ),
                     ),
                     before: startCursor,
+                    // The already-loaded range covers anything spanning this one
+                    includeSpanning: false,
                   },
                   updateQuery(previousData, { fetchMoreResult }) {
                     if (!fetchMoreResult?.user?.journalEntries)
@@ -590,6 +592,8 @@ export default function TimelinePage({
                         addDays(stringToDate(endCursor), entryType ? 30 : 4),
                       ),
                     ),
+                    // The already-loaded range covers anything spanning this one
+                    includeSpanning: false,
                   },
                   updateQuery(previousData, { fetchMoreResult }) {
                     if (!fetchMoreResult?.user?.journalEntries)
