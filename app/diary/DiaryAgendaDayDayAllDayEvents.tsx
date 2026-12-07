@@ -3,7 +3,7 @@ import {
   faBirthdayCake,
   faExternalLink,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import { differenceInDays, isBefore, isPast } from "date-fns";
 import { use, useMemo, type ReactElement } from "react";
 import { browser } from "react-dom";

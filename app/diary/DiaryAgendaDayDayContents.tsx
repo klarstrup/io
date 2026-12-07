@@ -5,7 +5,7 @@ import {
   faBoxesPacking,
   faExternalLink,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import {
   differenceInDays,
   isBefore,

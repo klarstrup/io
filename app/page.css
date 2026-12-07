@@ -315,3 +315,21 @@ textarea:disabled {
     transform: rotate(1turn);
   }
 }
+
+/* Icons (components/FontAwesomeIcon.tsx), styled as FontAwesome's own CSS had them */
+.svg-inline--fa {
+  box-sizing: content-box;
+  display: var(--fa-display, inline-block);
+  height: 1em;
+  overflow: visible;
+  vertical-align: -0.125em;
+  width: var(--fa-width, 1.25em);
+}
+.fa-lg {
+  font-size: calc(20 / 16 * 1em);
+  line-height: calc(1 / 20 * 1em);
+  vertical-align: calc((6 / 20 - 0.375) * 1em);
+}
+.svg-inline--fa.fa-lg {
+  vertical-align: -0.2em;
+}

@@ -1,7 +1,7 @@
 "use client";
 import { useApolloClient } from "@apollo/client/react";
 import { faTimes } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "./FontAwesomeIcon";
 import { useRouter } from "next/navigation";
 import { ComponentType, useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";

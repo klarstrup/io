@@ -1,5 +1,5 @@
 import { faExternalLink, faUtensils } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import { GQMeal } from "../../graphql.generated/graphql";
 import { cotemporality } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";

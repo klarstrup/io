@@ -15,7 +15,7 @@ import {
   faTooth,
   faUtensils,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import {
   differenceInDays,
   intervalToDuration,
