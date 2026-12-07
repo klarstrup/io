@@ -7,6 +7,7 @@ import Backdrop from "./Backdrop";
 import { BackdropImage } from "./BackdropImage";
 import { backdropPlaceholder } from "./backdropPlaceholder";
 import LoadingIndicator from "./LoadingIndicator";
+import { ServiceWorkerRegistration } from "./ServiceWorkerRegistration";
 import "./page.css";
 
 export const metadata = {
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </>
           )}
           <Analytics />
+          <ServiceWorkerRegistration />
         </ApolloWrapper>
         <div id="modal-root" />
       </body>

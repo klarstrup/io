@@ -1,7 +1,5 @@
-import { withSerwist } from "@serwist/turbopack";
-
 /** @type {import('next').NextConfig} */
-const nextConfig = withSerwist({
+const nextConfig = {
   experimental: {
     turbopackRustReactCompiler: true,
     turbopackGc: true,
@@ -20,6 +18,17 @@ const nextConfig = withSerwist({
   typescript: { ignoreBuildErrors: true },
   staticPageGenerationTimeout: 600,
   rewrites: () => [{ source: "/cv", destination: "/cv.pdf" }],
+  headers: () => [
+    {
+      // public/serwist/sw.js controls the whole site, and browsers must always
+      // check it for updates
+      source: "/serwist/sw.js",
+      headers: [
+        { key: "Service-Worker-Allowed", value: "/" },
+        { key: "Cache-Control", value: "no-cache" },
+      ],
+    },
+  ],
   redirects: () => [{ source: "/", destination: "/diary", permanent: false }],
   images: {
     remotePatterns: [
@@ -27,6 +36,6 @@ const nextConfig = withSerwist({
       { protocol: "https", hostname: "shared.akamai.steamstatic.com" },
     ],
   },
-});
+};
 
 export default nextConfig;
