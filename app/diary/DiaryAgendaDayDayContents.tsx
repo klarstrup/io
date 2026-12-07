@@ -347,7 +347,6 @@ export function DiaryAgendaDayDayContents({
             key={entryId}
             className={roundednessClassName}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
-            now={now}
             timeZone={timeZone}
           />,
         );

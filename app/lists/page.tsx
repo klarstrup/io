@@ -69,12 +69,7 @@ export default function ListPage() {
         }
       >
         {todos.map((todo) => (
-          <DiaryAgendaDayTodo
-            todo={todo}
-            key={todo.id}
-            now={now}
-            timeZone={timeZone}
-          />
+          <DiaryAgendaDayTodo todo={todo} key={todo.id} timeZone={timeZone} />
         ))}
         {dataState !== "complete" ? (
           <div className="min-h-8">Loading...</div>
@@ -93,12 +88,7 @@ export default function ListPage() {
           }
         >
           {backlogTodos.map((todo) => (
-            <DiaryAgendaDayTodo
-              todo={todo}
-              key={todo.id}
-              now={now}
-              timeZone={timeZone}
-            />
+            <DiaryAgendaDayTodo todo={todo} key={todo.id} timeZone={timeZone} />
           ))}
         </FieldSetY>
       )}
@@ -112,12 +102,7 @@ export default function ListPage() {
           }
         >
           {todones.map((todo) => (
-            <DiaryAgendaDayTodo
-              todo={todo}
-              key={todo.id}
-              now={now}
-              timeZone={timeZone}
-            />
+            <DiaryAgendaDayTodo todo={todo} key={todo.id} timeZone={timeZone} />
           ))}
         </FieldSetY>
       )}

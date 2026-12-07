@@ -5,7 +5,7 @@ import { getDayOfYear } from "date-fns";
 import { useMemo, useState } from "react";
 import { FieldSetY } from "../../components/FieldSet";
 import { DiaryAgendaDayDayBacklogTodosDocument } from "../../graphql.generated/graphql";
-import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
+import { useVisibilityAwarePollInterval } from "../../hooks";
 import { DEFAULT_TIMEZONE, shuffle } from "../../utils";
 import { DiaryAgendaDayTodo } from "../diary/DiaryAgendaDayTodo";
 
@@ -36,7 +36,6 @@ export default function DiaryAgendaDayDayBacklog({
   const { data } = useQuery(DiaryAgendaDayDayBacklogTodosDocument, {
     pollInterval,
   });
-  const now = useNow(60 * 1000);
   const startDay = getDayOfYear(dayRange.start);
 
   const calendarTodos = data?.user?.todos;
@@ -66,7 +65,6 @@ export default function DiaryAgendaDayDayBacklog({
           <DiaryAgendaDayTodo
             todo={todo}
             key={todo.id}
-            now={now}
             className={"inline-flex"}
             timeZone={timeZone}
             backlog

@@ -34,14 +34,12 @@ gql`
 export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   todo,
   cotemporalityOfSurroundingEvent,
-  now,
   className,
   backlog,
   timeZone,
 }: {
   todo: GQTodo;
   cotemporalityOfSurroundingEvent?: "past" | "current" | "future" | null;
-  now: Date;
   className?: string;
   backlog?: boolean;
   timeZone: string;
@@ -129,19 +127,20 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         },
       });
     } else {
+      const completed = subSeconds(new Date(), 1);
       void updateTodo({
         variables: {
-          input: { id: todo.id, data: { completed: subSeconds(now, 1) } },
+          input: { id: todo.id, data: { completed } },
         },
         optimisticResponse: {
           updateTodo: {
             __typename: "UpdateTodoPayload",
-            todo: { ...omitUndefined(todo), completed: subSeconds(now, 1) },
+            todo: { ...omitUndefined(todo), completed },
           },
         },
       });
     }
-  }, [todo, updateTodo, now]);
+  }, [todo, updateTodo]);
 
   return (
     <DiaryAgendaDayEntry
@@ -261,12 +260,13 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
               <>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const completed = new Date();
                     void updateTodo({
                       variables: {
                         input: {
                           id: todo.id,
-                          data: { completed: now },
+                          data: { completed },
                         },
                       },
                       optimisticResponse: {
@@ -274,12 +274,12 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                           __typename: "UpdateTodoPayload",
                           todo: {
                             ...omitUndefined(todo),
-                            completed: now,
+                            completed,
                           },
                         },
                       },
-                    })
-                  }
+                    });
+                  }}
                   className={
                     "text-md cursor-pointer rounded-xl bg-green-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                   }
@@ -289,7 +289,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                 <button
                   type="button"
                   onClick={() => {
-                    const snoozedStart = addDays(todo.due ?? now, 1);
+                    const snoozedStart = addDays(todo.due ?? new Date(), 1);
 
                     void updateTodo({
                       variables: {
@@ -337,19 +337,20 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             ) : (
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const due = new Date();
                   void updateTodo({
                     variables: {
-                      input: { id: todo.id, data: { due: now } },
+                      input: { id: todo.id, data: { due } },
                     },
                     optimisticResponse: {
                       updateTodo: {
                         __typename: "UpdateTodoPayload",
-                        todo: { ...omitUndefined(todo), due: now },
+                        todo: { ...omitUndefined(todo), due },
                       },
                     },
-                  })
-                }
+                  });
+                }}
                 className={
                   "text-md cursor-pointer rounded-xl bg-blue-300/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                 }
@@ -359,7 +360,8 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             )}
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                const now = new Date();
                 void createTodo({
                   variables: {
                     input: {
@@ -381,8 +383,8 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                       },
                     },
                   },
-                })
-              }
+                });
+              }}
               className={
                 "text-md cursor-pointer rounded-xl bg-green-300 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
               }
