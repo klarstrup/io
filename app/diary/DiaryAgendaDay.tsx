@@ -16,7 +16,7 @@ import {
   subDays,
   subHours,
 } from "date-fns";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { noop } from "../../actions";
 import { FieldSetY } from "../../components/FieldSet";
 import { ShyGuy } from "../../components/ShyGuy";
@@ -501,6 +501,52 @@ const isEventWithinInterval = (
     event.start.getTime() - dayStartHour * 60 * 60 * 1000 &&
   interval.end.getTime() >= event.end.getTime();
 
+/**
+ * The earliest and latest time placeJournalEntry can put an entry at, or null
+ * when that depends on the current time
+ */
+const getPlacementBounds = (
+  entry: JournalEntryNode,
+): [number, number] | null => {
+  switch (entry.__typename) {
+    case "NextSet":
+      return null;
+    case "Todo":
+      return entry.completed
+        ? [entry.completed.getTime(), entry.completed.getTime()]
+        : null;
+    case "Sleep":
+      return [entry.startedAt.getTime(), entry.endedAt.getTime()];
+    case "Event":
+    case "Trip":
+      return [entry.start.getTime(), entry.end.getTime()];
+    case "Workout":
+      return [
+        entry.workedOutAt.getTime(),
+        entry.workedOutAt.getTime() + dayStartHour * 60 * 60 * 1000,
+      ];
+    case "Meal":
+      return [entry.datetime.getTime(), entry.datetime.getTime()];
+    case "Delivery":
+      return [entry.timestamp.getTime(), entry.timestamp.getTime()];
+    case "Achievement":
+      return [entry.unlockedAt.getTime(), entry.unlockedAt.getTime()];
+  }
+};
+
+// Enough to cover the day start hour and any time zone offset
+const PLACEMENT_MARGIN = 2 * 24 * 60 * 60 * 1000;
+
+/** Whether an entry can be shown on one of the days in the fetching interval */
+const canBePlacedIn = (entry: JournalEntryNode, interval: FetchingInterval) => {
+  const bounds = getPlacementBounds(entry);
+  return (
+    !bounds ||
+    (bounds[1] >= interval.start.getTime() - PLACEMENT_MARGIN &&
+      bounds[0] <= interval.end.getTime() + PLACEMENT_MARGIN)
+  );
+};
+
 /** The days an entry is shown on, before duplicates across entries are merged */
 const placeJournalEntry = (
   entry: JournalEntryNode,
@@ -712,8 +758,19 @@ export function DiaryAgendaDay({
       fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
     },
   );
-  const startCursor = data?.user?.journalEntries?.pageInfo?.startCursor;
-  const endCursor = data?.user?.journalEntries?.pageInfo?.endCursor;
+  // The days loaded during this visit. The cached connection also holds the days
+  // loaded in earlier visits (it's persisted to localStorage), so its cursors
+  // would make us render all of those on open.
+  const [loadedRange, setLoadedRange] = useState<{
+    after?: string;
+    before?: string;
+  }>(() => ({ after: variables.after, before: variables.before }));
+  const startCursor = selectedDayStart
+    ? data?.user?.journalEntries?.pageInfo?.startCursor
+    : loadedRange.after;
+  const endCursor = selectedDayStart
+    ? data?.user?.journalEntries?.pageInfo?.endCursor
+    : loadedRange.before;
 
   useInterval(() => {
     if (!loading) void refetch({ after: startCursor, before: endCursor });
@@ -808,6 +865,10 @@ export function DiaryAgendaDay({
     (previousPlacements: Placements | undefined): Placements => {
       const byEntry = new Map<JournalEntry, EntryPlacements>();
       for (const entry of userJournalEntries) {
+        // The cache can hold entries from far outside the loaded days, like the
+        // ones loaded in earlier visits, which there's no need to place
+        if (!canBePlacedIn(entry, fetchingInterval)) continue;
+
         const previous =
           previousPlacements?.timeZone === timeZone
             ? previousPlacements.byEntry.get(entry)
@@ -854,7 +915,9 @@ export function DiaryAgendaDay({
       // A todo is only shown once
       if (entry.__typename === "Todo" && placedIds.has(entry.id)) continue;
 
-      for (const placement of placements.byEntry.get(entry)!.placements) {
+      const entryPlacements = placements.byEntry.get(entry)?.placements;
+      if (!entryPlacements) continue;
+      for (const placement of entryPlacements) {
         const dayEntries = (journalEntriesByDate[placement.calName] ??= []);
         if (
           dayEntries.some((e) => isVisuallyIdenticalEvent(e, placement.entry))
@@ -1099,23 +1162,31 @@ export function DiaryAgendaDay({
                   after: dateToString(
                     startOfDay(
                       subDays(
-                        stringToDate(
-                          data?.user?.journalEntries.pageInfo.startCursor ||
-                            dateToString(new Date()),
-                        ),
+                        stringToDate(startCursor || dateToString(new Date())),
                         4,
                       ),
                     ),
                   ),
-                  before:
-                    data?.user?.journalEntries.pageInfo.startCursor ||
-                    undefined,
+                  before: startCursor || undefined,
                   // The already-loaded range covers anything spanning this one
                   includeSpanning: false,
                 },
                 updateQuery(previousData, { fetchMoreResult }) {
                   if (!fetchMoreResult?.user?.journalEntries)
                     return previousData;
+
+                  // Set here rather than after fetchMore resolves, so the wider
+                  // range renders together with the entries
+                  const loadedAfter =
+                    fetchMoreResult.user.journalEntries.pageInfo.startCursor;
+                  if (loadedAfter) {
+                    setLoadedRange((range) =>
+                      !range.after ||
+                      stringToDate(loadedAfter) < stringToDate(range.after)
+                        ? { ...range, after: loadedAfter }
+                        : range,
+                    );
+                  }
 
                   const previousNodes =
                     previousData.user?.journalEntries.nodes || [];
@@ -1200,22 +1271,12 @@ export function DiaryAgendaDay({
               return fetchMore({
                 variables: {
                   after: dateToString(
-                    new Date(
-                      data?.user?.journalEntries.pageInfo.endCursor
-                        ? stringToDate(
-                            data.user.journalEntries.pageInfo.endCursor,
-                          )
-                        : new Date(),
-                    ),
+                    new Date(endCursor ? stringToDate(endCursor) : new Date()),
                   ),
                   before: dateToString(
                     endOfDayButItRespectsDayStartHour(
                       addDays(
-                        data?.user?.journalEntries.pageInfo.endCursor
-                          ? stringToDate(
-                              data.user.journalEntries.pageInfo.endCursor,
-                            )
-                          : new Date(),
+                        endCursor ? stringToDate(endCursor) : new Date(),
                         4,
                       ),
                     ),
@@ -1226,6 +1287,19 @@ export function DiaryAgendaDay({
                 updateQuery(previousData, { fetchMoreResult }) {
                   if (!fetchMoreResult?.user?.journalEntries)
                     return previousData;
+
+                  // Set here rather than after fetchMore resolves, so the wider
+                  // range renders together with the entries
+                  const loadedBefore =
+                    fetchMoreResult.user.journalEntries.pageInfo.endCursor;
+                  if (loadedBefore) {
+                    setLoadedRange((range) =>
+                      !range.before ||
+                      stringToDate(loadedBefore) > stringToDate(range.before)
+                        ? { ...range, before: loadedBefore }
+                        : range,
+                    );
+                  }
 
                   const previousNodes =
                     previousData.user?.journalEntries.nodes || [];
