@@ -1,0 +1,116 @@
+import { useEffect, useEffectEvent, useState } from "react";
+
+const USER_INPUT_EVENTS = [
+  "wheel",
+  "touchstart",
+  "pointerdown",
+  "keydown",
+] as const;
+
+/**
+ * Infinite-scroll trigger for one end of a list: attach the returned ref to an
+ * element at that end. It loads while the element is within `margin` of the
+ * viewport (in either axis, so it works for vertical and horizontal lists), so
+ * content loads ahead of the user instead of when they reach the end. After each
+ * load it checks again, and keeps loading one page at a time until the end is
+ * out of range.
+ *
+ * Nothing loads before the user first interacts with the page, so opening it
+ * only costs the initial range.
+ *
+ * @param load Starts a load and returns its promise, or null when it can't
+ * start right now, in which case it's tried again shortly.
+ */
+export function useEdgeLoader(
+  load: () => Promise<unknown> | null,
+  {
+    enabled = true,
+    margin = "150%",
+  }: {
+    enabled?: boolean;
+    /** IntersectionObserver rootMargin: how far from the viewport to start loading */
+    margin?: string;
+  } = {},
+) {
+  const [element, setElement] = useState<Element | null>(null);
+  const startLoad = useEffectEvent(load);
+
+  useEffect(() => {
+    if (!enabled || !element) return;
+
+    let isNear = false;
+    let isLoading = false;
+    let hasUserInteracted = false;
+    let retryTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    const retryIn = (ms: number) => {
+      clearTimeout(retryTimeout);
+      retryTimeout = setTimeout(maybeLoad, ms);
+    };
+    // Observing again gets a fresh report of where the end is, once the
+    // loaded content has been laid out
+    const checkAgain = () => {
+      observer.unobserve(element);
+      observer.observe(element);
+    };
+    function maybeLoad() {
+      if (
+        !isNear ||
+        isLoading ||
+        !hasUserInteracted ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      const promise = startLoad();
+      if (!promise) {
+        retryIn(250);
+        return;
+      }
+
+      isLoading = true;
+      promise.then(
+        () => {
+          isLoading = false;
+          checkAgain();
+        },
+        () => {
+          isLoading = false;
+          retryIn(2000);
+        },
+      );
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isNear = Boolean(entry?.isIntersecting);
+        maybeLoad();
+      },
+      { rootMargin: margin },
+    );
+    observer.observe(element);
+
+    const onUserInput = () => {
+      hasUserInteracted = true;
+      for (const type of USER_INPUT_EVENTS) {
+        window.removeEventListener(type, onUserInput);
+      }
+      maybeLoad();
+    };
+    for (const type of USER_INPUT_EVENTS) {
+      window.addEventListener(type, onUserInput, { passive: true });
+    }
+    document.addEventListener("visibilitychange", maybeLoad);
+
+    return () => {
+      observer.disconnect();
+      clearTimeout(retryTimeout);
+      for (const type of USER_INPUT_EVENTS) {
+        window.removeEventListener(type, onUserInput);
+      }
+      document.removeEventListener("visibilitychange", maybeLoad);
+    };
+  }, [enabled, element, margin]);
+
+  return setElement;
+}

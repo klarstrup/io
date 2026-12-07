@@ -57,6 +57,7 @@ function DiaryAgendaDayDayImpl({
 
   return (
     <div
+      data-day={date}
       className={
         "flex flex-col items-center lg:h-full lg:w-[40vw] lg:max-w-xl lg:items-stretch"
       }
