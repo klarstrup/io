@@ -693,6 +693,7 @@ export function DiaryAgendaDayDayContents({
               }}
             >
               <Link
+                prefetch={false}
                 href="/calendar"
                 className={
                   "w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums"
@@ -704,7 +705,11 @@ export function DiaryAgendaDayDayContents({
                   timeZone,
                 }).format(new TZDate(dayName, timeZone))}
               </Link>
-              <Link href={`/diary/${dayName}`} className="font-bold">
+              <Link
+                prefetch={false}
+                href={`/diary/${dayName}`}
+                className="font-bold"
+              >
                 {isToday(journalEntry.date)
                   ? "Today"
                   : getDateTimeFormat("en-DK", {
@@ -722,6 +727,7 @@ export function DiaryAgendaDayDayContents({
                   {isPast(journalEntry.date) ? (
                     <>
                       <Link
+                        prefetch={false}
                         href={`/diary/${dayName}/workout`}
                         className={
                           "cursor-pointer rounded-md bg-[#ff0] px-1 py-0.5 pr-1.5 text-sm font-semibold shadow-md shadow-black/30"

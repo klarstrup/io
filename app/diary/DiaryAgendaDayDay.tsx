@@ -73,6 +73,7 @@ function DiaryAgendaDayDayImpl({
         }}
       >
         <Link
+          prefetch={false}
           href="/calendar"
           className={
             "w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums"
@@ -84,7 +85,7 @@ function DiaryAgendaDayDayImpl({
             timeZone,
           }).format(new TZDate(dayName, timeZone))}
         </Link>
-        <Link href={`/diary/${dayName}`} className="font-bold">
+        <Link prefetch={false} href={`/diary/${dayName}`} className="font-bold">
           {isToday
             ? "Today"
             : getDateTimeFormat("en-DK", {
@@ -102,6 +103,7 @@ function DiaryAgendaDayDayImpl({
             {isPast(dayRange.start) ? (
               <>
                 <Link
+                  prefetch={false}
                   href={`/diary/${date}/workout`}
                   className={
                     "cursor-pointer rounded-md bg-[#ff0] px-1 py-0.5 pr-1.5 text-sm font-semibold shadow-md shadow-black/30"

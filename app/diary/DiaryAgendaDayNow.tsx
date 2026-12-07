@@ -58,6 +58,7 @@ export function DiaryAgendaDayNow({
     >
       <DiaryAgendaDayCreateTodo date={newTodoDate} />
       <Link
+        prefetch={false}
         href={`/diary/${date ?? dateToString(now)}/workout`}
         className={
           "cursor-pointer rounded-md bg-[#ff0] px-1 py-0.5 pr-1.5 text-sm font-semibold shadow-md shadow-black/30"

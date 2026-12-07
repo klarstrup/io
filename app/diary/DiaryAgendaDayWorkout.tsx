@@ -173,7 +173,7 @@ export function DiaryAgendaDayWorkoutSet({
               : " justify-center")
           }
         >
-          <Link href={`/diary/exercises/${exerciseInfo.id}`}>
+          <Link prefetch={false} href={`/diary/exercises/${exerciseInfo.id}`}>
             {workoutExercise.displayName || (
               <ExerciseName exerciseInfo={exerciseInfo} />
             )}

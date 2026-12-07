@@ -30,7 +30,12 @@ export function DiaryAgendaDayLocationChange({
         title={locationChange.location}
       >
         {locationChange.locationId ? (
-          <Link href={`/diary/locations/${locationChange.locationId}`}>📍</Link>
+          <Link
+            prefetch={false}
+            href={`/diary/locations/${locationChange.locationId}`}
+          >
+            📍
+          </Link>
         ) : (
           <button
             type="button"
