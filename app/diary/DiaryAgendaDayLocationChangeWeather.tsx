@@ -1,11 +1,17 @@
 "use client";
-import { useQuery } from "@apollo/client/react";
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import { TZDate } from "@date-fns/tz";
-import { isWithinInterval } from "date-fns";
+import { addDays, addHours, isWithinInterval } from "date-fns";
 import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
 import * as weatherIconsByCode from "../../components/weather-icons/index";
 import { graphql } from "../../graphql.generated/gql";
+import type {
+  DiaryWeatherQuery as DiaryWeatherData,
+  DiaryWeatherQueryVariables,
+} from "../../graphql.generated/graphql";
 import { useSession } from "../../lib/auth-client";
+import { FORECAST_DAYS_AFTER_TODAY } from "../../sources/tomorrow";
 import { decodeGeohash, getSunrise, getSunset } from "../../utils";
 
 const DiaryWeatherQuery = graphql(`
@@ -25,13 +31,95 @@ const DiaryWeatherQuery = graphql(`
 
 const HOUR_MS = 60 * 60 * 1000;
 
+/** Forecasts are watched, so refetching the active queries updates them. */
+function useForecast(variables: DiaryWeatherQueryVariables) {
+  const { data, previousData } = useQuery(DiaryWeatherQuery, { variables });
+  return data ?? previousData;
+}
+
+/**
+ * The weather that was doesn't change, so it's read from the cache, or fetched
+ * once, instead of watched. Every cache write, such as each page of days loaded
+ * while scrolling, goes through all watched queries, and there's one of these
+ * per location change.
+ */
+function usePastWeather({ at, geohash }: DiaryWeatherQueryVariables) {
+  const client = useApolloClient();
+  const atTime = new Date(at).getTime();
+  const variables = useMemo(
+    () => ({ at: new Date(atTime), geohash }),
+    [atTime, geohash],
+  );
+  const cached = useMemo(
+    () => client.readQuery({ query: DiaryWeatherQuery, variables }),
+    [client, variables],
+  );
+  // Also keeps showing the last weather while another time loads
+  const [fetched, setFetched] = useState<DiaryWeatherData>();
+
+  useEffect(() => {
+    if (cached) return;
+    let isCancelled = false;
+    client
+      .query({ query: DiaryWeatherQuery, variables })
+      .then(({ data }) => {
+        if (!isCancelled && data) setFetched(data);
+      })
+      .catch(() => {});
+    return () => {
+      isCancelled = true;
+    };
+  }, [cached, client, variables]);
+
+  return cached ?? fetched;
+}
+
+function PastWeather(props: WeatherProps) {
+  return <WeatherBadge {...props} data={usePastWeather(props.variables)} />;
+}
+
+function Forecast(props: WeatherProps) {
+  return <WeatherBadge {...props} data={useForecast(props.variables)} />;
+}
+
 export function DiaryAgendaDayLocationChangeWeather({
   date,
   geohash,
+  now,
 }: {
   date: Date;
   geohash?: string;
+  now: Date;
 }) {
+  // The weather is by the hour. Rounding also keeps entries that move with the
+  // current time from asking again every minute.
+  const at = new Date(Math.round(date.getTime() / HOUR_MS) * HOUR_MS);
+  // Without a geohash the server uses the user's weather location, so this
+  // doesn't have to wait for the session to load
+  const variables = { at, geohash };
+
+  if (at < now) {
+    return <PastWeather date={date} geohash={geohash} variables={variables} />;
+  }
+  // Past the forecast there's no weather to ask for. The server looks up to
+  // 3 hours around the time asked for.
+  if (at > addHours(addDays(now, FORECAST_DAYS_AFTER_TODAY + 1), 3)) {
+    return <span className="inline-flex items-center gap-1" />;
+  }
+  return <Forecast date={date} geohash={geohash} variables={variables} />;
+}
+
+interface WeatherProps {
+  date: Date;
+  geohash?: string;
+  variables: DiaryWeatherQueryVariables;
+}
+
+function WeatherBadge({
+  date,
+  geohash,
+  data,
+}: WeatherProps & { data: DiaryWeatherData | null | undefined }) {
   const { data: session } = useSession();
   const user = session?.user;
   const userGeohash = user?.dataSources?.find(
@@ -40,23 +128,7 @@ export function DiaryAgendaDayLocationChangeWeather({
 
   const finalGeohash = geohash || userGeohash;
   const memoDate = date.toISOString();
-  // The weather is by the hour. Rounding also keeps entries that move with the
-  // current time from asking again every minute.
-  const at = new Date(Math.round(date.getTime() / HOUR_MS) * HOUR_MS);
-  const { data, previousData } = useQuery(DiaryWeatherQuery, {
-    variables: {
-      at,
-      // Without one the server uses the user's weather location, so this
-      // doesn't have to wait for the session to load
-      geohash,
-    },
-    // The weather that was doesn't change, so once fetched for a time that has
-    // passed, this stays out of the refetches of all active queries. Forecasts
-    // are refetched with the rest.
-    nextFetchPolicy: () =>
-      at.getTime() < Date.now() ? "cache-only" : "cache-first",
-  });
-  const weather = (data ?? previousData)?.user?.weather;
+  const weather = data?.user?.weather;
   const userLocation = finalGeohash ? decodeGeohash(finalGeohash) : null;
 
   const sunrise = getSunrise(

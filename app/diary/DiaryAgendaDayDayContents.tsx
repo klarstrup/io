@@ -397,6 +397,7 @@ export function DiaryAgendaDayDayContents({
             locationChange={journalEntry}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             timeZone={timeZone}
+            now={now}
           />,
         );
       } else if (journalEntry.__typename === "Trip") {

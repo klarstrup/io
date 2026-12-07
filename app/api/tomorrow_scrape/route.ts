@@ -2,7 +2,10 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, endOfDay, startOfDay, subSeconds } from "date-fns";
 import type { NextRequest } from "next/server";
 import { authUser } from "../../../auth";
-import type { TomorrowResponse } from "../../../sources/tomorrow";
+import {
+  FORECAST_DAYS_AFTER_TODAY,
+  type TomorrowResponse,
+} from "../../../sources/tomorrow";
 import { TomorrowIntervals } from "../../../sources/tomorrow.server";
 import { DataSource } from "../../../sources/utils";
 import { wrapSources } from "../../../sources/utils.server";
@@ -36,7 +39,7 @@ async function fetchTomorrowTimelineIntervals({
   tomorrowUrl.searchParams.set(
     "endTime",
     subSeconds(
-      endOfDay(addDays(TZDate.tz(DEFAULT_TIMEZONE), 4)),
+      endOfDay(addDays(TZDate.tz(DEFAULT_TIMEZONE), FORECAST_DAYS_AFTER_TODAY)),
       1,
     ).toISOString(),
   );

@@ -10,11 +10,13 @@ export function DiaryAgendaDayLocationChange({
   cotemporalityOfSurroundingEvent,
   className,
   timeZone,
+  now,
 }: {
   locationChange: LocationChange;
   cotemporalityOfSurroundingEvent?: ReturnType<typeof cotemporality> | null;
   className?: string;
   timeZone: string;
+  now: Date;
 }) {
   return (
     <DiaryAgendaDayEntry
@@ -58,7 +60,10 @@ export function DiaryAgendaDayLocationChange({
         {locationChange.location
           .replace(/\d\d\d\d (.+), Denmark/g, "$1")
           .replace(/(.+)\(.+\)/, "$1")}
-        <DiaryAgendaDayLocationChangeWeather date={locationChange.end} />
+        <DiaryAgendaDayLocationChangeWeather
+          date={locationChange.end}
+          now={now}
+        />
       </center>
     </DiaryAgendaDayEntry>
   );
