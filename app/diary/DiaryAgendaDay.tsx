@@ -62,6 +62,11 @@ import {
   type WithSeparatedEnd,
 } from "./diaryUtils";
 
+// Days around today to show on open. More load as soon as the user scrolls, and
+// rendering fewer days at first gets the diary on screen sooner on slow phones.
+const INITIAL_DAYS_BEFORE = 1;
+const INITIAL_DAYS_AFTER = 2;
+
 export const UserLocationsDocument = graphql(`
   query UserLocationsDocument {
     user {
@@ -742,9 +747,11 @@ export function DiaryAgendaDay({
       selectedDayStart
         ? { on: dateToString(startOfDay(selectedDayStart)) }
         : {
-            after: dateToString(startOfDay(subDays(now, 3))),
+            after: dateToString(startOfDay(subDays(now, INITIAL_DAYS_BEFORE))),
             before: dateToString(
-              endOfDayButItRespectsDayStartHour(addDays(now, 3)),
+              endOfDayButItRespectsDayStartHour(
+                addDays(now, INITIAL_DAYS_AFTER),
+              ),
             ),
           },
     // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- don't want the query to reset every minute
@@ -785,12 +792,12 @@ export function DiaryAgendaDay({
         ? stringToDate(startCursor)
         : selectedDayStart
           ? startOfDay(selectedDayStart)
-          : startOfDay(subDays(now, 3)),
+          : startOfDay(subDays(now, INITIAL_DAYS_BEFORE)),
       end: endCursor
         ? stringToDate(endCursor)
         : selectedDayStart
           ? endOfDayButItRespectsDayStartHour(selectedDayStart)
-          : endOfDayButItRespectsDayStartHour(addDays(now, 3)),
+          : endOfDayButItRespectsDayStartHour(addDays(now, INITIAL_DAYS_AFTER)),
     }),
     [selectedDayStart, startCursor, endCursor, now],
   );
