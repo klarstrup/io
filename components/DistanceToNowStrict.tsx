@@ -42,14 +42,16 @@ export function DistanceToNow({ date }: { date: Date }) {
 }
 
 export function DistanceToNowShort({ date }: { date: Date }) {
-  const start = useNow();
+  const now = useNow(1000);
 
   if (!date) return null;
 
   return (
     <time dateTime={date.toISOString()} title={date.toISOString()}>
       {formatDurationAsTimer(
-        intervalToDuration({ start, end: date.getTime() }),
+        // Timestamps, so date-fns does plain Date math rather than going
+        // through the TZDate that useNow returns, which is much slower
+        intervalToDuration({ start: now.getTime(), end: date.getTime() }),
       )}
     </time>
   );

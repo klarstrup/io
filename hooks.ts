@@ -434,14 +434,16 @@ export const useVisibilityAwarePollInterval = (pollInterval: number) => {
 };
 
 export const useNow = (
-  updateInterval = 500,
+  /** null to never update */
+  updateInterval: number | null = 500,
   timeZone: string = DEFAULT_TIMEZONE,
 ) => {
   const [now, setNow] = useState(() => new Date());
 
+  const pollInterval = useVisibilityAwarePollInterval(updateInterval ?? 0);
   useInterval(
     () => setNow(TZDate.tz(timeZone)),
-    useVisibilityAwarePollInterval(updateInterval),
+    updateInterval === null ? null : pollInterval,
     true,
   );
 
