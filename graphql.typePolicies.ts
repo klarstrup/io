@@ -1,5 +1,5 @@
-import type { TypePolicies } from "@apollo/client";
-import { isDate, max, min } from "date-fns";
+import type { FieldFunctionOptions, TypePolicies } from "@apollo/client";
+import { addDays, isDate, max, min } from "date-fns";
 import type { GQJournalEntriesConnection } from "./graphql.generated/graphql";
 import { dateToString, stringToDate, uniqueBy } from "./utils";
 
@@ -9,6 +9,50 @@ const readDate = (d: unknown) =>
     : isDate(d)
       ? d
       : null;
+
+type ReadField = FieldFunctionOptions["readField"];
+
+/**
+ * When an entry is in the diary, for the types a refetch of a range certainly
+ * returns again if they're entirely within it and still exist. Null for other
+ * types, whose selection depends on more than that.
+ */
+const getRefetchableEntryInterval = (node: object, readField: ReadField) => {
+  const readTime = (fieldName: string) =>
+    readDate(readField(fieldName, node as never));
+  let start: Date | null = null;
+  let end: Date | null = null;
+  switch (readField("__typename", node as never)) {
+    case "Event":
+      start = readTime("start");
+      end = readTime("end");
+      break;
+    case "Sleep":
+      start = readTime("startedAt");
+      end = readTime("endedAt");
+      break;
+    case "Workout":
+      start = end = readTime("workedOutAt");
+      break;
+    case "Todo":
+      start = end = readTime("completed") ?? readTime("due");
+      break;
+  }
+  return start && end ? { start, end } : null;
+};
+
+/**
+ * The part of a fetched range whose entries the response certainly has all of.
+ * The server makes the range from the day strings in its own time zone and
+ * pads it, so a day in from each end it's covered in any time zone.
+ */
+const getCertainlyFetchedInterval = (args: Record<string, unknown> | null) =>
+  typeof args?.after === "string" && typeof args.before === "string"
+    ? {
+        start: addDays(stringToDate(args.after), 1),
+        end: stringToDate(args.before),
+      }
+    : null;
 
 export const typePolicies: TypePolicies = {
   Todo: {
@@ -131,12 +175,35 @@ export const typePolicies: TypePolicies = {
         merge(
           existing: GQJournalEntriesConnection | undefined,
           incoming: GQJournalEntriesConnection | undefined,
+          { args, readField },
         ) {
           if (!existing) return incoming;
           if (!incoming) return existing;
+          // A single day is all of its field, so its response is all of it
+          if (args?.on) return incoming;
+
+          // Entries the response would have if they still existed, but doesn't,
+          // were deleted, moved elsewhere or declined
+          const fetchedInterval = getCertainlyFetchedInterval(args);
+          const incomingRefs = new Set(
+            incoming.nodes.map((node) => "__ref" in node && node.__ref),
+          );
+          const remainingNodes = fetchedInterval
+            ? existing.nodes.filter((node) => {
+                if (!("__ref" in node) || incomingRefs.has(node.__ref)) {
+                  return true;
+                }
+                const interval = getRefetchableEntryInterval(node, readField);
+                return !(
+                  interval &&
+                  interval.start >= fetchedInterval.start &&
+                  interval.end <= fetchedInterval.end
+                );
+              })
+            : existing.nodes;
 
           const mergedNodes = uniqueBy(
-            [...existing.nodes, ...incoming.nodes],
+            [...remainingNodes, ...incoming.nodes],
             (node) => "__ref" in node && node.__ref,
           );
 
