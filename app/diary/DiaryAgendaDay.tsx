@@ -21,7 +21,10 @@ import { noop } from "../../actions";
 import { FieldSetY } from "../../components/FieldSet";
 import { ShyGuy } from "../../components/ShyGuy";
 import { graphql } from "../../graphql.generated/gql";
-import type { GQLocation } from "../../graphql.generated/graphql";
+import type {
+  GQLocation,
+  UserJournalEntriesQuery,
+} from "../../graphql.generated/graphql";
 import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
 import { useIdle } from "../../hooks/useIdle";
 import useInterval from "../../hooks/useInterval";
@@ -468,6 +471,193 @@ const insertLocationChanges = (
   return { entries: dayJournalEntriesIncludingLocationChanges, lastLocation };
 };
 
+type JournalEntryNode = NonNullable<
+  UserJournalEntriesQuery["user"]
+>["journalEntries"]["nodes"][number];
+type Placement = { calName: string; entry: JournalEntry };
+type FetchingInterval = { start: Date; end: Date };
+type EntryPlacements = {
+  placements: Placement[];
+  /** Set when the placements depend on the current time */
+  now?: Date;
+  /** Set when the placements depend on where the fetching interval starts or ends */
+  fetchingInterval?: FetchingInterval;
+};
+type Placements = {
+  timeZone: string;
+  byEntry: Map<JournalEntry, EntryPlacements>;
+};
+
+const isSameInterval = (a: FetchingInterval, b: FetchingInterval) =>
+  a.start.getTime() === b.start.getTime() &&
+  a.end.getTime() === b.end.getTime();
+
+/** Whether the fetching interval doesn't clamp the days an event is placed on */
+const isEventWithinInterval = (
+  event: { start: Date; end: Date },
+  interval: FetchingInterval,
+) =>
+  interval.start.getTime() <=
+    event.start.getTime() - dayStartHour * 60 * 60 * 1000 &&
+  interval.end.getTime() >= event.end.getTime();
+
+/** The days an entry is shown on, before duplicates across entries are merged */
+const placeJournalEntry = (
+  entry: JournalEntryNode,
+  separatedEnd: WithSeparatedEnd<JournalEntry>,
+  {
+    now,
+    timeZone,
+    fetchingInterval,
+    dayRangesByName,
+  }: {
+    now: Date;
+    timeZone: string;
+    fetchingInterval: FetchingInterval;
+    dayRangesByName: Map<string, DayRange>;
+  },
+): EntryPlacements => {
+  const placements: Placement[] = [];
+  const addEntryToDate = (placed: JournalEntry, date: Date) => {
+    placements.push({
+      calName: dateToString(startOfDayButItRespectsDayStartHour(date)),
+      entry: placed,
+    });
+  };
+
+  if (entry.__typename === "NextSet") {
+    addEntryToDate(entry, max([entry.dueOn, now]));
+    return { placements, now };
+  } else if (entry.__typename === "Sleep") {
+    addEntryToDate(entry, entry.startedAt);
+
+    // Hack for sleep ends as separate entries
+    addEntryToDate(separatedEnd, entry.endedAt);
+  } else if (entry.__typename === "Event") {
+    const eventInterval = {
+      start: max(
+        [
+          subHours(
+            max(
+              [
+                "datetype" in entry && entry.datetype === "date"
+                  ? roundToNearestDay(entry.start, { in: tz(timeZone) })
+                  : null,
+                "start" in entry ? entry.start : null,
+                fetchingInterval.start,
+              ].filter(Boolean),
+            ),
+            dayStartHour,
+          ),
+          fetchingInterval.start,
+        ].filter(Boolean),
+      ),
+      end: min(
+        [
+          subHours(
+            min(
+              [
+                "datetype" in entry && entry.datetype === "date"
+                  ? roundToNearestDay(entry.end, { in: tz(timeZone) })
+                  : null,
+                "end" in entry ? entry.end : null,
+                fetchingInterval.end,
+              ].filter(Boolean),
+            ),
+            dayStartHour,
+          ),
+          fetchingInterval.end,
+        ].filter(Boolean),
+      ),
+    };
+
+    let insertedStart = false;
+    for (const date of eachDayOfInterval(eventInterval, {
+      in: tz(timeZone),
+    })) {
+      const dayStart = addHours(startOfDay(date), dayStartHour);
+      const dayEnd = addHours(endOfDay(date), dayStartHour);
+      const eventIsAllDay = isEventEntireDay(
+        entry,
+        // Falls back only if the user's timezone differs from the browser's
+        dayRangesByName.get(dateToString(date)) ?? {
+          start: dayStart,
+          end: endOfDayButItRespectsDayStartHour(dayStart),
+        },
+      );
+
+      if (entry.datetype === "date") {
+        if (
+          isBefore(dayEnd, addHours(entry.start, dayStartHour)) ||
+          isAfter(dayStart, addHours(entry.end, dayStartHour))
+        ) {
+          continue;
+        }
+      }
+
+      if (
+        entry.datetype !== "date" &&
+        "end" in entry &&
+        entry.end &&
+        isBefore(entry.end, dayEnd) &&
+        !isEqual(entry.start, entry.end) // Don't insert an end for 0 duration events
+      ) {
+        // Do not insert event start event if the event started on a previous day, but insert an event end event, so that the event appears as ongoing until the end time, but not as starting at the start time
+
+        if (
+          !("start" in entry) ||
+          !entry.start ||
+          !isBefore(entry.start, dayStart)
+        ) {
+          if (!insertedStart) {
+            addEntryToDate(entry, entry.start);
+            insertedStart = true;
+          }
+        }
+
+        addEntryToDate(separatedEnd, entry.end);
+      } else if (!insertedStart || entry.datetype === "date" || eventIsAllDay) {
+        addEntryToDate(entry, addHours(date, dayStartHour));
+        insertedStart = true;
+      }
+    }
+
+    if (!isEventWithinInterval(entry, fetchingInterval)) {
+      return { placements, fetchingInterval };
+    }
+  } else if (entry.__typename === "Todo") {
+    // If not done and no due date, this is a backlog item, we don't show in the diary
+    if (!entry.due && !entry.completed) return { placements };
+
+    addEntryToDate(
+      entry,
+      entry.completed || max([entry.due, now].filter(Boolean)),
+    );
+    if (!entry.completed) return { placements, now };
+  } else if (entry.__typename === "Workout") {
+    addEntryToDate(
+      entry,
+      entry.source === WorkoutSource.Self && isUTCMidnight(entry.workedOutAt)
+        ? addHours(entry.workedOutAt, dayStartHour)
+        : entry.workedOutAt,
+    );
+  } else if (entry.__typename === "Trip") {
+    addEntryToDate(entry, entry.start);
+    // Hack for trip ends as separate entries
+    addEntryToDate(separatedEnd, entry.end);
+  } else if (entry.__typename === "Meal") {
+    addEntryToDate(entry, entry.datetime);
+  } else if (entry.__typename === "Delivery") {
+    addEntryToDate(entry, entry.timestamp);
+  } else if (entry.__typename === "Achievement") {
+    addEntryToDate(entry, entry.unlockedAt);
+  } else {
+    entry satisfies never;
+  }
+
+  return { placements };
+};
+
 type SeparatedEnds = Map<JournalEntry, WithSeparatedEnd<JournalEntry>>;
 type SortedDay = {
   dayRange: DayRange;
@@ -612,171 +802,73 @@ export function DiaryAgendaDay({
     [userJournalEntries],
   );
 
+  // An entry's days are reused while the entry is the same object, unless they
+  // depend on the time, or on the fetching interval cutting an event off
+  const placements = useMemoWithPrevious(
+    (previousPlacements: Placements | undefined): Placements => {
+      const byEntry = new Map<JournalEntry, EntryPlacements>();
+      for (const entry of userJournalEntries) {
+        const previous =
+          previousPlacements?.timeZone === timeZone
+            ? previousPlacements.byEntry.get(entry)
+            : undefined;
+        const isPreviousValid =
+          previous &&
+          (!previous.now || previous.now === now) &&
+          (previous.fetchingInterval
+            ? isSameInterval(previous.fetchingInterval, fetchingInterval)
+            : entry.__typename !== "Event" ||
+              isEventWithinInterval(entry, fetchingInterval));
+        byEntry.set(
+          entry,
+          isPreviousValid
+            ? previous
+            : placeJournalEntry(entry, separatedEnds.get(entry)!, {
+                now,
+                timeZone,
+                fetchingInterval,
+                dayRangesByName,
+              }),
+        );
+      }
+      return { timeZone, byEntry };
+    },
+    [
+      userJournalEntries,
+      separatedEnds,
+      now,
+      timeZone,
+      fetchingInterval,
+      dayRangesByName,
+    ],
+  );
+
+  // Merging is order dependent, so it goes over every entry, but only looks up
+  // the days each entry was placed on
   const journalEntriesByDate2 = useMemo(() => {
     const journalEntriesByDate: Record<string, JournalEntry[]> = {
       [dateToString(startOfDayButItRespectsDayStartHour(now))]: [nowDivider],
     };
-    const addEntryToDate = (entry: JournalEntry, date: Date) => {
-      const calName = dateToString(startOfDayButItRespectsDayStartHour(date));
-      if (!journalEntriesByDate[calName]) journalEntriesByDate[calName] = [];
-      if (
-        journalEntriesByDate[calName].some((e) =>
-          isVisuallyIdenticalEvent(e, entry),
-        )
-      ) {
-        // TODO: Find a better way of merging events that are duplicated between calendars, for now we just skip them if they are visually identical
-        return;
-      }
-      journalEntriesByDate[calName].push(entry);
-    };
+    const placedIds = new Set<string>();
     for (const entry of userJournalEntries) {
-      if (entry.__typename === "NextSet") {
-        addEntryToDate(entry, max([entry.dueOn, now]));
-      } else if (entry.__typename === "Sleep") {
-        addEntryToDate(entry, entry.startedAt);
+      // A todo is only shown once
+      if (entry.__typename === "Todo" && placedIds.has(entry.id)) continue;
 
-        // Hack for sleep ends as separate entries
-        addEntryToDate(separatedEnds.get(entry)!, entry.endedAt);
-      } else if (entry.__typename === "Event") {
-        const eventInterval = {
-          start: max(
-            [
-              subHours(
-                max(
-                  [
-                    "datetype" in entry && entry.datetype === "date"
-                      ? roundToNearestDay(entry.start, { in: tz(timeZone) })
-                      : null,
-                    "start" in entry ? entry.start : null,
-                    fetchingInterval.start,
-                  ].filter(Boolean),
-                ),
-                dayStartHour,
-              ),
-              fetchingInterval.start,
-            ].filter(Boolean),
-          ),
-          end: min(
-            [
-              subHours(
-                min(
-                  [
-                    "datetype" in entry && entry.datetype === "date"
-                      ? roundToNearestDay(entry.end, { in: tz(timeZone) })
-                      : null,
-                    "end" in entry ? entry.end : null,
-                    fetchingInterval.end,
-                  ].filter(Boolean),
-                ),
-                dayStartHour,
-              ),
-              fetchingInterval.end,
-            ].filter(Boolean),
-          ),
-        };
-
-        let insertedStart = false;
-        for (const date of eachDayOfInterval(eventInterval, {
-          in: tz(timeZone),
-        })) {
-          const dayStart = addHours(startOfDay(date), dayStartHour);
-          const dayEnd = addHours(endOfDay(date), dayStartHour);
-          const eventIsAllDay = isEventEntireDay(
-            entry,
-            // Falls back only if the user's timezone differs from the browser's
-            dayRangesByName.get(dateToString(date)) ?? {
-              start: dayStart,
-              end: endOfDayButItRespectsDayStartHour(dayStart),
-            },
-          );
-
-          if (entry.datetype === "date") {
-            if (
-              isBefore(dayEnd, addHours(entry.start, dayStartHour)) ||
-              isAfter(dayStart, addHours(entry.end, dayStartHour))
-            ) {
-              continue;
-            }
-          }
-
-          if (
-            entry.datetype !== "date" &&
-            "end" in entry &&
-            entry.end &&
-            isBefore(entry.end, dayEnd) &&
-            !isEqual(entry.start, entry.end) // Don't insert an end for 0 duration events
-          ) {
-            // Do not insert event start event if the event started on a previous day, but insert an event end event, so that the event appears as ongoing until the end time, but not as starting at the start time
-
-            if (
-              !("start" in entry) ||
-              !entry.start ||
-              !isBefore(entry.start, dayStart)
-            ) {
-              if (!insertedStart) {
-                addEntryToDate(entry, entry.start);
-                insertedStart = true;
-              }
-            }
-
-            addEntryToDate(separatedEnds.get(entry)!, entry.end);
-          } else if (
-            !insertedStart ||
-            entry.datetype === "date" ||
-            eventIsAllDay
-          ) {
-            addEntryToDate(entry, addHours(date, dayStartHour));
-            insertedStart = true;
-          }
-        }
-      } else if (entry.__typename === "Todo") {
-        // If not done and no due date, this is a backlog item, we don't show in the diary
-        if (!entry.due && !entry.completed) continue;
-
+      for (const placement of placements.byEntry.get(entry)!.placements) {
+        const dayEntries = (journalEntriesByDate[placement.calName] ??= []);
         if (
-          Object.values(journalEntriesByDate)
-            .flat()
-            .some((e) => e.id === entry.id)
+          dayEntries.some((e) => isVisuallyIdenticalEvent(e, placement.entry))
         ) {
+          // TODO: Find a better way of merging events that are duplicated between calendars, for now we just skip them if they are visually identical
           continue;
         }
-        addEntryToDate(
-          entry,
-          entry.completed || max([entry.due, now].filter(Boolean)),
-        );
-      } else if (entry.__typename === "Workout") {
-        addEntryToDate(
-          entry,
-          entry.source === WorkoutSource.Self &&
-            isUTCMidnight(entry.workedOutAt)
-            ? addHours(entry.workedOutAt, dayStartHour)
-            : entry.workedOutAt,
-        );
-      } else if (entry.__typename === "Trip") {
-        addEntryToDate(entry, entry.start);
-        // Hack for trip ends as separate entries
-        addEntryToDate(separatedEnds.get(entry)!, entry.end);
-      } else if (entry.__typename === "Meal") {
-        addEntryToDate(entry, entry.datetime);
-      } else if (entry.__typename === "Delivery") {
-        addEntryToDate(entry, entry.timestamp);
-      } else if (entry.__typename === "Achievement") {
-        addEntryToDate(entry, entry.unlockedAt);
-      } else {
-        entry satisfies never;
+        dayEntries.push(placement.entry);
+        placedIds.add(placement.entry.id);
       }
     }
 
     return journalEntriesByDate;
-  }, [
-    userJournalEntries,
-    fetchingInterval,
-    dayRangesByName,
-    timeZone,
-    now,
-    nowDivider,
-    separatedEnds,
-  ]);
+  }, [userJournalEntries, placements, now, nowDivider]);
 
   const sortedDays = useMemoWithPrevious(
     (previousSortedDays: SortedDay[] | undefined) => {
