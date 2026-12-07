@@ -142,15 +142,15 @@ function DiaryAgendaDayDayImpl({
       <FieldSetX
         legend={null}
         className={
-          "diary-agenda-day-entry z-4 w-full border-0 backdrop-blur-sm " +
+          "diary-agenda-day-entry z-4 w-full border-0 " +
           "mx-auto mb-1 flex max-w-lg flex-0! flex-col items-stretch p-0 transition-colors lg:max-h-[calc(80vh-80px)] lg:overflow-x-hidden lg:overflow-y-auto xl:max-w-none " +
           (isSelectedDay
             ? "bg-white/90"
             : (isPast(dayRange.start) && allCompleted) || isPast(dayRange.end)
-              ? "bg-green-100/75"
+              ? "bg-green-100/85"
               : isToday
-                ? "bg-yellow-200/75"
-                : "bg-slate-100/75")
+                ? "bg-yellow-200/85"
+                : "bg-slate-100/85")
         }
         style={{
           boxShadow:

@@ -82,15 +82,15 @@ export function DiaryAgendaDayDayAllDayEvents({
             cotemporality={cotemporality(event)}
             userTimeZone={timeZone}
             className={
-              "relative z-5 self-end rounded-tl rounded-tr px-0.5 pr-2 text-sm backdrop-blur-sm " +
+              "relative z-5 self-end rounded-tl rounded-tr px-0.5 pr-2 text-sm " +
               (isSelectedDay
                 ? "bg-white/90"
                 : (isPast(dayRange.start) && allCompleted) ||
                     isPast(dayRange.end)
-                  ? "bg-green-100/75"
+                  ? "bg-green-100/85"
                   : isToday
-                    ? "bg-yellow-200/75"
-                    : "bg-slate-100/75")
+                    ? "bg-yellow-200/85"
+                    : "bg-slate-100/85")
             }
             contentClassName="items-center"
             iconClassName="w-6 flex items-center gap-1 py-0 leading-none"
