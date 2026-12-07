@@ -113,6 +113,12 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
 
     const overCurrent = over.data.current as Record<string, unknown>;
     const activeCurrent = active.data.current as Record<string, unknown>;
+    const activeTypename =
+      typeof activeCurrent.entry === "object" &&
+      activeCurrent.entry &&
+      "__typename" in activeCurrent.entry
+        ? activeCurrent.entry.__typename
+        : undefined;
 
     console.log("Drag ended", { active, over });
 
@@ -128,9 +134,6 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         : undefined;
 
     const sortableItems = items?.map((id) => String(id));
-    const cacheObjectEntries = Object.entries(
-      client.cache.extract() as Record<string, JournalEntry>,
-    );
 
     const nowItemDate =
       (event.collisions?.find(
@@ -151,68 +154,63 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         ? arrayMove(sortableItems, oldIndex, newIndex)
         : undefined;
 
-    const newSortableCacheEntries = newSortableItems
-      ?.map((sortableId): [string, JournalEntry] | undefined => {
-        const sortableIdWithoutEndOfPrefix = sortableId.startsWith("end-of-")
-          ? sortableId.replace("end-of-", "")
-          : sortableId;
+    const cacheData = client.cache.extract() as Record<string, JournalEntry>;
+    const readSortableEntry = (sortableId: string) => {
+      if (sortableId === "now-divider") {
+        return {
+          __typename: "NowDivider",
+          id: "now-divider",
+          start: nowItemDate,
+          end: nowItemDate,
+        } satisfies NowDividerEntry;
+      }
 
-        if (sortableId === "now-divider") {
-          return [
-            sortableId,
-            {
-              __typename: "NowDivider",
-              id: "now-divider",
-              start: nowItemDate,
-              end: nowItemDate,
-            } satisfies NowDividerEntry,
-          ] satisfies [string, JournalEntry];
+      const cacheId = sortableId.startsWith("end-of-")
+        ? sortableId.slice("end-of-".length)
+        : sortableId;
+      if (!Object.hasOwn(cacheData, cacheId)) return undefined;
+
+      const object = { ...cacheData[cacheId]! };
+      const __typename = object.__typename;
+      for (const [key, value] of Object.entries(object)) {
+        if (key === "__typename") continue;
+        const fieldPolicy = typePolicies[__typename]?.fields?.[key];
+        if (!fieldPolicy) continue;
+        if (typeof fieldPolicy === "function") {
+          // @ts-expect-error -- I know my read policies don't need the second argument, but the type signature says they do.
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          object[key] = fieldPolicy(value);
+        } else if (
+          "read" in fieldPolicy &&
+          typeof fieldPolicy.read === "function"
+        ) {
+          // @ts-expect-error -- I know my read policies don't need the second argument, but the type signature says they do.
+          // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+          object[key] = fieldPolicy.read(value);
         }
+      }
 
-        const entry = cacheObjectEntries?.find(
-          ([key]) => key === sortableIdWithoutEndOfPrefix,
-        );
+      return object;
+    };
 
-        if (!entry) return undefined;
+    // Only the dragged entry's neighbours are read from the cache. Items that
+    // aren't in it, like location changes, are skipped.
+    const activeIndex = newSortableItems?.indexOf(active.id.toString()) ?? -1;
+    const findNeighbour = (direction: -1 | 1) => {
+      if (!newSortableItems || activeIndex === -1) return undefined;
+      if (!readSortableEntry(newSortableItems[activeIndex]!)) return undefined;
 
-        const object = { ...entry[1] };
-        const __typename = object.__typename;
-        for (const [key, value] of Object.entries(object)) {
-          if (key === "__typename") continue;
-          const fieldPolicy = typePolicies[__typename]?.fields?.[key];
-          if (!fieldPolicy) continue;
-          if (typeof fieldPolicy === "function") {
-            // @ts-expect-error -- I know my read policies don't need the second argument, but the type signature says they do.
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            object[key] = fieldPolicy(value);
-          } else if (
-            "read" in fieldPolicy &&
-            typeof fieldPolicy.read === "function"
-          ) {
-            // @ts-expect-error -- I know my read policies don't need the second argument, but the type signature says they do.
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            object[key] = fieldPolicy.read(value);
-          }
-        }
-
-        return [sortableId, object] as const;
-      })
-      .filter(Boolean);
-
-    const activeEntry = newSortableCacheEntries?.find(
-      ([key]) => key === active.id.toString(),
-    );
-    const activeEntryIndex =
-      activeEntry && newSortableCacheEntries?.indexOf(activeEntry);
-
-    const precedingEntry =
-      activeEntryIndex != null && activeEntryIndex > -1
-        ? newSortableCacheEntries?.[activeEntryIndex - 1]
-        : undefined;
-    const followingEntry =
-      activeEntryIndex != null && activeEntryIndex > -1
-        ? newSortableCacheEntries?.[activeEntryIndex + 1]
-        : undefined;
+      for (
+        let i = activeIndex + direction;
+        i >= 0 && i < newSortableItems.length;
+        i += direction
+      ) {
+        const entry = readSortableEntry(newSortableItems[i]!);
+        if (entry) return [newSortableItems[i]!, entry] as const;
+      }
+    };
+    const precedingEntry = findNeighbour(-1);
+    const followingEntry = findNeighbour(1);
 
     const precedingDate =
       precedingEntry &&
@@ -244,12 +242,7 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
     // Ensure targetDate is within the day boundaries
     targetDate = min([max([targetDate, dayStart]), dayEnd]);
 
-    if (
-      typeof activeCurrent.entry === "object" &&
-      activeCurrent.entry &&
-      "__typename" in activeCurrent.entry &&
-      activeCurrent.entry.__typename === "NextSet"
-    ) {
+    if (activeTypename === "NextSet") {
       const nextSet = activeCurrent.entry as GQNextSet;
 
       // Exercise schedules can only be snoozed into the future, so if the target date is in the past, we set it to now
@@ -275,12 +268,7 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         },
       });
       return;
-    } else if (
-      typeof activeCurrent.entry === "object" &&
-      activeCurrent.entry &&
-      "__typename" in activeCurrent.entry &&
-      activeCurrent.entry.__typename === "Todo"
-    ) {
+    } else if (activeTypename === "Todo") {
       const todo = activeCurrent.entry as GQTodo;
 
       if (isFuture(targetDate)) {
@@ -317,12 +305,7 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
           },
         });
       }
-    } else if (
-      typeof activeCurrent.entry === "object" &&
-      activeCurrent.entry &&
-      "__typename" in activeCurrent.entry &&
-      activeCurrent.entry.__typename === "Workout"
-    ) {
+    } else if (activeTypename === "Workout") {
       const workout = activeCurrent.entry as GQWorkout;
 
       if (isPast(targetDate)) {
