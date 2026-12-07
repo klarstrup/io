@@ -17,6 +17,7 @@ import { DiaryAgendaDayDayContents } from "./DiaryAgendaDayDayContents";
 import {
   getJournalEntryPrincipalDate,
   isEventEntireDay,
+  getDateTimeFormat,
   type JournalEntry,
 } from "./diaryUtils";
 
@@ -77,17 +78,19 @@ function DiaryAgendaDayDayImpl({
             "w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums"
           }
         >
-          {new TZDate(dayName, timeZone).toLocaleDateString("da-DK", {
+          {getDateTimeFormat("da-DK", {
             month: "numeric",
             day: "numeric",
-          })}
+            timeZone,
+          }).format(new TZDate(dayName, timeZone))}
         </Link>
         <Link href={`/diary/${dayName}`} className="font-bold">
           {isToday
             ? "Today"
-            : new TZDate(dayName, timeZone).toLocaleDateString("en-DK", {
+            : getDateTimeFormat("en-DK", {
                 weekday: "long",
-              })}
+                timeZone,
+              }).format(new TZDate(dayName, timeZone))}
         </Link>
         {todayStr === dayName ? null : (
           <DiaryAgendaDayCreateExpander

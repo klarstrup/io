@@ -57,6 +57,7 @@ import {
   isEventEntireDay,
   isSeparatedEnd,
   omitSeparatedEnd,
+  getDateTimeFormat,
   type JournalEntry,
 } from "./diaryUtils";
 import gloryMaskPng from "./glory-mask.png";
@@ -697,17 +698,19 @@ export function DiaryAgendaDayDayContents({
                   "w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums"
                 }
               >
-                {new TZDate(dayName, timeZone).toLocaleDateString("da-DK", {
+                {getDateTimeFormat("da-DK", {
                   month: "numeric",
                   day: "numeric",
-                })}
+                  timeZone,
+                }).format(new TZDate(dayName, timeZone))}
               </Link>
               <Link href={`/diary/${dayName}`} className="font-bold">
                 {isToday(journalEntry.date)
                   ? "Today"
-                  : new TZDate(dayName, timeZone).toLocaleDateString("en-DK", {
+                  : getDateTimeFormat("en-DK", {
                       weekday: "long",
-                    })}
+                      timeZone,
+                    }).format(new TZDate(dayName, timeZone))}
               </Link>
               {dateToString(new Date()) === dayName ? null : (
                 <DiaryAgendaDayCreateExpander

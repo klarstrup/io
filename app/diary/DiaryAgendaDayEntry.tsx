@@ -11,26 +11,12 @@ import { memo, ReactElement, useMemo } from "react";
 import { twMerge } from "tailwind-merge";
 import { DEFAULT_TIMEZONE } from "../../utils";
 import {
+  getDateTimeFormat,
   getJournalEntryPrincipalDate,
   isSeparatedEnd,
   JournalEntry,
   omitSeparatedEnd,
 } from "./diaryUtils";
-
-// Creating a DateTimeFormat is expensive, so there's one per time zone
-const timeFormatters = new Map<string, Intl.DateTimeFormat>();
-const getTimeFormatter = (timeZone: string) => {
-  let timeFormatter = timeFormatters.get(timeZone);
-  if (!timeFormatter) {
-    timeFormatter = new Intl.DateTimeFormat("en-DK", {
-      timeZone,
-      hour: "numeric",
-      minute: "numeric",
-    });
-    timeFormatters.set(timeZone, timeFormatter);
-  }
-  return timeFormatter;
-};
 
 export function DiaryAgendaDayEntry({
   entry,
@@ -201,7 +187,11 @@ const DiaryAgendaDayEntryBody = memo(function DiaryAgendaDayEntryBody({
   isEntryWithSeparatedEnd?: boolean;
 }) {
   const IconContainer = onIconClick ? "button" : "div";
-  const timeFormatter = getTimeFormatter(timeZone);
+  const timeFormatter = getDateTimeFormat("en-DK", {
+    timeZone,
+    hour: "numeric",
+    minute: "numeric",
+  });
 
   const isEntryEnd = isSeparatedEnd(entry);
   const entryPrincipalInterval = getJournalEntryPrincipalDate(

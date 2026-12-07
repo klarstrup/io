@@ -346,3 +346,19 @@ export function isVisuallyIdenticalEvent(a: JournalEntry, b: JournalEntry) {
 
   return true;
 }
+
+// Creating an Intl.DateTimeFormat is slow (Date#toLocaleDateString makes a new
+// one on every call), so each one is created once and reused
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
+export function getDateTimeFormat(
+  locale: string,
+  options: Intl.DateTimeFormatOptions,
+) {
+  const key = `${locale} ${JSON.stringify(options)}`;
+  let dateTimeFormat = dateTimeFormats.get(key);
+  if (!dateTimeFormat) {
+    dateTimeFormat = new Intl.DateTimeFormat(locale, options);
+    dateTimeFormats.set(key, dateTimeFormat);
+  }
+  return dateTimeFormat;
+}
