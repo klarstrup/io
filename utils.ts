@@ -1,7 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import {
   addDays,
-  addHours,
   type ContextOptions,
   type DateArg,
   differenceInDays,
@@ -15,7 +14,6 @@ import {
   type RoundingMethod,
   type RoundingOptions,
   startOfDay,
-  subMilliseconds,
 } from "date-fns";
 import type { DateInterval } from "./lib";
 
@@ -751,21 +749,20 @@ export const startOfDayButItRespectsDayStartHour = (date: Date | TZDate) => {
   // TODO: should be a date in the first place, something is wrong upstream
   date = date instanceof TZDate || isDate(date) ? date : new TZDate(date);
 
-  const dayStart = addHours(
-    new TZDate(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate(),
-      0,
-      0,
-      0,
-      0,
-      "timeZone" in date && typeof date.timeZone === "string"
-        ? date.timeZone
-        : undefined,
-    ),
-    dayStartHour,
+  const dayStart = new TZDate(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    0,
+    0,
+    0,
+    0,
+    "timeZone" in date && typeof date.timeZone === "string"
+      ? date.timeZone
+      : undefined,
   );
+  // Absolute hours from midnight, like date-fns' addHours
+  dayStart.setTime(dayStart.getTime() + dayStartHour * 60 * 60 * 1000);
 
   if (dayStart.valueOf() > date.valueOf()) {
     dayStart.setDate(dayStart.getDate() - 1);
@@ -774,8 +771,13 @@ export const startOfDayButItRespectsDayStartHour = (date: Date | TZDate) => {
   return dayStart;
 };
 
-export const endOfDayButItRespectsDayStartHour = (date: Date | TZDate) =>
-  subMilliseconds(addDays(startOfDayButItRespectsDayStartHour(date), 1), 1);
+export const endOfDayButItRespectsDayStartHour = (date: Date | TZDate) => {
+  // startOfDayButItRespectsDayStartHour returns a fresh instance, so it can be mutated
+  const dayEnd = startOfDayButItRespectsDayStartHour(date);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+  dayEnd.setTime(dayEnd.getTime() - 1);
+  return dayEnd;
+};
 
 export const supportsHaptic =
   typeof window !== "undefined"
