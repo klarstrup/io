@@ -1,11 +1,11 @@
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
-import Image from "next/image";
 import { Suspense } from "react";
 import { ApolloWrapper } from "../ApolloWrapper";
 import UserStuff from "../components/UserStuff";
-import BackdropImage from "../public/bg-desktop.webp";
 import Backdrop from "./Backdrop";
+import { BackdropImage } from "./BackdropImage";
+import { backdropPlaceholder } from "./backdropPlaceholder";
 import LoadingIndicator from "./LoadingIndicator";
 import "./page.css";
 
@@ -37,15 +37,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {DYNAMIC_BACKDROP ? (
             <Backdrop />
           ) : (
-            <Image
-              src={BackdropImage}
-              alt="Backdrop"
-              placeholder="blur"
-              unoptimized
-              fill
-              decoding="sync"
-              className="pointer-events-none fixed! inset-0 -z-10 object-cover select-none"
-            />
+            <>
+              <div
+                aria-hidden
+                className="pointer-events-none fixed inset-0 -z-10 bg-cover bg-center select-none"
+                style={{ backgroundImage: `url(${backdropPlaceholder})` }}
+              />
+              <BackdropImage />
+            </>
           )}
           <Analytics />
         </ApolloWrapper>
