@@ -124,7 +124,7 @@ export function GraphQLListener() {
   const { data: session } = useSession();
   const user = session?.user;
 
-  useChannel({ skip: !user }, (message) => {
+  useChannel(user ? `GraphQL:${user.id}` : undefined, (message) => {
     console.log("Ably:", message);
     if (typeof message.data === "string") {
       messageToGraphQLUpdate(client, message.data);
