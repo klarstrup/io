@@ -66,6 +66,14 @@ import {
 const INITIAL_DAYS_BEFORE = 1;
 const INITIAL_DAYS_AFTER = 2;
 
+/** The days the diary opens with */
+const getDaysAroundToday = (now: Date) => ({
+  after: dateToString(startOfDay(subDays(now, INITIAL_DAYS_BEFORE))),
+  before: dateToString(
+    endOfDayButItRespectsDayStartHour(addDays(now, INITIAL_DAYS_AFTER)),
+  ),
+});
+
 type Cursor = string | null | undefined;
 /** The later of two date cursors. Unset if `cursor` is, a missing `limit` doesn't limit. */
 const laterCursor = (cursor: Cursor, limit: Cursor) =>
@@ -754,24 +762,17 @@ export function DiaryAgendaDay({
   const now = useNow(60 * 1000, timeZone);
 
   const variables = useMemo(
-    () =>
+    (): { on?: string; after?: string; before?: string } =>
       selectedDayStart
         ? { on: dateToString(startOfDay(selectedDayStart)) }
-        : {
-            after: dateToString(startOfDay(subDays(now, INITIAL_DAYS_BEFORE))),
-            before: dateToString(
-              endOfDayButItRespectsDayStartHour(
-                addDays(now, INITIAL_DAYS_AFTER),
-              ),
-            ),
-          },
+        : getDaysAroundToday(now),
     // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- don't want the query to reset every minute
     [selectedDayStart],
   );
 
   const { data: userLocationsData } = useQuery(UserLocationsDocument);
 
-  const { data, loading, refetch } = useQuery(UserJournalEntriesDocument, {
+  const { data, loading } = useQuery(UserJournalEntriesDocument, {
     variables,
     fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
   });
@@ -793,8 +794,20 @@ export function DiaryAgendaDay({
     ? dataPageInfo?.endCursor
     : earlierCursor(loadedRange.before, dataPageInfo?.endCursor);
 
+  // Only the days around today are refreshed, as they're the ones that change.
+  // Refreshing all the days loaded while scrolling writes all of them to the
+  // cache at once, and refetch would also make them the query's variables,
+  // which DiaryPoller refetches on every scrape.
   useInterval(() => {
-    if (!loading) void refetch({ after: startCursor, before: endCursor });
+    if (!loading) {
+      client
+        .query({
+          query: UserJournalEntriesDocument,
+          variables: selectedDayStart ? variables : getDaysAroundToday(now),
+          fetchPolicy: "network-only",
+        })
+        .catch(() => {});
+    }
     void noop();
   }, pollInterval);
 
