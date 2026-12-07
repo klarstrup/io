@@ -68,6 +68,7 @@ import {
 } from "./sources/ical.server";
 import { MyFitnessPalFoodEntries } from "./sources/myfitnesspal.server";
 import { OpenBankingAccounts } from "./sources/openbanking.server";
+import { getClosestTomorrowInterval } from "./sources/tomorrow.server";
 import { DataSource } from "./sources/utils";
 import { Withings } from "./sources/withings";
 import {
@@ -189,6 +190,35 @@ export const resolvers: GQResolvers<
     },
   },
   User: {
+    weather: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      const geohash =
+        args.geohash ??
+        user?.dataSources?.find(
+          (dataSource) => dataSource.source === DataSource.Tomorrow,
+        )?.config.geohash ??
+        "u4pruyd";
+
+      const interval = await getClosestTomorrowInterval(args.at, geohash);
+      if (!interval) return null;
+
+      return {
+        __typename: "Weather",
+        startTime: interval.startTime,
+        ...pick(
+          interval.values,
+          "weatherCode",
+          "temperatureApparent",
+          "precipitationIntensity",
+          "precipitationProbability",
+          "precipitationType",
+          "cloudCover",
+          "humidity",
+          "windSpeed",
+          "windGust",
+        ),
+      };
+    },
     journalEntry: async (parent, args) => {
       return getUserJournalEntry(parent.id, args.type, args.id);
     },
@@ -1824,6 +1854,24 @@ export const typeDefs = gql`
     inboxEmailCount: Int
     dataSources: [UserDataSource!]
     trips: [Trip!]
+    """
+    The weather closest in time to \`at\` (within a few hours), near \`geohash\`,
+    or the location of the user's weather data source
+    """
+    weather(at: Date!, geohash: String): Weather
+  }
+
+  type Weather {
+    startTime: Date!
+    weatherCode: Int
+    temperatureApparent: Float
+    precipitationIntensity: Float
+    precipitationProbability: Float
+    precipitationType: Int
+    cloudCover: Float
+    humidity: Float
+    windSpeed: Float
+    windGust: Float
   }
 
   type UserDataSource {

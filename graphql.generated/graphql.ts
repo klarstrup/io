@@ -190,6 +190,14 @@ export type UnsnoozeExerciseScheduleMutationVariables = Exact<{
 
 export type UnsnoozeExerciseScheduleMutation = { unsnoozeExerciseSchedule: { __typename: 'UnsnoozeExerciseSchedulePayload', exerciseSchedule: { __typename: 'ExerciseSchedule', id: string, exerciseId: number, enabled: boolean, increment: number | null, workingSets: number | null, workingReps: number | null, deloadFactor: number | null, baseWeight: number | null, snoozedUntil: Date | null, frequency: { __typename: 'Duration', years: number | null, months: number | null, weeks: number | null, days: number | null, hours: number | null, minutes: number | null, seconds: number | null }, nextSet: { __typename: 'NextSet', id: string, lastWorkedOutAt: Date | null, dueOn: Date, exerciseId: number, successful: boolean | null, nextWorkingSets: number | null, nextWorkingSetInputs: Array<{ __typename: 'WorkoutSetInput', unit: string | null, value: number | null, assistType: string | null }> | null, exerciseSchedule: { __typename: 'ExerciseSchedule', id: string, exerciseId: number, enabled: boolean, increment: number | null, workingSets: number | null, workingReps: number | null, deloadFactor: number | null, baseWeight: number | null, snoozedUntil: Date | null, frequency: { __typename: 'Duration', years: number | null, months: number | null, weeks: number | null, days: number | null, hours: number | null, minutes: number | null, seconds: number | null } } } | null } | null } | null };
 
+export type DiaryWeatherQueryVariables = Exact<{
+  at: Date;
+  geohash?: string | null | undefined;
+}>;
+
+
+export type DiaryWeatherQuery = { user: { __typename: 'User', id: string, weather: { __typename: 'Weather', startTime: Date, weatherCode: number | null, temperatureApparent: number | null, precipitationIntensity: number | null, precipitationProbability: number | null } | null } | null };
+
 export type DiaryAgendaDayTodoFragment = { __typename: 'Todo', id: string, created: Date | null, due: Date | null, completed: Date | null, summary: string | null } & { ' $fragmentName'?: 'DiaryAgendaDayTodoFragment' };
 
 export type UpdateTodoMutationVariables = Exact<{
@@ -284,6 +292,7 @@ export const CreateTodoDocument = {"kind":"Document","definitions":[{"kind":"Ope
 export const DiaryAgendaDayDayBacklogTodosDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"DiaryAgendaDayDayBacklogTodos"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"timeZone"}},{"kind":"Field","name":{"kind":"Name","value":"todos"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}}]}}]}}]}}]} as unknown as DocumentNode<DiaryAgendaDayDayBacklogTodosQuery, DiaryAgendaDayDayBacklogTodosQueryVariables>;
 export const SnoozeExerciseScheduleDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"SnoozeExerciseSchedule"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"SnoozeExerciseScheduleInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"snoozeExerciseSchedule"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"exerciseSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"frequency"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"years"}},{"kind":"Field","name":{"kind":"Name","value":"months"}},{"kind":"Field","name":{"kind":"Name","value":"weeks"}},{"kind":"Field","name":{"kind":"Name","value":"days"}},{"kind":"Field","name":{"kind":"Name","value":"hours"}},{"kind":"Field","name":{"kind":"Name","value":"minutes"}},{"kind":"Field","name":{"kind":"Name","value":"seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"increment"}},{"kind":"Field","name":{"kind":"Name","value":"workingSets"}},{"kind":"Field","name":{"kind":"Name","value":"workingReps"}},{"kind":"Field","name":{"kind":"Name","value":"deloadFactor"}},{"kind":"Field","name":{"kind":"Name","value":"baseWeight"}},{"kind":"Field","name":{"kind":"Name","value":"snoozedUntil"}},{"kind":"Field","name":{"kind":"Name","value":"nextSet"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"lastWorkedOutAt"}},{"kind":"Field","name":{"kind":"Name","value":"dueOn"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"successful"}},{"kind":"Field","name":{"kind":"Name","value":"nextWorkingSets"}},{"kind":"Field","name":{"kind":"Name","value":"nextWorkingSetInputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"unit"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"assistType"}}]}},{"kind":"Field","name":{"kind":"Name","value":"exerciseSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"frequency"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"years"}},{"kind":"Field","name":{"kind":"Name","value":"months"}},{"kind":"Field","name":{"kind":"Name","value":"weeks"}},{"kind":"Field","name":{"kind":"Name","value":"days"}},{"kind":"Field","name":{"kind":"Name","value":"hours"}},{"kind":"Field","name":{"kind":"Name","value":"minutes"}},{"kind":"Field","name":{"kind":"Name","value":"seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"increment"}},{"kind":"Field","name":{"kind":"Name","value":"workingSets"}},{"kind":"Field","name":{"kind":"Name","value":"workingReps"}},{"kind":"Field","name":{"kind":"Name","value":"deloadFactor"}},{"kind":"Field","name":{"kind":"Name","value":"baseWeight"}},{"kind":"Field","name":{"kind":"Name","value":"snoozedUntil"}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<SnoozeExerciseScheduleMutation, SnoozeExerciseScheduleMutationVariables>;
 export const UnsnoozeExerciseScheduleDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UnsnoozeExerciseSchedule"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UnsnoozeExerciseScheduleInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"unsnoozeExerciseSchedule"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"exerciseSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"frequency"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"years"}},{"kind":"Field","name":{"kind":"Name","value":"months"}},{"kind":"Field","name":{"kind":"Name","value":"weeks"}},{"kind":"Field","name":{"kind":"Name","value":"days"}},{"kind":"Field","name":{"kind":"Name","value":"hours"}},{"kind":"Field","name":{"kind":"Name","value":"minutes"}},{"kind":"Field","name":{"kind":"Name","value":"seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"increment"}},{"kind":"Field","name":{"kind":"Name","value":"workingSets"}},{"kind":"Field","name":{"kind":"Name","value":"workingReps"}},{"kind":"Field","name":{"kind":"Name","value":"deloadFactor"}},{"kind":"Field","name":{"kind":"Name","value":"baseWeight"}},{"kind":"Field","name":{"kind":"Name","value":"snoozedUntil"}},{"kind":"Field","name":{"kind":"Name","value":"nextSet"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"lastWorkedOutAt"}},{"kind":"Field","name":{"kind":"Name","value":"dueOn"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"successful"}},{"kind":"Field","name":{"kind":"Name","value":"nextWorkingSets"}},{"kind":"Field","name":{"kind":"Name","value":"nextWorkingSetInputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"unit"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"assistType"}}]}},{"kind":"Field","name":{"kind":"Name","value":"exerciseSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"frequency"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"years"}},{"kind":"Field","name":{"kind":"Name","value":"months"}},{"kind":"Field","name":{"kind":"Name","value":"weeks"}},{"kind":"Field","name":{"kind":"Name","value":"days"}},{"kind":"Field","name":{"kind":"Name","value":"hours"}},{"kind":"Field","name":{"kind":"Name","value":"minutes"}},{"kind":"Field","name":{"kind":"Name","value":"seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"increment"}},{"kind":"Field","name":{"kind":"Name","value":"workingSets"}},{"kind":"Field","name":{"kind":"Name","value":"workingReps"}},{"kind":"Field","name":{"kind":"Name","value":"deloadFactor"}},{"kind":"Field","name":{"kind":"Name","value":"baseWeight"}},{"kind":"Field","name":{"kind":"Name","value":"snoozedUntil"}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<UnsnoozeExerciseScheduleMutation, UnsnoozeExerciseScheduleMutationVariables>;
+export const DiaryWeatherDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"DiaryWeather"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"at"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Date"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"geohash"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"weather"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"at"},"value":{"kind":"Variable","name":{"kind":"Name","value":"at"}}},{"kind":"Argument","name":{"kind":"Name","value":"geohash"},"value":{"kind":"Variable","name":{"kind":"Name","value":"geohash"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"startTime"}},{"kind":"Field","name":{"kind":"Name","value":"weatherCode"}},{"kind":"Field","name":{"kind":"Name","value":"temperatureApparent"}},{"kind":"Field","name":{"kind":"Name","value":"precipitationIntensity"}},{"kind":"Field","name":{"kind":"Name","value":"precipitationProbability"}}]}}]}}]}}]} as unknown as DocumentNode<DiaryWeatherQuery, DiaryWeatherQueryVariables>;
 export const UpdateTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateTodoInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"todo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}}]}}]}}]}}]} as unknown as DocumentNode<UpdateTodoMutation, UpdateTodoMutationVariables>;
 export const DeleteTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"DeleteTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"deleteTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}]}}]} as unknown as DocumentNode<DeleteTodoMutation, DeleteTodoMutationVariables>;
 export const JournalEntryDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"JournalEntry"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"type"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"timeZone"}},{"kind":"Field","name":{"kind":"Name","value":"journalEntry"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"type"}}},{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"__typename"}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Todo"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Sleep"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"deviceId"}},{"kind":"Field","name":{"kind":"Name","value":"startedAt"}},{"kind":"Field","name":{"kind":"Name","value":"endedAt"}},{"kind":"Field","name":{"kind":"Name","value":"totalSleepTime"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Trip"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"legs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"from"}},{"kind":"Field","name":{"kind":"Name","value":"to"}},{"kind":"Field","name":{"kind":"Name","value":"mode"}},{"kind":"Field","name":{"kind":"Name","value":"badgeColor"}},{"kind":"Field","name":{"kind":"Name","value":"badgeTextColor"}},{"kind":"Field","name":{"kind":"Name","value":"badgeText"}}]}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Event"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"datetype"}},{"kind":"Field","name":{"kind":"Name","value":"location"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"transparency"}}]}}]}}]}}]}}]} as unknown as DocumentNode<JournalEntryQuery, JournalEntryQueryVariables>;
@@ -792,6 +801,11 @@ export type GQUser = {
   timeZone?: Maybe<Scalars['String']['output']>;
   todos?: Maybe<Array<GQTodo>>;
   trips?: Maybe<Array<GQTrip>>;
+  /**
+   * The weather closest in time to `at` (within a few hours), near `geohash`,
+   * or the location of the user's weather data source
+   */
+  weather?: Maybe<GQWeather>;
   weight?: Maybe<Scalars['Float']['output']>;
   weightTimeSeries?: Maybe<Array<GQFloatTimeSeriesEntry>>;
   workout?: Maybe<GQWorkout>;
@@ -840,6 +854,12 @@ export type GQUserTodosArgs = {
 };
 
 
+export type GQUserWeatherArgs = {
+  at: Scalars['Date']['input'];
+  geohash?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type GQUserWorkoutArgs = {
   id: Scalars['ID']['input'];
 };
@@ -866,6 +886,20 @@ export type GQUserDataSource = {
   paused?: Maybe<Scalars['Boolean']['output']>;
   source: Scalars['String']['output'];
   updatedAt: Scalars['Date']['output'];
+};
+
+export type GQWeather = {
+  __typename: 'Weather';
+  cloudCover?: Maybe<Scalars['Float']['output']>;
+  humidity?: Maybe<Scalars['Float']['output']>;
+  precipitationIntensity?: Maybe<Scalars['Float']['output']>;
+  precipitationProbability?: Maybe<Scalars['Float']['output']>;
+  precipitationType?: Maybe<Scalars['Int']['output']>;
+  startTime: Scalars['Date']['output'];
+  temperatureApparent?: Maybe<Scalars['Float']['output']>;
+  weatherCode?: Maybe<Scalars['Int']['output']>;
+  windGust?: Maybe<Scalars['Float']['output']>;
+  windSpeed?: Maybe<Scalars['Float']['output']>;
 };
 
 export type GQWorkout = GQJournalEntry & {
@@ -1085,6 +1119,7 @@ export type GQResolversTypes = {
   UpdateWorkoutWorkedOutAtInput: GQUpdateWorkoutWorkedOutAtInput;
   User: ResolverTypeWrapper<Omit<GQUser, 'journalEntries' | 'journalEntry'> & { journalEntries: GQResolversTypes['JournalEntriesConnection'], journalEntry?: Maybe<GQResolversTypes['JournalEntryUnion']> }>;
   UserDataSource: ResolverTypeWrapper<GQUserDataSource>;
+  Weather: ResolverTypeWrapper<GQWeather>;
   Workout: ResolverTypeWrapper<GQWorkout>;
   WorkoutExercise: ResolverTypeWrapper<GQWorkoutExercise>;
   WorkoutSet: ResolverTypeWrapper<GQWorkoutSet>;
@@ -1160,6 +1195,7 @@ export type GQResolversParentTypes = {
   UpdateWorkoutWorkedOutAtInput: GQUpdateWorkoutWorkedOutAtInput;
   User: Omit<GQUser, 'journalEntries' | 'journalEntry'> & { journalEntries: GQResolversParentTypes['JournalEntriesConnection'], journalEntry?: Maybe<GQResolversParentTypes['JournalEntryUnion']> };
   UserDataSource: GQUserDataSource;
+  Weather: GQWeather;
   Workout: GQWorkout;
   WorkoutExercise: GQWorkoutExercise;
   WorkoutSet: GQWorkoutSet;
@@ -1484,6 +1520,7 @@ export type GQUserResolvers<ContextType = any, ParentType extends GQResolversPar
   timeZone?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
   todos?: Resolver<Maybe<Array<GQResolversTypes['Todo']>>, ParentType, ContextType, Partial<GQUserTodosArgs>>;
   trips?: Resolver<Maybe<Array<GQResolversTypes['Trip']>>, ParentType, ContextType>;
+  weather?: Resolver<Maybe<GQResolversTypes['Weather']>, ParentType, ContextType, RequireFields<GQUserWeatherArgs, 'at'>>;
   weight?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
   weightTimeSeries?: Resolver<Maybe<Array<GQResolversTypes['FloatTimeSeriesEntry']>>, ParentType, ContextType>;
   workout?: Resolver<Maybe<GQResolversTypes['Workout']>, ParentType, ContextType, RequireFields<GQUserWorkoutArgs, 'id'>>;
@@ -1506,6 +1543,19 @@ export type GQUserDataSourceResolvers<ContextType = any, ParentType extends GQRe
   paused?: Resolver<Maybe<GQResolversTypes['Boolean']>, ParentType, ContextType>;
   source?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
   updatedAt?: Resolver<GQResolversTypes['Date'], ParentType, ContextType>;
+};
+
+export type GQWeatherResolvers<ContextType = any, ParentType extends GQResolversParentTypes['Weather'] = GQResolversParentTypes['Weather']> = {
+  cloudCover?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  humidity?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  precipitationIntensity?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  precipitationProbability?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  precipitationType?: Resolver<Maybe<GQResolversTypes['Int']>, ParentType, ContextType>;
+  startTime?: Resolver<GQResolversTypes['Date'], ParentType, ContextType>;
+  temperatureApparent?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  weatherCode?: Resolver<Maybe<GQResolversTypes['Int']>, ParentType, ContextType>;
+  windGust?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  windSpeed?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
 };
 
 export type GQWorkoutResolvers<ContextType = any, ParentType extends GQResolversParentTypes['Workout'] = GQResolversParentTypes['Workout']> = {
@@ -1595,6 +1645,7 @@ export type GQResolvers<ContextType = any> = {
   UpdateWorkoutPayload?: GQUpdateWorkoutPayloadResolvers<ContextType>;
   User?: GQUserResolvers<ContextType>;
   UserDataSource?: GQUserDataSourceResolvers<ContextType>;
+  Weather?: GQWeatherResolvers<ContextType>;
   Workout?: GQWorkoutResolvers<ContextType>;
   WorkoutExercise?: GQWorkoutExerciseResolvers<ContextType>;
   WorkoutSet?: GQWorkoutSetResolvers<ContextType>;

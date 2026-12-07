@@ -10,6 +10,8 @@ export const maxDuration = 60;
 const server = new ApolloServer({
   resolvers,
   typeDefs,
+  // The client batches some queries, see ApolloWrapper
+  allowBatchedHttpRequests: true,
   plugins: [
     ApolloServerPluginUsageReporting({ sendVariableValues: { all: true } }),
   ],

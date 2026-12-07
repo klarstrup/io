@@ -1,6 +1,7 @@
 "use client";
 
-import { HttpLink } from "@apollo/client";
+import { ApolloLink, HttpLink } from "@apollo/client";
+import { BatchHttpLink } from "@apollo/client/link/batch-http";
 import {
   ApolloClient,
   ApolloNextAppProvider,
@@ -18,6 +19,11 @@ import {
 import { GraphQLSchema } from "graphql";
 
 export const { link, useApolloNetworkStatus } = createNetworkStatusNotifier();
+
+const graphqlUri =
+  process.env.NODE_ENV === "development"
+    ? "http://localhost:1337/api/graphql"
+    : "https://io.klarstrup.dk/api/graphql";
 
 // you need to create a component to wrap your app in
 export function ApolloWrapper({ children }: PropsWithChildren) {
@@ -47,12 +53,13 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
                 .schema,
             })
           : link.concat(
-              new HttpLink({
-                uri:
-                  process.env.NODE_ENV === "development"
-                    ? "http://localhost:1337/api/graphql"
-                    : "https://io.klarstrup.dk/api/graphql",
-              }),
+              ApolloLink.split(
+                // Every weather badge has its own query, so send the ones
+                // that start together as one request
+                (operation) => operation.operationName === "DiaryWeather",
+                new BatchHttpLink({ uri: graphqlUri, batchInterval: 20 }),
+                new HttpLink({ uri: graphqlUri }),
+              ),
             ),
       clientAwareness: {
         name:

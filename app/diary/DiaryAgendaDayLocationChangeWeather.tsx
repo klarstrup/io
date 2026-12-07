@@ -1,14 +1,29 @@
 "use client";
+import { useQuery } from "@apollo/client/react";
 import { TZDate } from "@date-fns/tz";
-import { addMilliseconds, isWithinInterval } from "date-fns";
+import { isWithinInterval } from "date-fns";
 import Image from "next/image";
-import { useState } from "react";
-import { ShyGuy } from "../../components/ShyGuy";
 import * as weatherIconsByCode from "../../components/weather-icons/index";
-import { useEvent } from "../../hooks";
+import { graphql } from "../../graphql.generated/gql";
 import { useSession } from "../../lib/auth-client";
 import { decodeGeohash, getSunrise, getSunset } from "../../utils";
-import { getClosestTomorrowInterval } from "./actions";
+
+const DiaryWeatherQuery = graphql(`
+  query DiaryWeather($at: Date!, $geohash: String) {
+    user {
+      id
+      weather(at: $at, geohash: $geohash) {
+        startTime
+        weatherCode
+        temperatureApparent
+        precipitationIntensity
+        precipitationProbability
+      }
+    }
+  }
+`);
+
+const HOUR_MS = 60 * 60 * 1000;
 
 export function DiaryAgendaDayLocationChangeWeather({
   date,
@@ -17,10 +32,6 @@ export function DiaryAgendaDayLocationChangeWeather({
   date: Date;
   geohash?: string;
 }) {
-  const [weather, setWeather] = useState<Awaited<
-    ReturnType<typeof getClosestTomorrowInterval>
-  > | null>(null);
-
   const { data: session } = useSession();
   const user = session?.user;
   const userGeohash = user?.dataSources?.find(
@@ -28,7 +39,24 @@ export function DiaryAgendaDayLocationChangeWeather({
   )?.config.geohash;
 
   const finalGeohash = geohash || userGeohash;
-  const memoDate = date.toISOString(); // avoid unnecessary re-fetches
+  const memoDate = date.toISOString();
+  // The weather is by the hour. Rounding also keeps entries that move with the
+  // current time from asking again every minute.
+  const at = new Date(Math.round(date.getTime() / HOUR_MS) * HOUR_MS);
+  const { data, previousData } = useQuery(DiaryWeatherQuery, {
+    variables: {
+      at,
+      // Without one the server uses the user's weather location, so this
+      // doesn't have to wait for the session to load
+      geohash,
+    },
+    // The weather that was doesn't change, so once fetched for a time that has
+    // passed, this stays out of the refetches of all active queries. Forecasts
+    // are refetched with the rest.
+    nextFetchPolicy: () =>
+      at.getTime() < Date.now() ? "cache-only" : "cache-first",
+  });
+  const weather = (data ?? previousData)?.user?.weather;
   const userLocation = finalGeohash ? decodeGeohash(finalGeohash) : null;
 
   const sunrise = getSunrise(
@@ -42,24 +70,9 @@ export function DiaryAgendaDayLocationChangeWeather({
     date as TZDate,
   );
 
-  const handleSeen = useEvent(() => {
-    if (weather) return;
-
-    void getClosestTomorrowInterval(
-      addMilliseconds(new Date(memoDate), 1),
-      decodeGeohash(finalGeohash || "u4pruyd"),
-    )
-      .then((interval) => {
-        if (interval) setWeather(interval);
-      })
-      .catch((err: unknown) => {
-        console.error("Error fetching weather:", err);
-      });
-  });
-
   const extendedWeatherCode =
     weather &&
-    `${weather.values.weatherCode}${Number(
+    `${weather.weatherCode ?? 0}${Number(
       !isWithinInterval(date, { start: sunrise, end: sunset }),
     )}`;
 
@@ -77,7 +90,6 @@ export function DiaryAgendaDayLocationChangeWeather({
 
   return (
     <span className="inline-flex items-center gap-1">
-      <ShyGuy onSeen={handleSeen} />
       {weather ? (
         <>
           {weatherIcon ? (
@@ -94,14 +106,14 @@ export function DiaryAgendaDayLocationChangeWeather({
             extendedWeatherCode
           )}{" "}
           <span>
-            {Math.floor(weather.values?.temperatureApparent ?? 0)}
+            {Math.floor(weather.temperatureApparent ?? 0)}
             <span className="align-super text-[0.444rem]">℃</span>
           </span>
-          {weather.values.precipitationProbability > 0 &&
-          weather.values.precipitationIntensity >= 0.2 ? (
+          {(weather.precipitationProbability ?? 0) > 0 &&
+          (weather.precipitationIntensity ?? 0) >= 0.2 ? (
             <div className="flex items-center gap-px">
               <span className="align-middle">
-                {weather.values.precipitationIntensity.toFixed(2)}
+                {weather.precipitationIntensity?.toFixed(2)}
               </span>
               <div className="flex flex-col items-baseline">
                 <sup className="block text-[0.444rem]">mm</sup>
@@ -109,7 +121,7 @@ export function DiaryAgendaDayLocationChangeWeather({
                   className="text-[0.444rem]"
                   title="Precipitation Probability"
                 >
-                  {weather.values.precipitationProbability.toFixed(0)}%
+                  {weather.precipitationProbability?.toFixed(0)}%
                 </sub>
               </div>
             </div>

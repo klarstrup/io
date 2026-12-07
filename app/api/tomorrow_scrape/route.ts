@@ -62,6 +62,8 @@ export const GET = (request: NextRequest) =>
     await TomorrowIntervals.createIndexes([
       { key: { _io_geohash: 1, startTime: 1 } },
       { key: { _io_point: "2dsphere" } },
+      // For looking up the weather at a time, see getClosestTomorrowInterval
+      { key: { startTime: 1 } },
     ]);
 
     yield* wrapSources(
