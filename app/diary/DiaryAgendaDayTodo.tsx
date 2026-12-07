@@ -7,15 +7,14 @@ import gql from "graphql-tag";
 import { useCallback, useRef, useState } from "react";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
-  CreateTodoDocument,
   DeleteTodoMutation,
   GQTodo,
   ListPageUserDocument,
   UpdateTodoMutation,
-  UserJournalEntriesDocument,
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useEvent } from "../../hooks";
 import { omitUndefined } from "../../utils";
+import { useCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayTodoMarkdown } from "./DiaryAgendaDayTodoMarkdown";
 import { getJournalEntryPrincipalDate } from "./diaryUtils";
@@ -66,9 +65,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       }
     ` as unknown as TypedDocumentNode<DeleteTodoMutation>,
   );
-  const [createTodo] = useMutation(CreateTodoDocument, {
-    refetchQueries: [ListPageUserDocument, UserJournalEntriesDocument],
-  });
+  const [createTodo] = useCreateTodo();
 
   const [isActive, setIsActive] = useState(false);
   const innerWrapperRef = useRef<HTMLDivElement>(null);

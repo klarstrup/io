@@ -1,13 +1,15 @@
 "use client";
+import type { ApolloCache, Reference } from "@apollo/client";
 import { useMutation } from "@apollo/client/react";
 import { isPast } from "date-fns";
 import gql from "graphql-tag";
 import { useRef, useState } from "react";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
+import { graphql } from "../../graphql.generated/gql";
 import {
   CreateTodoDocument,
+  type CreateTodoMutation,
   ListPageUserDocument,
-  UserJournalEntriesDocument,
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useEvent } from "../../hooks";
 
@@ -26,33 +28,100 @@ gql`
   }
 `;
 
+const CachedUserIdQuery = graphql(`
+  query CachedUserId {
+    user {
+      id
+    }
+  }
+`);
+
+type CreatedTodo = NonNullable<
+  NonNullable<CreateTodoMutation["createTodo"]>["todo"]
+>;
+
+/**
+ * Adds a created todo to the cached todos and diary entries. The diary places
+ * entries by their dates, so it goes in every range of entries, and shows in
+ * whichever day it falls on.
+ */
+function addCreatedTodo(cache: ApolloCache, todo: CreatedTodo) {
+  cache.updateQuery({ query: ListPageUserDocument }, (existing) => {
+    if (!existing?.user?.todos) return;
+    if (existing.user.todos.some(({ id }) => id === todo.id)) return;
+    return {
+      ...existing,
+      user: { ...existing.user, todos: [...existing.user.todos, todo] },
+    };
+  });
+
+  const userId = cache.readQuery({ query: CachedUserIdQuery })?.user?.id;
+  if (!userId || !(todo.due || todo.completed)) return;
+  cache.modify({
+    id: cache.identify({ __typename: "User", id: userId }),
+    fields: {
+      journalEntries(existing: { nodes: Reference[] }, { toReference }) {
+        const todoRef = toReference(todo);
+        if (!todoRef || existing.nodes.some((n) => n.__ref === todoRef.__ref)) {
+          return existing;
+        }
+        return { ...existing, nodes: [...existing.nodes, todoRef] };
+      },
+    },
+  });
+}
+
+/**
+ * Creates a todo and puts it straight into the cache instead of refetching
+ * every list it could be in. With an optimistic response it shows at once.
+ */
+export function useCreateTodo() {
+  return useMutation(CreateTodoDocument, {
+    update(cache, { data }) {
+      const todo = data?.createTodo?.todo;
+      if (todo) addCreatedTodo(cache, todo);
+    },
+  });
+}
+
+const createTempTodoId = () =>
+  "temp-id-" + Math.random().toString(36).substring(2, 15);
+
 export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
   const [isActive, setIsActive] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const [createTodo, { loading }] = useMutation(CreateTodoDocument, {
-    refetchQueries: [ListPageUserDocument, UserJournalEntriesDocument],
-  });
+  const [createTodo, { loading }] = useCreateTodo();
 
   const handleFormSubmit = useEvent(
     async (formElement: HTMLFormElement, goAgain?: boolean) => {
       const formData = new FormData(formElement);
       const summary = formData.get("summary");
       if (typeof summary === "string" && summary.trim().length > 0) {
+        const data = {
+          summary: summary
+            .trim()
+            .split("\n")
+            .map((line) =>
+              line.startsWith("▢") ? line.replace(/^(▢)/, "- [ ]") : line,
+            )
+            .join("\n"),
+          due: date,
+          completed: date && isPast(date) ? date : undefined,
+        };
         await createTodo({
-          variables: {
-            input: {
-              data: {
-                summary: summary
-                  .trim()
-                  .split("\n")
-                  .map((line) =>
-                    line.startsWith("▢") ? line.replace(/^(▢)/, "- [ ]") : line,
-                  )
-                  .join("\n"),
-                due: date,
-                completed: date && isPast(date) ? date : undefined,
+          variables: { input: { data } },
+          optimisticResponse: {
+            createTodo: {
+              __typename: "CreateTodoPayload",
+              todo: {
+                __typename: "Todo",
+                id: createTempTodoId(),
+                created: new Date(),
+                summary: data.summary,
+                due: data.due ?? null,
+                completed: data.completed ?? null,
               },
             },
           },
