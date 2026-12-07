@@ -11,7 +11,8 @@ import { GetLatestWeightEntryDocument } from "../../graphql.generated/graphql";
 import { useIsSSR } from "../../hooks/useIsSSR";
 import useTrendingNumber from "../../hooks/useTrendingNumber";
 import { useSession } from "../../lib/auth-client";
-import { DataSource, type UserDataSource } from "../../sources/utils";
+import { DataSource } from "../../sources/dataSource";
+import type { UserDataSource } from "../../sources/utils";
 import {
   decodeGeohash,
   DEFAULT_TIMEZONE,

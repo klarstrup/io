@@ -18,7 +18,7 @@ import {
 } from "../../graphql.generated/graphql";
 import { useClickOutside } from "../../hooks";
 import { addDurationToDate } from "../../models/workout";
-import { exerciseIdToDataSourceMapping } from "../../sources/utils";
+import { exerciseIdToDataSourceMapping } from "../../sources/dataSource";
 import {
   type cotemporality,
   dateToString,

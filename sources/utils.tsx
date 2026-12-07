@@ -6,12 +6,15 @@ import {
 } from "react-hook-form";
 import { UserStuffGeohashInput } from "../components/UserStuffGeohashInput";
 import type { TopLoggerAuthTokens } from "../lib";
-import type { ExerciseData } from "../models/exercises.types";
 import z from "../zod";
+import { DataSource } from "./dataSource";
 import type { DSB } from "./dsb";
 import type { Grippy } from "./grippy";
 import type { SnapCalorie } from "./snapcalorie";
 import type { Withings } from "./withings";
+
+// Kept apart from the form schemas here so client code can use them without zod
+export { DataSource, exerciseIdToDataSourceMapping } from "./dataSource";
 
 type UserDataSourceConfig =
   | {
@@ -140,41 +143,6 @@ export interface UserDataSourceMeta {
 }
 
 export type UserDataSource = UserDataSourceConfig & UserDataSourceMeta;
-
-export enum DataSource {
-  Fitocracy = "fitocracy",
-  MyFitnessPal = "myfitnesspal",
-  Meyers = "meyers",
-  RunDouble = "rundouble",
-  TopLogger = "toplogger",
-  ICal = "ical",
-  KilterBoard = "kilterboard",
-  MoonBoard = "moonboard",
-  Tomorrow = "tomorrow",
-  Grippy = "grippy",
-  Crimpd = "crimpd",
-  ClimbAlong = "climbalong",
-  Onsight = "onsight",
-  Sportstiming = "sportstiming",
-  Songkick = "songkick",
-  Withings = "withings",
-  Spiir = "spiir",
-  OpenBanking = "openbanking",
-  SnapCalorie = "snapcalorie",
-  DSB = "dsb",
-  PostNord = "postnord",
-  Steam = "steam",
-}
-
-export const exerciseIdToDataSourceMapping: Partial<
-  Record<ExerciseData["id"], DataSource[]>
-> = {
-  518: [DataSource.RunDouble, DataSource.Sportstiming],
-  1434: [DataSource.Grippy],
-  2001: [DataSource.TopLogger, DataSource.ClimbAlong, DataSource.Onsight],
-  2003: [DataSource.KilterBoard, DataSource.MoonBoard],
-  2006: [DataSource.Grippy],
-};
 
 export const dataSources = {
   [DataSource.Fitocracy]: {

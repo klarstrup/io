@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { SourceWidgetDocument } from "../graphql.generated/graphql";
 import { useNow } from "../hooks";
-import { DataSource, UserDataSource } from "../sources/utils";
+import { DataSource } from "../sources/dataSource";
+import type { UserDataSource } from "../sources/utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
 
 /** This is for compactly presenting status, timestamp and a refresh button for a data source inside of a popover    */

@@ -3,7 +3,7 @@ import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
 import SourceWidget from "../../components/SourceWidget";
 import { JournalEntryDocument } from "../../graphql.generated/graphql";
-import { DataSource } from "../../sources/utils";
+import { DataSource } from "../../sources/dataSource";
 import { DiaryAgendaDayEvent } from "./DiaryAgendaDayEvent";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
