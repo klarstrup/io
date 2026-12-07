@@ -26,6 +26,17 @@ if (process.env.NODE_ENV === "development") {
   client = new MongoClient(uri, options);
 }
 
+// When the first connection attempt fails (e.g. a function instance was suspended
+// while connecting), the driver closes the topology but keeps it on the client, and
+// operations only reconnect a client that has no topology. Every later query then
+// fails with MongoTopologyClosedError until the process restarts. Dropping the closed
+// topology makes the next query connect again. client.close() clears the topology
+// itself before closing it, so this never reopens a deliberately closed client.
+client.on("topologyClosed", () => {
+  const internal = client as unknown as { topology?: { isDestroyed(): boolean } };
+  if (internal.topology?.isDestroyed()) internal.topology = undefined;
+});
+
 // Export a module-scoped MongoClient. By doing this in a
 // separate module, the client can be shared across functions.
 export { client as mongoClient };
