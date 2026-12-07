@@ -1,7 +1,7 @@
 import { TZDate } from "@date-fns/tz";
 import { isBefore, isPast } from "date-fns";
 import Link from "next/link";
-import { Suspense, useMemo } from "react";
+import { memo, Suspense, useMemo } from "react";
 import { FieldSetX } from "../../components/FieldSet";
 import type { GQLocation, GQUser } from "../../graphql.generated/graphql";
 import {
@@ -25,7 +25,7 @@ const getJournalEntryPassed = (journalEntry: JournalEntry, now: Date) => {
   return isBefore(principalDate.end, now);
 };
 
-export function DiaryAgendaDayDay({
+function DiaryAgendaDayDayImpl({
   now,
   date,
   dayRange,
@@ -33,7 +33,6 @@ export function DiaryAgendaDayDay({
   dayLocations,
   dayJournalEntries,
   isSelectedDay,
-  isLoadingEntries,
 }: {
   now: Date;
   date: `${number}-${number}-${number}`;
@@ -42,7 +41,6 @@ export function DiaryAgendaDayDay({
   dayLocations: GQLocation[];
   dayJournalEntries: JournalEntry[];
   isSelectedDay?: boolean;
-  isLoadingEntries?: boolean;
 }) {
   const timeZone = userTimeZone || DEFAULT_TIMEZONE;
   const todayStr = useMemo(
@@ -65,8 +63,7 @@ export function DiaryAgendaDayDay({
     >
       <div
         className={
-          "relative z-5 mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 pr-2 leading-normal transition-colors xl:max-w-none" +
-          (isLoadingEntries ? " animate-pulse bg-blue-300!" : "")
+          "relative z-5 mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 pr-2 leading-normal transition-colors xl:max-w-none"
         }
         style={{
           textShadow:
@@ -130,8 +127,7 @@ export function DiaryAgendaDayDay({
             dayJournalEntries={dayJournalEntries.filter(
               (je) =>
                 je.__typename === "Event" &&
-                (isEventEntireDay(je, dayRange.start) ||
-                  je.datetype === "date"),
+                (isEventEntireDay(je, dayRange) || je.datetype === "date"),
             )}
             isSelectedDay={isSelectedDay}
           />
@@ -148,8 +144,7 @@ export function DiaryAgendaDayDay({
               ? "bg-green-100/75"
               : isToday
                 ? "bg-yellow-200/75"
-                : "bg-slate-100/75") +
-          (isLoadingEntries ? " animate-pulse bg-blue-300!" : "")
+                : "bg-slate-100/75")
         }
         style={{
           boxShadow:
@@ -170,8 +165,7 @@ export function DiaryAgendaDayDay({
             dayJournalEntries={dayJournalEntries.filter(
               (je) =>
                 je.__typename !== "Event" ||
-                (!isEventEntireDay(je, dayRange.start) &&
-                  je.datetype !== "date"),
+                (!isEventEntireDay(je, dayRange) && je.datetype !== "date"),
             )}
             isSelectedDay={isSelectedDay}
           />
@@ -181,3 +175,9 @@ export function DiaryAgendaDayDay({
     </div>
   );
 }
+
+/**
+ * DiaryAgendaDay keeps each unchanged day's props identical when loading more days,
+ * so only days whose entries changed re-render.
+ */
+export const DiaryAgendaDayDay = memo(DiaryAgendaDayDayImpl);

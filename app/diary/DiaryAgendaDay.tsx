@@ -21,11 +21,13 @@ import { noop } from "../../actions";
 import { FieldSetY } from "../../components/FieldSet";
 import { ShyGuy } from "../../components/ShyGuy";
 import { graphql } from "../../graphql.generated/gql";
+import type { GQLocation } from "../../graphql.generated/graphql";
 import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
 import { useIdle } from "../../hooks/useIdle";
 import useInterval from "../../hooks/useInterval";
 import { useIsSSR } from "../../hooks/useIsSSR";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useMemoWithPrevious } from "../../hooks/useMemoWithPrevious";
 import { useSession } from "../../lib/auth-client";
 import { WorkoutSource } from "../../models/workout";
 import {
@@ -52,6 +54,7 @@ import {
   isVisuallyIdenticalEvent,
   LocationChange,
   type JournalEntry,
+  type WithSeparatedEnd,
 } from "./diaryUtils";
 
 export const UserLocationsDocument = graphql(`
@@ -287,6 +290,200 @@ export const UserJournalEntriesDocument = graphql(`
   }
 `);
 
+type DayRange = { name: string; start: Date; end: Date };
+type Location = ReturnType<typeof getLocationFromJournalEntry>;
+
+const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((item, i) => item === b[i]);
+
+const sortDayJournalEntries = (entries: readonly JournalEntry[]) =>
+  [...entries]
+    .sort((a, b) => a.id.localeCompare(b.id)) // Sort by ID to ensure consistent order for entries with the same start time
+    .sort((a, b) => {
+      const aText =
+        "summary" in a
+          ? a.summary
+          : "exerciseSchedule" in a &&
+            "exerciseInfo" in a.exerciseSchedule &&
+            a.exerciseSchedule.exerciseInfo.name;
+      const bText =
+        "summary" in b
+          ? b.summary
+          : "exerciseSchedule" in b &&
+            "exerciseInfo" in b.exerciseSchedule &&
+            b.exerciseSchedule.exerciseInfo.name;
+      if (aText && bText) {
+        return aText.localeCompare(bText);
+      }
+      return 0;
+    })
+    .sort((a, b) => a.__typename.localeCompare(b.__typename)) // Sort by typename to ensure consistent order for entries with the same start time
+    .sort((a, b) =>
+      a.__typename == "Meal" && b.__typename !== "Meal"
+        ? -1
+        : b.__typename == "Meal" && a.__typename !== "Meal"
+          ? 1
+          : compareAsc(
+              getJournalEntryPrincipalDate(b).end,
+              getJournalEntryPrincipalDate(a).end,
+            ),
+    )
+    .sort((a, b) => {
+      const aAllDay = a.__typename === "Event" && a.datetype === "date";
+      const bAllDay = b.__typename === "Event" && b.datetype === "date";
+      if (aAllDay && !bAllDay) return -1;
+      if (!aAllDay && bAllDay) return 1;
+
+      return compareAsc(
+        getJournalEntryPrincipalDate(a).start,
+        getJournalEntryPrincipalDate(b).start,
+      );
+    })
+    // If the previous entry is the same event and we aren't in the middle of it, we skip the end entry
+    .filter(
+      (entry, i, entries) =>
+        !(
+          entry.__typename === "Event" &&
+          isSeparatedEnd(entry) &&
+          entries[i - 1]?.id === entry.id &&
+          cotemporality(entry) !== "current"
+        ),
+    )
+    // If the previous entry is a fully coincident event, we skip the end entry
+    .filter((entry, i, entries) => {
+      const previousEntry = entries[i - 1];
+      if (
+        entry.__typename === "Event" &&
+        previousEntry?.__typename === "Event"
+      ) {
+        if (
+          isSeparatedEnd(entry) &&
+          isEqual(entry.start, previousEntry.start) &&
+          isEqual(entry.end, previousEntry.end)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+/** Inserts LocationChange entries for one day, continuing from the days before it */
+const insertLocationChanges = (
+  dayRange: DayRange,
+  dayJournalEntries: JournalEntry[],
+  previousDayLastEntry: JournalEntry | undefined,
+  lastLocationBeforeDay: Location,
+  userLocations: GQLocation[],
+) => {
+  let lastLocation = lastLocationBeforeDay;
+  const dayJournalEntriesIncludingLocationChanges: JournalEntry[] = [];
+
+  for (let i = 0; i < dayJournalEntries.length; i++) {
+    const entry = dayJournalEntries[i]!;
+    let previousEntry = dayJournalEntries[i - 1];
+    if (
+      previousEntry &&
+      previousEntry.__typename === "Event" &&
+      (previousEntry.datetype === "date" ||
+        isEventEntireDay(previousEntry, dayRange))
+    ) {
+      previousEntry = undefined;
+    }
+    if (!previousEntry) {
+      // If there is no previous entry, we look for the last entry of the previous day, as that might be an entry that indicates the location at the start of the day
+      previousEntry = previousDayLastEntry;
+    }
+
+    const location = getLocationFromJournalEntry(userLocations, entry);
+    const previousLocation = previousEntry
+      ? getLocationFromJournalEntry(userLocations, previousEntry)
+      : null;
+
+    if (
+      location &&
+      !(entry.__typename === "Event" && isEventEntireDay(entry, dayRange)) &&
+      !(entry.__typename === "Meal" && location !== previousLocation) &&
+      (!previousLocation || previousLocation.name !== location.name) &&
+      (!lastLocation || lastLocation.name !== location.name)
+    ) {
+      const previousEntryIsEnd = previousEntry && isSeparatedEnd(previousEntry);
+      const entryIsEnd = isSeparatedEnd(entry);
+
+      const entryPricipalDate = getJournalEntryPrincipalDate(entry);
+      const previousEntryPrincipalDate = previousEntry
+        ? getJournalEntryPrincipalDate(previousEntry)
+        : null;
+      const targetDateFrom =
+        (previousEntry &&
+          previousEntryPrincipalDate &&
+          min(
+            [
+              previousEntryIsEnd ||
+              entryPricipalDate.start > previousEntryPrincipalDate.end
+                ? previousEntryPrincipalDate.end
+                : previousEntryPrincipalDate.start,
+              entryPricipalDate.start,
+            ].filter(Boolean),
+          )) ||
+        dayRange.start;
+      const targetDateTo =
+        (entryIsEnd ? entryPricipalDate?.end : entryPricipalDate?.start) ||
+        dayRange.end;
+      const targetDate = dateMidpoint(targetDateFrom, targetDateTo);
+
+      if (!entryIsEnd) {
+        const locationChangeEntry = {
+          __typename: "LocationChange",
+          id: `location-change-${location.id}-${entry.id}`,
+          locationId: location.id !== location.name ? location.id : null,
+          location: location.name,
+          start: targetDate,
+          end: max([targetDateTo, targetDate]),
+        } satisfies LocationChange;
+
+        // if the previous entry has the same start time as the current entry and no location change associated, this location should be considered the same as the previous one
+        // and be inserted before the previous entry in the list
+        if (
+          previousEntryPrincipalDate &&
+          !previousEntryIsEnd &&
+          previousEntry?.__typename !== "LocationChange" &&
+          isEqual(previousEntryPrincipalDate.start, entryPricipalDate.start)
+        ) {
+          dayJournalEntriesIncludingLocationChanges.splice(
+            dayJournalEntriesIncludingLocationChanges.length - 1,
+            0,
+            locationChangeEntry,
+          );
+        } else {
+          dayJournalEntriesIncludingLocationChanges.push(locationChangeEntry);
+        }
+
+        lastLocation = location;
+      }
+    }
+
+    dayJournalEntriesIncludingLocationChanges.push(entry);
+  }
+
+  return { entries: dayJournalEntriesIncludingLocationChanges, lastLocation };
+};
+
+type SeparatedEnds = Map<JournalEntry, WithSeparatedEnd<JournalEntry>>;
+type SortedDay = {
+  dayRange: DayRange;
+  now: Date;
+  input: JournalEntry[];
+  sorted: JournalEntry[];
+};
+type LocatedDay = {
+  dayRange: DayRange;
+  sorted: JournalEntry[];
+  previousDayLastEntry: JournalEntry | undefined;
+  lastLocationBeforeDay: Location;
+  userLocations: GQLocation[];
+  located: ReturnType<typeof insertLocationChanges>;
+};
+
 export function DiaryAgendaDay({
   selectedDayStart,
 }: {
@@ -318,7 +515,7 @@ export function DiaryAgendaDay({
 
   const { data: userLocationsData } = useQuery(UserLocationsDocument);
 
-  const { data, loading, networkStatus, fetchMore, refetch } = useQuery(
+  const { data, loading, fetchMore, refetch } = useQuery(
     UserJournalEntriesDocument,
     {
       variables,
@@ -357,14 +554,67 @@ export function DiaryAgendaDay({
     [fetchingInterval],
   );
 
+  // Loading more days only changes the days at the edges, so each grouping step
+  // below hands back its previous result for a day while that day's inputs are the
+  // same objects. Unchanged days then get identical props, and their
+  // DiaryAgendaDayDay (a memo component) skips rendering. A day's range
+  // only depends on its date, so a day keeps its range object.
+  const dayRanges = useMemoWithPrevious(
+    (previousDayRanges: DayRange[] | undefined) => {
+      const previousDayRangesByName = new Map(
+        previousDayRanges?.map((dayRange) => [dayRange.name, dayRange]),
+      );
+      return daysOfInterval
+        .filter((date) => addHours(date, dayStartHour) <= fetchingInterval.end)
+        .map((dayDate) => {
+          const name = dateToString(dayDate);
+          const previousDayRange = previousDayRangesByName.get(name);
+          if (previousDayRange) return previousDayRange;
+
+          const start = addHours(startOfDay(dayDate), dayStartHour);
+          return { name, start, end: endOfDayButItRespectsDayStartHour(start) };
+        });
+    },
+    [daysOfInterval, fetchingInterval.end],
+  );
+  const dayRangesByName = useMemo(
+    () => new Map(dayRanges.map((dayRange) => [dayRange.name, dayRange])),
+    [dayRanges],
+  );
+
   const userLocations = userLocationsData?.user?.locations || emptyArray;
   const userJournalEntries = data?.user?.journalEntries.nodes || emptyArray;
 
+  const nowDivider = useMemo(
+    () =>
+      ({
+        __typename: "NowDivider",
+        id: "now-divider",
+        start: now,
+        end: now,
+      }) satisfies JournalEntry,
+    [now],
+  );
+  // Separated ends are copies of their entry, made once per entry
+  const separatedEnds = useMemoWithPrevious(
+    (previousSeparatedEnds: SeparatedEnds | undefined) => {
+      const separatedEnds: SeparatedEnds = new Map();
+      for (const entry of userJournalEntries) {
+        const separatedEnd: WithSeparatedEnd<JournalEntry> =
+          previousSeparatedEnds?.get(entry) ?? {
+            ...entry,
+            _is_separated_end: true,
+          };
+        separatedEnds.set(entry, separatedEnd);
+      }
+      return separatedEnds;
+    },
+    [userJournalEntries],
+  );
+
   const journalEntriesByDate2 = useMemo(() => {
     const journalEntriesByDate: Record<string, JournalEntry[]> = {
-      [dateToString(startOfDayButItRespectsDayStartHour(now))]: [
-        { __typename: "NowDivider", id: "now-divider", start: now, end: now },
-      ],
+      [dateToString(startOfDayButItRespectsDayStartHour(now))]: [nowDivider],
     };
     const addEntryToDate = (entry: JournalEntry, date: Date) => {
       const calName = dateToString(startOfDayButItRespectsDayStartHour(date));
@@ -386,7 +636,7 @@ export function DiaryAgendaDay({
         addEntryToDate(entry, entry.startedAt);
 
         // Hack for sleep ends as separate entries
-        addEntryToDate({ ...entry, _is_separated_end: true }, entry.endedAt);
+        addEntryToDate(separatedEnds.get(entry)!, entry.endedAt);
       } else if (entry.__typename === "Event") {
         const eventInterval = {
           start: max(
@@ -431,7 +681,14 @@ export function DiaryAgendaDay({
         })) {
           const dayStart = addHours(startOfDay(date), dayStartHour);
           const dayEnd = addHours(endOfDay(date), dayStartHour);
-          const eventIsAllDay = isEventEntireDay(entry, dayStart);
+          const eventIsAllDay = isEventEntireDay(
+            entry,
+            // Falls back only if the user's timezone differs from the browser's
+            dayRangesByName.get(dateToString(date)) ?? {
+              start: dayStart,
+              end: endOfDayButItRespectsDayStartHour(dayStart),
+            },
+          );
 
           if (entry.datetype === "date") {
             if (
@@ -462,7 +719,7 @@ export function DiaryAgendaDay({
               }
             }
 
-            addEntryToDate({ ...entry, _is_separated_end: true }, entry.end);
+            addEntryToDate(separatedEnds.get(entry)!, entry.end);
           } else if (
             !insertedStart ||
             entry.datetype === "date" ||
@@ -498,7 +755,7 @@ export function DiaryAgendaDay({
       } else if (entry.__typename === "Trip") {
         addEntryToDate(entry, entry.start);
         // Hack for trip ends as separate entries
-        addEntryToDate({ ...entry, _is_separated_end: true }, entry.end);
+        addEntryToDate(separatedEnds.get(entry)!, entry.end);
       } else if (entry.__typename === "Meal") {
         addEntryToDate(entry, entry.datetime);
       } else if (entry.__typename === "Delivery") {
@@ -511,214 +768,80 @@ export function DiaryAgendaDay({
     }
 
     return journalEntriesByDate;
-  }, [userJournalEntries, fetchingInterval, timeZone, now]);
+  }, [
+    userJournalEntries,
+    fetchingInterval,
+    dayRangesByName,
+    timeZone,
+    now,
+    nowDivider,
+    separatedEnds,
+  ]);
 
-  const daysJournalEntries = useMemo(
-    () =>
-      daysOfInterval
-        .filter((date) => addHours(date, dayStartHour) <= fetchingInterval.end)
-        .map((dayDate) => {
-          const dayStart = addHours(startOfDay(dayDate), dayStartHour);
-
-          const dayRange = {
-            start: dayStart,
-            end: endOfDayButItRespectsDayStartHour(dayStart),
-          };
-
-          const dayName = dateToString(dayDate);
-
-          const dayJournalEntries = (journalEntriesByDate2[dayName] || [])
-            .sort((a, b) => a.id.localeCompare(b.id)) // Sort by ID to ensure consistent order for entries with the same start time
-            .sort((a, b) => {
-              const aText =
-                "summary" in a
-                  ? a.summary
-                  : "exerciseSchedule" in a &&
-                    "exerciseInfo" in a.exerciseSchedule &&
-                    a.exerciseSchedule.exerciseInfo.name;
-              const bText =
-                "summary" in b
-                  ? b.summary
-                  : "exerciseSchedule" in b &&
-                    "exerciseInfo" in b.exerciseSchedule &&
-                    b.exerciseSchedule.exerciseInfo.name;
-              if (aText && bText) {
-                return aText.localeCompare(bText);
-              }
-              return 0;
-            })
-            .sort((a, b) => a.__typename.localeCompare(b.__typename)) // Sort by typename to ensure consistent order for entries with the same start time
-            .sort((a, b) =>
-              a.__typename == "Meal" && b.__typename !== "Meal"
-                ? -1
-                : b.__typename == "Meal" && a.__typename !== "Meal"
-                  ? 1
-                  : compareAsc(
-                      getJournalEntryPrincipalDate(b).end,
-                      getJournalEntryPrincipalDate(a).end,
-                    ),
-            )
-            .sort((a, b) => {
-              const aAllDay = a.__typename === "Event" && a.datetype === "date";
-              const bAllDay = b.__typename === "Event" && b.datetype === "date";
-              if (aAllDay && !bAllDay) return -1;
-              if (!aAllDay && bAllDay) return 1;
-
-              return compareAsc(
-                getJournalEntryPrincipalDate(a).start,
-                getJournalEntryPrincipalDate(b).start,
-              );
-            })
-            // If the previous entry is the same event and we aren't in the middle of it, we skip the end entry
-            .filter(
-              (entry, i, entries) =>
-                !(
-                  entry.__typename === "Event" &&
-                  isSeparatedEnd(entry) &&
-                  entries[i - 1]?.id === entry.id &&
-                  cotemporality(entry) !== "current"
-                ),
-            )
-            // If the previous entry is a fully coincident event, we skip the end entry
-            .filter((entry, i, entries) => {
-              const previousEntry = entries[i - 1];
-              if (
-                entry.__typename === "Event" &&
-                previousEntry?.__typename === "Event"
-              ) {
-                if (
-                  isSeparatedEnd(entry) &&
-                  isEqual(entry.start, previousEntry.start) &&
-                  isEqual(entry.end, previousEntry.end)
-                ) {
-                  return false;
-                }
-              }
-              return true;
-            });
-
-          return [dayRange, dayJournalEntries] as const;
-        }),
-    [daysOfInterval, fetchingInterval.end, journalEntriesByDate2],
+  const sortedDays = useMemoWithPrevious(
+    (previousSortedDays: SortedDay[] | undefined) => {
+      const previousByName = new Map(
+        previousSortedDays?.map((day) => [day.dayRange.name, day]),
+      );
+      return dayRanges.map((dayRange): SortedDay => {
+        const input = journalEntriesByDate2[dayRange.name] || emptyArray;
+        const previous = previousByName.get(dayRange.name);
+        // `now` is an input because the sorting filters depend on the current time
+        const sorted =
+          previous && previous.now === now && isSameList(previous.input, input)
+            ? previous.sorted
+            : sortDayJournalEntries(input);
+        return { dayRange, now, input, sorted };
+      });
+    },
+    [dayRanges, journalEntriesByDate2, now],
   );
 
-  const daysJournalEntriesIncludingLocationChanges2 = useMemo(() => {
-    let lastLocation: ReturnType<typeof getLocationFromJournalEntry> = null;
-    return daysJournalEntries.map(
-      (
-        [dayRange, dayJournalEntries],
-        dayJournalEntriesIndex,
-        dayJournalEntriesList,
-      ) => {
-        const dayJournalEntriesIncludingLocationChanges: typeof dayJournalEntries =
-          [];
+  const locatedDays = useMemoWithPrevious(
+    (previousLocatedDays: LocatedDay[] | undefined) => {
+      const previousByName = new Map(
+        previousLocatedDays?.map((day) => [day.dayRange.name, day]),
+      );
+      const days: LocatedDay[] = [];
+      // The location at the end of each day carries over to the next
+      let lastLocation: Location = null;
+      for (const [dayIndex, { dayRange, sorted }] of sortedDays.entries()) {
+        const previousDayLastEntry = sortedDays[dayIndex - 1]?.sorted.at(-1);
+        const previous = previousByName.get(dayRange.name);
+        const located: LocatedDay["located"] =
+          previous &&
+          previous.sorted === sorted &&
+          previous.previousDayLastEntry === previousDayLastEntry &&
+          previous.lastLocationBeforeDay?.name === lastLocation?.name &&
+          previous.userLocations === userLocations
+            ? previous.located
+            : insertLocationChanges(
+                dayRange,
+                sorted,
+                previousDayLastEntry,
+                lastLocation,
+                userLocations,
+              );
+        days.push({
+          dayRange,
+          sorted,
+          previousDayLastEntry,
+          lastLocationBeforeDay: lastLocation,
+          userLocations,
+          located,
+        });
+        lastLocation = located.lastLocation;
+      }
+      return days;
+    },
+    [sortedDays, userLocations],
+  );
 
-        for (let i = 0; i < dayJournalEntries.length; i++) {
-          const entry = dayJournalEntries[i]!;
-          let previousEntry = dayJournalEntries[i - 1];
-          if (
-            previousEntry &&
-            previousEntry.__typename === "Event" &&
-            (previousEntry.datetype === "date" ||
-              isEventEntireDay(previousEntry, dayRange.start))
-          ) {
-            previousEntry = undefined;
-          }
-          if (!previousEntry && dayJournalEntriesIndex > 0) {
-            // If there is no previous entry, we look for the last entry of the previous day, as that might be an entry that indicates the location at the start of the day
-            previousEntry =
-              dayJournalEntriesList[dayJournalEntriesIndex - 1]?.[1].slice(
-                -1,
-              )?.[0];
-          }
-
-          const location = getLocationFromJournalEntry(userLocations, entry);
-          const previousLocation = previousEntry
-            ? getLocationFromJournalEntry(userLocations, previousEntry)
-            : null;
-
-          if (
-            location &&
-            !(
-              entry.__typename === "Event" &&
-              isEventEntireDay(entry, dayRange.start)
-            ) &&
-            !(entry.__typename === "Meal" && location !== previousLocation) &&
-            (!previousLocation || previousLocation.name !== location.name) &&
-            (!lastLocation || lastLocation.name !== location.name)
-          ) {
-            const previousEntryIsEnd =
-              previousEntry && isSeparatedEnd(previousEntry);
-            const entryIsEnd = isSeparatedEnd(entry);
-
-            const entryPricipalDate = getJournalEntryPrincipalDate(entry);
-            const previousEntryPrincipalDate = previousEntry
-              ? getJournalEntryPrincipalDate(previousEntry)
-              : null;
-            const targetDateFrom =
-              (previousEntry &&
-                previousEntryPrincipalDate &&
-                min(
-                  [
-                    previousEntryIsEnd ||
-                    entryPricipalDate.start > previousEntryPrincipalDate.end
-                      ? previousEntryPrincipalDate.end
-                      : previousEntryPrincipalDate.start,
-                    entryPricipalDate.start,
-                  ].filter(Boolean),
-                )) ||
-              dayRange.start;
-            const targetDateTo =
-              (entryIsEnd
-                ? entryPricipalDate?.end
-                : entryPricipalDate?.start) || dayRange.end;
-            const targetDate = dateMidpoint(targetDateFrom, targetDateTo);
-
-            if (!entryIsEnd) {
-              // TOOD: This is unstable as it creates a new object that rerenders all downstream components. Fucking figure it out
-              const locationChangeEntry = {
-                __typename: "LocationChange",
-                id: `location-change-${location.id}-${entry.id}`,
-                locationId: location.id !== location.name ? location.id : null,
-                location: location.name,
-                start: targetDate,
-                end: max([targetDateTo, targetDate]),
-              } satisfies LocationChange;
-
-              // if the previous entry has the same start time as the current entry and no location change associated, this location should be considered the same as the previous one
-              // and be inserted before the previous entry in the list
-              if (
-                previousEntryPrincipalDate &&
-                !previousEntryIsEnd &&
-                previousEntry?.__typename !== "LocationChange" &&
-                isEqual(
-                  previousEntryPrincipalDate.start,
-                  entryPricipalDate.start,
-                )
-              ) {
-                dayJournalEntriesIncludingLocationChanges.splice(
-                  dayJournalEntriesIncludingLocationChanges.length - 1,
-                  0,
-                  locationChangeEntry,
-                );
-              } else {
-                dayJournalEntriesIncludingLocationChanges.push(
-                  locationChangeEntry,
-                );
-              }
-
-              // eslint-disable-next-line react-hooks/immutability
-              lastLocation = location;
-            }
-          }
-
-          dayJournalEntriesIncludingLocationChanges.push(entry);
-        }
-
-        return [dayRange, dayJournalEntriesIncludingLocationChanges] as const;
-      },
-    );
-  }, [daysJournalEntries, userLocations]);
+  const daysJournalEntriesIncludingLocationChanges2 = useMemo(
+    () =>
+      locatedDays.map((day) => [day.dayRange, day.located.entries] as const),
+    [locatedDays],
+  );
 
   const lastInteractedWithPageRef = useRef<Date | null>(null);
   useEffect(() => {
@@ -967,9 +1090,6 @@ export function DiaryAgendaDay({
                 dayLocations={userLocations}
                 dayJournalEntries={dayJournalEntries}
                 isSelectedDay={Boolean(selectedDayStart)}
-                isLoadingEntries={
-                  loading && networkStatus !== 4 && networkStatus !== 1
-                }
               />
             ),
           )}

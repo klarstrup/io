@@ -1,5 +1,4 @@
 import {
-  type ContextFn,
   getMilliseconds,
   getMinutes,
   getSeconds,
@@ -57,7 +56,7 @@ export type JournalEntry =
   // These are synthetic entries that don't correspond to models but are used for rendering purposes
   | LocationChange
   | NowDividerEntry
-  | DateChange
+  | DateChange;
 
 export type JournalEntryType = Exclude<
   JournalEntry["__typename"],
@@ -275,15 +274,10 @@ export const getJournalEntryPrincipalDate = (
   );
 };
 
-export const isEventEntireDay = <DateType extends Date>(
+export const isEventEntireDay = (
   event: GQEvent,
-  dayDate: Date,
-  _inTZ?: ContextFn<DateType>,
-): boolean => {
-  const dayStart = startOfDayButItRespectsDayStartHour(dayDate);
-  const dayEnd = endOfDayButItRespectsDayStartHour(dayDate);
-  return event.start <= dayStart && event.end >= dayEnd;
-};
+  dayRange: { start: Date; end: Date },
+): boolean => event.start <= dayRange.start && event.end >= dayRange.end;
 
 export const getLocationFromJournalEntry = (
   locations: GQLocation[],

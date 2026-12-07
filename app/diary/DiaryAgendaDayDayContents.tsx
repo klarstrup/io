@@ -75,7 +75,6 @@ export function DiaryAgendaDayDayContents({
   userTimeZone,
   dayLocations,
   dayJournalEntries,
-  isLoadingEntries,
 }: {
   now: Date;
   date?: `${number}-${number}-${number}`;
@@ -84,7 +83,6 @@ export function DiaryAgendaDayDayContents({
   dayLocations: GQLocation[];
   dayJournalEntries: JournalEntry[];
   isSelectedDay?: boolean;
-  isLoadingEntries?: boolean;
 }) {
   use(browser());
   const router = useRouter();
@@ -143,7 +141,7 @@ export function DiaryAgendaDayDayContents({
             (prevJE) =>
               (prevJE.__typename === "Event" && date
                 ? prevJE.datetype !== "date" &&
-                  !isEventEntireDay(prevJE, dayRange.start)
+                  !isEventEntireDay(prevJE, dayRange)
                 : true) &&
               !entryIdsWhereTheEndWasSkippedSoItShouldNoLongerCountAsSurrounding.includes(
                 prevJE.id,
@@ -156,7 +154,7 @@ export function DiaryAgendaDayDayContents({
         previousEntries
           .filter((je) =>
             je.__typename === "Event" && date
-              ? je.datetype !== "date" && !isEventEntireDay(je, dayRange.start)
+              ? je.datetype !== "date" && !isEventEntireDay(je, dayRange)
               : true,
           )
           .filter((je) => je.id !== journalEntry.id)
@@ -317,14 +315,14 @@ export function DiaryAgendaDayDayContents({
                 ) &&
                   (date
                     ? isEqual(
-                        startOfDayButItRespectsDayStartHour(dayRange.start),
+                        dayRange.start,
                         startOfDayButItRespectsDayStartHour(event.start),
                       )
                     : true)) ||
                 (date &&
                   !isSameDayButItRespectsDayStartHour(event.start, event.end) &&
                   isEqual(
-                    startOfDayButItRespectsDayStartHour(dayRange.start),
+                    dayRange.start,
                     startOfDayButItRespectsDayStartHour(event.start),
                   ))
               }
@@ -686,8 +684,7 @@ export function DiaryAgendaDayDayContents({
           >
             <div
               className={
-                "relative z-5 mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 pr-2 leading-normal transition-colors xl:max-w-none" +
-                (isLoadingEntries ? " animate-pulse bg-blue-300!" : "")
+                "relative z-5 mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 pr-2 leading-normal transition-colors xl:max-w-none"
               }
               style={{
                 textShadow:
@@ -758,7 +755,6 @@ export function DiaryAgendaDayDayContents({
     dayJournalEntries,
     dayLocations,
     dayRange,
-    isLoadingEntries,
     now,
     router,
     timeZone,
@@ -768,11 +764,7 @@ export function DiaryAgendaDayDayContents({
     dayJournalItems
   ) : (
     <div className={"pl-10 text-gray-400/50 italic"}>
-      {isLoadingEntries
-        ? "Loading..."
-        : isPast(dayRange.end)
-          ? "Nothing logged"
-          : "Nothing planned"}
+      {isPast(dayRange.end) ? "Nothing logged" : "Nothing planned"}
     </div>
   );
 }
