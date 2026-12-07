@@ -376,7 +376,7 @@ export default function TimelinePage({
     <>
       <div
         className={
-          "fixed left-1/2 z-5 flex max-w-[calc(100%-5rem)] -translate-x-1/2 gap-x-2 border border-[yellow]/25 bg-white/10 px-1 text-xs backdrop-blur-md sm:gap-2 pointer-coarse:bottom-12 pointer-coarse:rounded-t-xl pointer-fine:top-18 pointer-fine:rounded-b-xl"
+          "fixed left-1/2 z-5 flex max-w-[calc(100%-5rem)] -translate-x-1/2 gap-x-2 border border-[yellow]/25 bg-[#dea828]/90 px-1 text-xs sm:gap-2 pointer-coarse:bottom-12 pointer-coarse:rounded-t-xl pointer-fine:top-18 pointer-fine:rounded-b-xl"
         }
         style={{
           boxShadow:
