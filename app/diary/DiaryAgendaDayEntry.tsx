@@ -7,7 +7,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { isEqual } from "date-fns";
-import { ReactElement, useMemo } from "react";
+import { memo, ReactElement, useMemo } from "react";
 import { twMerge } from "tailwind-merge";
 import { DEFAULT_TIMEZONE } from "../../utils";
 import {
@@ -16,6 +16,21 @@ import {
   JournalEntry,
   omitSeparatedEnd,
 } from "./diaryUtils";
+
+// Creating a DateTimeFormat is expensive, so there's one per time zone
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
+const getTimeFormatter = (timeZone: string) => {
+  let timeFormatter = timeFormatters.get(timeZone);
+  if (!timeFormatter) {
+    timeFormatter = new Intl.DateTimeFormat("en-DK", {
+      timeZone,
+      hour: "numeric",
+      minute: "numeric",
+    });
+    timeFormatters.set(timeZone, timeFormatter);
+  }
+  return timeFormatter;
+};
 
 export function DiaryAgendaDayEntry({
   entry,
@@ -82,8 +97,6 @@ export function DiaryAgendaDayEntry({
     disabled: !isDraggable,
   });
 
-  const IconContainer = onIconClick ? "button" : "div";
-
   const style = useMemo(
     () => ({
       transition,
@@ -98,11 +111,6 @@ export function DiaryAgendaDayEntry({
     [isDragging, transform, transition],
   );
 
-  const isEntryEnd = isSeparatedEnd(entry);
-  const entryPrincipalInterval = getJournalEntryPrincipalDate(
-    omitSeparatedEnd(entry),
-  );
-
   return (
     <div
       {...props}
@@ -111,7 +119,7 @@ export function DiaryAgendaDayEntry({
       {...attributes}
       style={{ ...style, ...props.style }}
       className={twMerge(
-        "relative flex py-1 pr-1 bg-white/85 ",
+        "relative flex bg-white/85 py-1 pr-1",
         isDraggable && "cursor-grab select-none",
         className,
       )}
@@ -136,6 +144,72 @@ export function DiaryAgendaDayEntry({
           }
         />
       ) : null}
+      <DiaryAgendaDayEntryBody
+        entry={entry}
+        date={date}
+        timeZone={timeZone}
+        icon={icon}
+        iconTxt={iconTxt}
+        iconDisabled={iconDisabled}
+        iconClassName={iconClassName}
+        contentClassName={contentClassName}
+        onContentClick={onContentClick}
+        onIconClick={onIconClick}
+        cotemporality={cotemporality}
+        isEntryWithSeparatedEnd={isEntryWithSeparatedEnd}
+      >
+        {children}
+      </DiaryAgendaDayEntryBody>
+    </div>
+  );
+}
+
+/**
+ * Everything but the sortable wrapper. dnd-kit re-renders every sortable entry
+ * whenever a drag starts, moves over another entry or ends, and this lets those
+ * re-renders skip the entry's contents.
+ */
+const DiaryAgendaDayEntryBody = memo(function DiaryAgendaDayEntryBody({
+  entry,
+  date,
+  timeZone,
+  icon,
+  iconTxt,
+  iconDisabled,
+  iconClassName,
+  contentClassName,
+  children,
+  onContentClick,
+  onIconClick,
+  cotemporality,
+  isEntryWithSeparatedEnd,
+}: {
+  entry: JournalEntry;
+  date: Date;
+  timeZone: string;
+  icon?: IconDefinition;
+  iconTxt?: string | ReactElement;
+  iconDisabled?: boolean;
+  iconClassName?: string;
+  contentClassName?: string;
+  children: React.ReactNode;
+  onContentClick?: () => void;
+  onIconClick?: (
+    e: React.MouseEvent<HTMLButtonElement | HTMLDivElement>,
+  ) => void;
+  cotemporality?: "past" | "current" | "future" | "backlog";
+  isEntryWithSeparatedEnd?: boolean;
+}) {
+  const IconContainer = onIconClick ? "button" : "div";
+  const timeFormatter = getTimeFormatter(timeZone);
+
+  const isEntryEnd = isSeparatedEnd(entry);
+  const entryPrincipalInterval = getJournalEntryPrincipalDate(
+    omitSeparatedEnd(entry),
+  );
+
+  return (
+    <>
       {isEntryWithSeparatedEnd && cotemporality ? (
         <div
           className={
@@ -163,10 +237,7 @@ export function DiaryAgendaDayEntry({
       {icon || iconTxt ? (
         <IconContainer
           disabled={iconDisabled}
-          title={`${!isEqual(date, entryPrincipalInterval.start) ? date.toLocaleTimeString("en-DK", { timeZone, hour: "numeric", minute: "numeric", second: undefined }) + ", " : ""}${Intl.DateTimeFormat(
-            "en-DK",
-            { timeZone, hour: "numeric", minute: "numeric", second: undefined },
-          ).formatRange(
+          title={`${!isEqual(date, entryPrincipalInterval.start) ? timeFormatter.format(date) + ", " : ""}${timeFormatter.formatRange(
             entryPrincipalInterval.start,
             entryPrincipalInterval.end,
           )}`}
@@ -206,6 +277,6 @@ export function DiaryAgendaDayEntry({
       >
         {children}
       </div>
-    </div>
+    </>
   );
-}
+});
