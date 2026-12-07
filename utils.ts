@@ -1,4 +1,4 @@
-import { TZDate } from "@date-fns/tz";
+import { tz, TZDate } from "@date-fns/tz";
 import {
   addDays,
   type ContextOptions,
@@ -51,6 +51,17 @@ export const isAfterOrEqual = (
 ): boolean => isAfter(date1, date2) || isEqual(date1, date2);
 
 export const DEFAULT_TIMEZONE = "Europe/Copenhagen";
+
+// The time zone dates are in here, the browser's or the server's
+const localTimeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/**
+ * date-fns' `in` option for working with dates in `timeZone`. A TZDate looks up
+ * its offset with Intl on every change, which is slow, so in the local time
+ * zone this leaves dates as Dates, which are in it already.
+ */
+export const inTimeZone = (timeZone: string) =>
+  timeZone === localTimeZone ? undefined : tz(timeZone);
 
 export const epoch = new Date(0);
 
@@ -749,18 +760,25 @@ export const startOfDayButItRespectsDayStartHour = (date: Date | TZDate) => {
   // TODO: should be a date in the first place, something is wrong upstream
   date = date instanceof TZDate || isDate(date) ? date : new TZDate(date);
 
-  const dayStart = new TZDate(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    0,
-    0,
-    0,
-    0,
+  // A TZDate looks up its time zone's offset with Intl on every change, which is
+  // slow, so a date without a time zone stays a Date in the local time zone, as
+  // a TZDate without one would be
+  const timeZone =
     "timeZone" in date && typeof date.timeZone === "string"
       ? date.timeZone
-      : undefined,
-  );
+      : undefined;
+  const dayStart = timeZone
+    ? new TZDate(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate(),
+        0,
+        0,
+        0,
+        0,
+        timeZone,
+      )
+    : new Date(date.getFullYear(), date.getMonth(), date.getDate());
   // Absolute hours from midnight, like date-fns' addHours
   dayStart.setTime(dayStart.getTime() + dayStartHour * 60 * 60 * 1000);
 

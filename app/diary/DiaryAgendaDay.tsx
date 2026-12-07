@@ -1,7 +1,5 @@
 "use client";
-import { NetworkStatus } from "@apollo/client";
 import { useApolloClient, useQuery } from "@apollo/client/react";
-import { tz } from "@date-fns/tz";
 import {
   addDays,
   addHours,
@@ -43,6 +41,7 @@ import {
   DEFAULT_TIMEZONE,
   emptyArray,
   endOfDayButItRespectsDayStartHour,
+  inTimeZone,
   isUTCMidnight,
   roundToNearestDay,
   startOfDayButItRespectsDayStartHour,
@@ -66,6 +65,18 @@ import {
 // rendering fewer days at first gets the diary on screen sooner on slow phones.
 const INITIAL_DAYS_BEFORE = 1;
 const INITIAL_DAYS_AFTER = 2;
+
+type Cursor = string | null | undefined;
+/** The later of two date cursors. Unset if `cursor` is, a missing `limit` doesn't limit. */
+const laterCursor = (cursor: Cursor, limit: Cursor) =>
+  cursor && limit && stringToDate(limit) > stringToDate(cursor)
+    ? limit
+    : cursor;
+/** The earlier of two date cursors. Unset if `cursor` is, a missing `limit` doesn't limit. */
+const earlierCursor = (cursor: Cursor, limit: Cursor) =>
+  cursor && limit && stringToDate(limit) < stringToDate(cursor)
+    ? limit
+    : cursor;
 
 export const UserLocationsDocument = graphql(`
   query UserLocationsDocument {
@@ -594,7 +605,7 @@ const placeJournalEntry = (
             max(
               [
                 "datetype" in entry && entry.datetype === "date"
-                  ? roundToNearestDay(entry.start, { in: tz(timeZone) })
+                  ? roundToNearestDay(entry.start, { in: inTimeZone(timeZone) })
                   : null,
                 "start" in entry ? entry.start : null,
                 fetchingInterval.start,
@@ -611,7 +622,7 @@ const placeJournalEntry = (
             min(
               [
                 "datetype" in entry && entry.datetype === "date"
-                  ? roundToNearestDay(entry.end, { in: tz(timeZone) })
+                  ? roundToNearestDay(entry.end, { in: inTimeZone(timeZone) })
                   : null,
                 "end" in entry ? entry.end : null,
                 fetchingInterval.end,
@@ -626,7 +637,7 @@ const placeJournalEntry = (
 
     let insertedStart = false;
     for (const date of eachDayOfInterval(eventInterval, {
-      in: tz(timeZone),
+      in: inTimeZone(timeZone),
     })) {
       const dayStart = addHours(startOfDay(date), dayStartHour);
       const dayEnd = addHours(endOfDay(date), dayStartHour);
@@ -760,13 +771,10 @@ export function DiaryAgendaDay({
 
   const { data: userLocationsData } = useQuery(UserLocationsDocument);
 
-  const { data, loading, networkStatus, fetchMore, refetch } = useQuery(
-    UserJournalEntriesDocument,
-    {
-      variables,
-      fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
-    },
-  );
+  const { data, loading, refetch } = useQuery(UserJournalEntriesDocument, {
+    variables,
+    fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
+  });
   // The days loaded during this visit. The cached connection also holds the days
   // loaded in earlier visits (it's persisted to localStorage), so its cursors
   // would make us render all of those on open.
@@ -774,12 +782,16 @@ export function DiaryAgendaDay({
     after?: string;
     before?: string;
   }>(() => ({ after: variables.after, before: variables.before }));
+  const dataPageInfo = data?.user?.journalEntries?.pageInfo;
+  // The loaded range is set as more days are merged, but Apollo hands over the
+  // merged entries a moment later, so new days would first render empty. They
+  // wait for the data to cover them.
   const startCursor = selectedDayStart
-    ? data?.user?.journalEntries?.pageInfo?.startCursor
-    : loadedRange.after;
+    ? dataPageInfo?.startCursor
+    : laterCursor(loadedRange.after, dataPageInfo?.startCursor);
   const endCursor = selectedDayStart
-    ? data?.user?.journalEntries?.pageInfo?.endCursor
-    : loadedRange.before;
+    ? dataPageInfo?.endCursor
+    : earlierCursor(loadedRange.before, dataPageInfo?.endCursor);
 
   useInterval(() => {
     if (!loading) void refetch({ after: startCursor, before: endCursor });
@@ -1092,33 +1104,61 @@ export function DiaryAgendaDay({
     if (rect) window.scrollBy(rect.left - anchor.left, rect.top - anchor.top);
   }, [firstDate]);
 
-  const loadEarlierDays = () => {
-    if (loading && networkStatus !== NetworkStatus.fetchMore) return null;
-
-    const firstDay = daysJournalEntriesIncludingLocationChanges2[0]?.[0];
-
-    if (!firstDay) return null;
-
-    return fetchMore({
+  type JournalEntriesData = NonNullable<typeof data>;
+  /**
+   * Loads one more page of days and merges it into the query's data.
+   *
+   * Not with fetchMore: an ObservableQuery skips delivering cache updates while
+   * it has a fetchMore in flight, and forgets them, so with the two ends
+   * loading at once new days often weren't delivered until loading stopped.
+   */
+  const loadDays = async (
+    pageVariables: { after: string; before?: string },
+    merge: (
+      previousData: JournalEntriesData,
+      page: JournalEntriesData,
+    ) => JournalEntriesData,
+  ) => {
+    const { data: page } = await client.query({
+      query: UserJournalEntriesDocument,
       variables: {
-        after: dateToString(
-          startOfDay(
-            subDays(stringToDate(startCursor || dateToString(new Date())), 4),
-          ),
-        ),
-        before: startCursor || undefined,
+        ...variables,
+        ...pageVariables,
         // The already-loaded range covers anything spanning this one
         includeSpanning: false,
       },
-      updateQuery(previousData, { fetchMoreResult }) {
-        if (!fetchMoreResult?.user?.journalEntries) return previousData;
+      fetchPolicy: "no-cache",
+    });
+    if (!page?.user?.journalEntries) return;
 
+    client.cache.updateQuery(
+      { query: UserJournalEntriesDocument, variables },
+      (previousData) => previousData && merge(previousData, page),
+    );
+  };
+
+  // Pages continue from the range already asked for, which the data covers a
+  // moment later
+  const loadEarlierDays = () => {
+    if (loading) return null;
+    if (!daysJournalEntriesIncludingLocationChanges2[0]) return null;
+
+    const before = loadedRange.after;
+    return loadDays(
+      {
+        after: dateToString(
+          startOfDay(
+            subDays(stringToDate(before || dateToString(new Date())), 4),
+          ),
+        ),
+        before,
+      },
+      (previousData, page) => {
         captureScrollAnchor();
 
-        // Set here rather than after fetchMore resolves, so the wider
-        // range renders together with the entries
-        const loadedAfter =
-          fetchMoreResult.user.journalEntries.pageInfo.startCursor;
+        const previousPageInfo = previousData.user?.journalEntries.pageInfo;
+        const pagePageInfo = page.user!.journalEntries.pageInfo;
+        const loadedAfter = pagePageInfo.startCursor;
         if (loadedAfter) {
           setLoadedRange((range) =>
             !range.after ||
@@ -1128,10 +1168,6 @@ export function DiaryAgendaDay({
           );
         }
 
-        const previousNodes = previousData.user?.journalEntries.nodes || [];
-        const fetchMoreNodes = fetchMoreResult.user?.journalEntries.nodes || [];
-        const previousPageInfo = previousData.user?.journalEntries.pageInfo;
-        const fetchMorePageInfo = fetchMoreResult.user?.journalEntries.pageInfo;
         return {
           user: {
             ...previousData.user!,
@@ -1140,57 +1176,47 @@ export function DiaryAgendaDay({
               pageInfo: {
                 __typename: "PageInfo",
                 hasNextPage: previousPageInfo
-                  ? previousPageInfo.hasNextPage &&
-                    fetchMorePageInfo.hasNextPage
-                  : fetchMorePageInfo.hasNextPage,
+                  ? previousPageInfo.hasNextPage && pagePageInfo.hasNextPage
+                  : pagePageInfo.hasNextPage,
                 hasPreviousPage: previousPageInfo
                   ? previousPageInfo.hasPreviousPage &&
-                    fetchMorePageInfo.hasPreviousPage
-                  : fetchMorePageInfo.hasPreviousPage,
+                    pagePageInfo.hasPreviousPage
+                  : pagePageInfo.hasPreviousPage,
                 startCursor:
-                  fetchMorePageInfo?.startCursor ||
+                  pagePageInfo.startCursor ||
                   previousPageInfo?.startCursor ||
                   null,
                 endCursor:
-                  previousPageInfo?.endCursor ||
-                  fetchMorePageInfo?.endCursor ||
-                  null,
+                  previousPageInfo?.endCursor || pagePageInfo.endCursor || null,
               },
-              nodes: [...fetchMoreNodes, ...previousNodes],
+              nodes: [
+                ...page.user!.journalEntries.nodes,
+                ...(previousData.user?.journalEntries.nodes || []),
+              ],
             },
           },
         };
       },
-    });
+    );
   };
   const loadLaterDays = () => {
-    if (loading && networkStatus !== NetworkStatus.fetchMore) return null;
+    if (loading) return null;
+    if (!daysJournalEntriesIncludingLocationChanges2.slice(-1)[0]) return null;
 
-    const lastDay =
-      daysJournalEntriesIncludingLocationChanges2.slice(-1)[0]?.[0];
-
-    if (!lastDay) return null;
-
-    return fetchMore({
-      variables: {
-        after: dateToString(
-          new Date(endCursor ? stringToDate(endCursor) : new Date()),
-        ),
+    const after = loadedRange.before;
+    return loadDays(
+      {
+        after: dateToString(new Date(after ? stringToDate(after) : new Date())),
         before: dateToString(
           endOfDayButItRespectsDayStartHour(
-            addDays(endCursor ? stringToDate(endCursor) : new Date(), 4),
+            addDays(after ? stringToDate(after) : new Date(), 4),
           ),
         ),
-        // The already-loaded range covers anything spanning this one
-        includeSpanning: false,
       },
-      updateQuery(previousData, { fetchMoreResult }) {
-        if (!fetchMoreResult?.user?.journalEntries) return previousData;
-
-        // Set here rather than after fetchMore resolves, so the wider
-        // range renders together with the entries
-        const loadedBefore =
-          fetchMoreResult.user.journalEntries.pageInfo.endCursor;
+      (previousData, page) => {
+        const previousPageInfo = previousData.user?.journalEntries.pageInfo;
+        const pagePageInfo = page.user!.journalEntries.pageInfo;
+        const loadedBefore = pagePageInfo.endCursor;
         if (loadedBefore) {
           setLoadedRange((range) =>
             !range.before ||
@@ -1200,11 +1226,6 @@ export function DiaryAgendaDay({
           );
         }
 
-        const previousNodes = previousData.user?.journalEntries.nodes || [];
-        const fetchMoreNodes = fetchMoreResult.user?.journalEntries.nodes || [];
-        const previousPageInfo = previousData.user?.journalEntries.pageInfo;
-        const fetchMorePageInfo = fetchMoreResult.user?.journalEntries.pageInfo;
-
         return {
           user: {
             ...previousData.user!,
@@ -1213,28 +1234,28 @@ export function DiaryAgendaDay({
               pageInfo: {
                 __typename: "PageInfo",
                 hasNextPage: previousPageInfo
-                  ? previousPageInfo.hasNextPage &&
-                    fetchMorePageInfo.hasNextPage
-                  : fetchMorePageInfo.hasNextPage,
+                  ? previousPageInfo.hasNextPage && pagePageInfo.hasNextPage
+                  : pagePageInfo.hasNextPage,
                 hasPreviousPage: previousPageInfo
                   ? previousPageInfo.hasPreviousPage &&
-                    fetchMorePageInfo.hasPreviousPage
-                  : fetchMorePageInfo.hasPreviousPage,
+                    pagePageInfo.hasPreviousPage
+                  : pagePageInfo.hasPreviousPage,
                 startCursor:
                   previousPageInfo?.startCursor ||
-                  fetchMorePageInfo?.startCursor ||
+                  pagePageInfo.startCursor ||
                   null,
                 endCursor:
-                  fetchMorePageInfo?.endCursor ||
-                  previousPageInfo?.endCursor ||
-                  null,
+                  pagePageInfo.endCursor || previousPageInfo?.endCursor || null,
               },
-              nodes: [...previousNodes, ...fetchMoreNodes],
+              nodes: [
+                ...(previousData.user?.journalEntries.nodes || []),
+                ...page.user!.journalEntries.nodes,
+              ],
             },
           },
         };
       },
-    });
+    );
   };
   // Only on the current day view, not when looking at a specific day
   const isLoadingMoreEnabled = !selectedDayStart && !isSSR;

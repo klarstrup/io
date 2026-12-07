@@ -1,5 +1,4 @@
 "use client";
-import { TZDate } from "@date-fns/tz";
 import { faCalendar as faCalendarAlt } from "@fortawesome/free-regular-svg-icons";
 import {
   faBed,
@@ -19,7 +18,7 @@ import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import {
   differenceInDays,
   intervalToDuration,
-  isBefore,
+  isPast,
   roundToNearestMinutes,
 } from "date-fns";
 import { useRouter } from "next/navigation";
@@ -55,9 +54,7 @@ export function DiaryAgendaDayEvent({
 }) {
   const router = useRouter();
   const timeZone = userTimeZone || DEFAULT_TIMEZONE;
-  const now = TZDate.tz(timeZone);
-
-  const isPassed = isBefore(event.end, now);
+  const isPassed = isPast(event.end);
 
   const duration = intervalToDuration({
     start: event.start,
