@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import type { GQFloatTimeSeriesEntry } from "../graphql.generated/graphql";
 import { useNow } from "../hooks";
 
+const MAX_TIMER_DELAY = 2 ** 31 - 1;
+
 const getAvg = (arr: number[]) =>
   arr.reduce((acc, c) => acc + c, 0) / arr.length;
 
@@ -68,7 +70,15 @@ export default function useTrendingNumber(
   const trend = useMemo(() => createTrend(timeSeries), [timeSeries]);
 
   // Calculate the update interval based on the slope of the trend - if the slope is steep, update more frequently, if it's flat, update less frequently
-  const now = useNow(0.000001 / Math.abs(trend.slope));
+  const updateInterval = 0.000001 / Math.abs(trend.slope);
+  const now = useNow(
+    // With fewer than two points the slope is NaN, and with a flat trend the
+    // interval is Infinity. setInterval runs both, and delays past its 32-bit
+    // maximum, as fast as it can, re-rendering continuously.
+    Number.isFinite(updateInterval) && updateInterval <= MAX_TIMER_DELAY
+      ? updateInterval
+      : null,
+  );
 
   return { value: trend.calcY(now.getTime()), ...trend };
 }
