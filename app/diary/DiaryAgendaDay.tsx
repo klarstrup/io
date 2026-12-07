@@ -1333,6 +1333,11 @@ export function DiaryAgendaDay({
 
   return (
     <>
+      {/* Darkens the backdrop behind the days, as a dark halo around each day
+          did. A halo that wide is redrawn for each day that scrolls into view,
+          while this is drawn once. Side by side the days run along the top.
+          It goes just above the backdrop, which comes later in the page. */}
+      <div className="pointer-events-none fixed inset-0 -z-9 bg-black/3 lg:bg-transparent lg:bg-linear-to-b lg:from-black/6 lg:via-black/4.5 lg:via-55% lg:to-transparent lg:to-85%" />
       {!sessionUser && !sessionDataLoading ? (
         <div
           className={
