@@ -8,6 +8,7 @@ import {
   MouseSensor,
   TouchSensor,
   type UniqueIdentifier,
+  useDndContext,
   useDroppable,
   useSensor,
   useSensors,
@@ -363,12 +364,23 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
   );
 }
 
+const NO_ITEMS: SortableContextProps["items"] = [];
+
 export function TodoSortableContext({
   children,
+  items,
   ...props
 }: SortableContextProps) {
+  // Every sortable re-renders whenever the items change, which loading more days
+  // does, so they only get the items while something is being dragged.
+  const isDragging = useDndContext().active !== null;
+
   return (
-    <SortableContext strategy={verticalListSortingStrategy} {...props}>
+    <SortableContext
+      strategy={verticalListSortingStrategy}
+      items={isDragging ? items : NO_ITEMS}
+      {...props}
+    >
       {children}
     </SortableContext>
   );
