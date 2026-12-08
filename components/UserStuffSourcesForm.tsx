@@ -19,6 +19,11 @@ import {
 import { useNow } from "../hooks";
 import { useSession } from "../lib/auth-client";
 import {
+  type DataSourceSchedule,
+  MIN_SCRAPE_INTERVAL_MS,
+  SCRAPE_HISTORY_MS,
+} from "../sources/scrapeSchedule";
+import {
   DataSource,
   dataSources,
   UserDataSourceMeta,
@@ -37,12 +42,94 @@ const DataSourceInput: ComponentType<
   <components.Input {...props} aria-activedescendant={undefined} />
 );
 
+const HISTORY_DAYS = Math.round(SCRAPE_HISTORY_MS / (24 * 60 * 60 * 1000));
+
+const formatInterval = (ms: number) => {
+  const minutes = Math.round(ms / (60 * 1000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = ms / (60 * 60 * 1000);
+  if (hours < 24) return `${Number(hours.toFixed(1))}h`;
+  return `${Number((hours / 24).toFixed(1))}d`;
+};
+
+/** How often the source is scraped automatically, and the numbers that decide it */
+function ScrapeSchedule({
+  schedule: {
+    interval,
+    nextScrapeAt,
+    scrapes,
+    updates,
+    forced,
+    failuresInARow,
+    minInterval,
+  },
+  now,
+}: {
+  schedule: DataSourceSchedule;
+  now: Date;
+}) {
+  return (
+    <small className="block leading-tight text-gray-600">
+      <span
+        title={
+          `Scraped automatically about twice for each time it's expected to change, judging by the last ${HISTORY_DAYS} days` +
+          (minInterval > MIN_SCRAPE_INTERVAL_MS
+            ? `, but no more often than every ${formatInterval(minInterval)}, as being up to date matters less for it`
+            : "")
+        }
+      >
+        🗓️ every {formatInterval(interval)}
+      </span>
+      {nextScrapeAt ? (
+        <>
+          ,{" "}
+          {nextScrapeAt > now ? (
+            <>
+              next <DistanceToNowStrict date={nextScrapeAt} />
+            </>
+          ) : (
+            "due"
+          )}
+        </>
+      ) : null}
+      <br />
+      <span
+        title={`${updates} of its ${scrapes} scrapes in the last ${HISTORY_DAYS} days found new data`}
+      >
+        🆕 {updates}/{scrapes}
+      </span>
+      {forced ? (
+        <>
+          {" · "}
+          <span
+            title={`Scraped by hand ${forced} times in the last ${HISTORY_DAYS} days, which counts as wanting new data more often`}
+          >
+            👆 {forced}
+          </span>
+        </>
+      ) : null}
+      {failuresInARow ? (
+        <>
+          {" · "}
+          <span
+            title={`Failed the last ${failuresInARow} times, so it's scraped up to ${2 ** failuresInARow}× less often until it works again`}
+          >
+            ❌ {failuresInARow} in a row
+          </span>
+        </>
+      ) : null}
+    </small>
+  );
+}
+
 function UserStuffSourceForm({
   sourceOptions,
   userDataSource,
+  schedule,
 }: {
   sourceOptions: DataSource[];
   userDataSource: UserDataSource;
+  schedule?: DataSourceSchedule;
 }) {
   const [isEditing, setIsEditing] = useState(false);
   const { data: sessionData, refetch } = useSession();
@@ -197,6 +284,11 @@ function UserStuffSourceForm({
                   </>
                 ) : null}
               </div>
+              {schedule &&
+              userDataSource.paused !== true &&
+              userDataSource.source !== DataSource.Fitocracy ? (
+                <ScrapeSchedule schedule={schedule} now={now} />
+              ) : null}
             </div>
           </div>
         </div>
@@ -275,8 +367,10 @@ function UserStuffSourceForm({
 
 export default function UserStuffSourcesForm({
   sourceOptions,
+  scheduleByDataSourceId,
 }: {
   sourceOptions: DataSource[];
+  scheduleByDataSourceId?: Record<string, DataSourceSchedule>;
 }) {
   const { data: sessionData } = useSession();
   const user = sessionData?.user;
@@ -299,6 +393,7 @@ export default function UserStuffSourcesForm({
                   key={userDataSource.id}
                   sourceOptions={sourceOptions}
                   userDataSource={userDataSource}
+                  schedule={scheduleByDataSourceId?.[userDataSource.id]}
                 />
               ))}
             <div />
@@ -321,6 +416,7 @@ export default function UserStuffSourcesForm({
                   key={userDataSource.id}
                   sourceOptions={sourceOptions}
                   userDataSource={userDataSource}
+                  schedule={scheduleByDataSourceId?.[userDataSource.id]}
                 />
               ))}
             <div />
