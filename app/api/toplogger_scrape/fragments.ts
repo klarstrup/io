@@ -295,7 +295,6 @@ export const ClimbGroupScalarsFragment = gql`
     holdColorId
     nameLoc
     descriptionLoc
-    gradeInit
     color
     label
     climbGroupBy
@@ -309,7 +308,6 @@ export interface ClimbGroupScalars extends GraphQLObject<"ClimbGroup"> {
   holdColorId: null | string;
   nameLoc: string;
   descriptionLoc: null | string;
-  gradeInit: number;
   color: null | string;
   label: null;
   climbGroupBy: ClimbGroupBy;
