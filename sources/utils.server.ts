@@ -26,6 +26,15 @@ export type SetUpdatedFn = (updated: boolean | UpdateResult) => void;
  * `userDataSourceId` names, and logs each scrape in Scrapes. `force=true` marks
  * a scrape someone asked for in the app, rather than a scheduled one.
  */
+/**
+ * The error with its causes, as fetch throws a bare "fetch failed" with the
+ * actual reason, such as a timeout or a DNS failure, in its cause
+ */
+const errorMessage = (e: unknown): string =>
+  e instanceof Error && e.cause !== undefined
+    ? `${String(e)} (cause: ${errorMessage(e.cause)})`
+    : String(e);
+
 export async function* wrapSources<S extends DataSource, T>(
   user: IUser,
   source: S,
@@ -152,7 +161,7 @@ export async function* wrapSources<S extends DataSource, T>(
             "dataSources.$[source].lastFailedAt": failedAt,
             "dataSources.$[source].lastFailedRuntime":
               failedAt.valueOf() - attemptedAt.valueOf(),
-            "dataSources.$[source].lastError": String(e),
+            "dataSources.$[source].lastError": errorMessage(e),
             "dataSources.$[source].lastResult": "failure",
           },
         },
@@ -165,7 +174,7 @@ export async function* wrapSources<S extends DataSource, T>(
             settledAt: failedAt,
             success: false,
             updatedDatabase,
-            error: String(e),
+            error: errorMessage(e),
             runtime: failedAt.valueOf() - attemptedAt.valueOf(),
           },
         },
