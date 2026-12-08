@@ -6,7 +6,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 
 /** How far back scrapes count towards how often a data source changes */
 export const SCRAPE_HISTORY_MS = 14 * 24 * HOUR_MS;
-export const MIN_SCRAPE_INTERVAL_MS = 15 * MINUTE_MS;
+export const MIN_SCRAPE_INTERVAL_MS = 5 * MINUTE_MS;
 const MAX_SCRAPE_INTERVAL_MS = 24 * HOUR_MS;
 
 /**
