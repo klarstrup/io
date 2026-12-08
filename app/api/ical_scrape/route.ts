@@ -115,10 +115,12 @@ export const GET = (request: NextRequest) =>
                           ),
                         exdate: event.exdate && Object.values(event.exdate),
                         calendar,
-                        _io_scrapedAt,
                         _io_userDataSourceId: id,
                         ...ioIcalMeta,
                       },
+                      // Only on insert, so rewriting an unchanged event doesn't
+                      // count as modifying it, and the scrape as updating
+                      $setOnInsert: { _io_scrapedAt },
                     },
                     upsert: true,
                   },
