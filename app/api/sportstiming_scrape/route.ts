@@ -178,6 +178,6 @@ export const GET = (request: NextRequest) =>
           yield event;
         }
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

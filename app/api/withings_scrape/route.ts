@@ -323,7 +323,7 @@ export const GET = async (request: NextRequest) => {
           }
         }
       },
-      searchParams.get("userDataSourceId"),
+      searchParams,
     );
   });
 };

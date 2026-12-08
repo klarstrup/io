@@ -21,6 +21,11 @@ interface UpdateResult {
 export type SetUpdatedFn = (updated: boolean | UpdateResult) => void;
 
 // TODO: Allow this to run in parallel for certain data sources, for example iCal feeds, wh
+/**
+ * Scrapes the user's data sources of a type, or the one the scrape request's
+ * `userDataSourceId` names, and logs each scrape in Scrapes. `force=true` marks
+ * a scrape someone asked for in the app, rather than a scheduled one.
+ */
 export async function* wrapSources<S extends DataSource, T>(
   user: IUser,
   source: S,
@@ -28,8 +33,11 @@ export async function* wrapSources<S extends DataSource, T>(
     dataSource: UserDataSource & { source: S },
     setUpdated: SetUpdatedFn,
   ) => AsyncGenerator<T>,
-  userDataSourceId?: string | null,
+  searchParams?: URLSearchParams,
 ) {
+  const userDataSourceId = searchParams?.get("userDataSourceId");
+  const forced = searchParams?.get("force") === "true";
+
   // Randomize the order of data sources to improve scraping coverage for users with many data sources
   // TODO: Let a source be prioritized, for example if it hasn't been scraped in a while, maybe by URL
   const dataSources = shuffle(
@@ -74,6 +82,7 @@ export async function* wrapSources<S extends DataSource, T>(
       source: dataSource.source,
       userId: user.id,
       userDataSourceId: dataSource.id,
+      forced,
       success: null,
       updatedDatabase,
       error: null,

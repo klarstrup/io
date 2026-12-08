@@ -136,6 +136,6 @@ export const GET = (request: NextRequest) =>
           duration: ((new Date().getTime() - now0.getTime()) / 1000).toFixed(2),
         };
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

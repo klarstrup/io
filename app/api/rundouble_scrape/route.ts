@@ -53,6 +53,6 @@ export const GET = (request: NextRequest) =>
           if (!updateResult.upsertedCount) break;
         }
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

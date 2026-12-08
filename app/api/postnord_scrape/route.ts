@@ -93,6 +93,6 @@ export const GET = (request: NextRequest) =>
         yield shipmentInformation;
         setUpdated(updateOneResult);
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

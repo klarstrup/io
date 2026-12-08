@@ -101,6 +101,6 @@ export const GET = (request: NextRequest) =>
           yield { logbookEntries };
         }
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

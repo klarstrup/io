@@ -161,6 +161,6 @@ export const GET = (request: NextRequest) =>
 
         setUpdated(bulkWriteResult);
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

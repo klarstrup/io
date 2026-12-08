@@ -109,6 +109,6 @@ export const GET = (request: NextRequest) =>
 
         for (const accountGroup of accountGroups) yield accountGroup.id;
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

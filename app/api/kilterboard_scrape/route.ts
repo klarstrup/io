@@ -253,6 +253,6 @@ export const GET = (request: NextRequest) =>
 
         for (const fetcher of shuffle(fetchers)) yield* fetcher(token, user);
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

@@ -9,6 +9,8 @@ interface MongoScrape {
   source: DataSource;
   userId: string;
   userDataSourceId: string;
+  /** Asked for in the app rather than scheduled. Missing on scrapes before Dec 2026. */
+  forced?: boolean;
   success: boolean | null;
   updatedDatabase: boolean | null;
   error?: string | null;

@@ -71,6 +71,6 @@ export const GET = (request: NextRequest) =>
 
         yield* accounts.map((account) => account.iban);
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

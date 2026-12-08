@@ -92,6 +92,6 @@ export const GET = (request: NextRequest) =>
           yield competitionScores;
         }
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });

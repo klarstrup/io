@@ -44,6 +44,6 @@ export const GET = (request: NextRequest) =>
 
         yield { workoutLogs };
       },
-      request.nextUrl.searchParams.get("userDataSourceId"),
+      request.nextUrl.searchParams,
     );
   });
