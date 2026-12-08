@@ -55,31 +55,37 @@ export const GET = (request: NextRequest) =>
           }
           const menusResponses = (await res.json()) as Meyers.MenusResponse[];
 
-          yield await MeyersMenus.bulkWrite(
-            menusResponses.flatMap((menuResponse) =>
-              menuResponse.menus.map((menu) => ({
-                updateOne: {
-                  filter: {
-                    external_id: menuResponse.external_id,
-                    date: menu.date,
-                    names: menu.names,
-                  },
-                  update: {
-                    $set: {
-                      ...cleanMenu(menu),
-                      date_time: new Date(
-                        menu.date +
-                          `T${dayStartHour.toString().padStart(2, "0")}:00:00Z`,
-                      ),
-                      external_id: menuResponse.external_id,
-                      subsidiary_name: menuResponse.subsidiary_name,
-                    } satisfies Omit<Meyers.MongoMenu, "_id">,
-                  },
-                  upsert: true,
+          const writes = menusResponses.flatMap((menuResponse) =>
+            menuResponse.menus.map((menu) => ({
+              updateOne: {
+                filter: {
+                  external_id: menuResponse.external_id,
+                  date: menu.date,
+                  names: menu.names,
                 },
-              })),
-            ),
+                update: {
+                  $set: {
+                    ...cleanMenu(menu),
+                    date_time: new Date(
+                      menu.date +
+                        `T${dayStartHour.toString().padStart(2, "0")}:00:00Z`,
+                    ),
+                    external_id: menuResponse.external_id,
+                    subsidiary_name: menuResponse.subsidiary_name,
+                  } satisfies Omit<Meyers.MongoMenu, "_id">,
+                },
+                upsert: true,
+              },
+            })),
           );
+          // Menus for weeks ahead aren't always out yet, and MongoDB refuses an
+          // empty bulk write
+          if (!writes.length) {
+            yield `No menus for week ${i + 1}`;
+            continue;
+          }
+
+          yield await MeyersMenus.bulkWrite(writes);
         }
       },
       request.nextUrl.searchParams,
