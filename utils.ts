@@ -150,6 +150,19 @@ export const cotemporality = (interval: DateInterval, now: Date | number) =>
       : "past"
     : "future";
 
+/**
+ * Whether the server runs another deployment than the one a page was loaded
+ * from, so the page should reload. Without an ID on either side, as in local
+ * development, it can't tell and says no.
+ */
+export const isOtherDeployment = (
+  pageDeploymentId: string | null | undefined,
+  serverDeploymentId: string | null | undefined,
+) =>
+  Boolean(pageDeploymentId) &&
+  Boolean(serverDeploymentId) &&
+  pageDeploymentId !== serverDeploymentId;
+
 export async function arrayFromAsyncIterable<T>(
   gen: AsyncIterable<T>,
 ): Promise<T[]> {

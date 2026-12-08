@@ -5,6 +5,7 @@ import { ApolloWrapper } from "../ApolloWrapper";
 import UserStuff from "../components/UserStuff";
 import Backdrop from "./Backdrop";
 import { BackdropImage } from "./BackdropImage";
+import { DeploymentReloader } from "./DeploymentReloader";
 import { backdropPlaceholder } from "./backdropPlaceholder";
 import LoadingIndicator from "./LoadingIndicator";
 import { ServiceWorkerRegistration } from "./ServiceWorkerRegistration";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           )}
           <Analytics />
           <ServiceWorkerRegistration />
+          <DeploymentReloader />
         </ApolloWrapper>
         <div id="modal-root" />
       </body>
