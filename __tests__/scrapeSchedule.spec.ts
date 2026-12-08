@@ -3,6 +3,7 @@ import { DataSource } from "../sources/dataSource";
 import {
   getDataSourceSchedule,
   getScrapeStats,
+  MIN_SCRAPE_INTERVAL_MS,
   pickDataSourceToScrape,
   type ScrapeRecord,
 } from "../sources/scrapeSchedule";
@@ -35,10 +36,10 @@ describe("getScrapeStats", () => {
     ).toBeCloseTo(6.1, 1);
   });
 
-  test("a source that changes all the time is scraped every 15 minutes", () => {
+  test("a source that changes all the time is scraped as often as allowed", () => {
     expect(
-      getScrapeStats(scrapes(1000, { updatedDatabase: true })).interval,
-    ).toBe(15 * 60 * 1000);
+      getScrapeStats(scrapes(10000, { updatedDatabase: true })).interval,
+    ).toBe(MIN_SCRAPE_INTERVAL_MS);
   });
 
   test("forcing a scrape counts as a change, and twice if it found one", () => {
@@ -70,7 +71,7 @@ describe("getScrapeStats", () => {
 
 describe("getDataSourceSchedule", () => {
   test("the weather is scraped at most every 3 hours, however often it changes", () => {
-    const busy = scrapes(1000, { updatedDatabase: true });
+    const busy = scrapes(10000, { updatedDatabase: true });
     expect(
       getDataSourceSchedule(
         { source: DataSource.Tomorrow, lastAttemptedAt: now },
@@ -82,7 +83,7 @@ describe("getDataSourceSchedule", () => {
         { source: DataSource.ICal, lastAttemptedAt: now },
         busy,
       ).interval,
-    ).toBe(15 * 60 * 1000);
+    ).toBe(MIN_SCRAPE_INTERVAL_MS);
   });
 
   test("the next scrape is due an interval after the last attempt", () => {
