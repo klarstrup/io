@@ -54,20 +54,23 @@ export const GET = (request: NextRequest) =>
           console.error("Error syncing with OpenBanking API:", error);
         });
 
-        await OpenBankingAccounts.bulkWrite(
-          accounts.map((account) => ({
-            updateOne: {
-              filter: { accountId: account.id },
-              update: {
-                $set: {
-                  _io_userId: user.id,
-                  ...account,
+        // MongoDB refuses an empty bulk write
+        if (accounts.length) {
+          yield await OpenBankingAccounts.bulkWrite(
+            accounts.map((account) => ({
+              updateOne: {
+                filter: { accountId: account.id },
+                update: {
+                  $set: {
+                    _io_userId: user.id,
+                    ...account,
+                  },
                 },
+                upsert: true,
               },
-              upsert: true,
-            },
-          })),
-        );
+            })),
+          );
+        }
 
         yield* accounts.map((account) => account.iban);
       },
