@@ -70,34 +70,44 @@ export const GET = (request: NextRequest) =>
       ) {
         setUpdated(false);
 
+        if (!Number.isInteger(artistId)) {
+          throw new Error("No artist ID set for this Songkick data source");
+        }
+
+        const events = (
+          await Promise.all([
+            getPastEvents(artistId),
+            getFutureEvents(artistId),
+          ])
+        ).flat();
+        // An artist with no gigs at all has nothing to write, and MongoDB
+        // refuses an empty bulk write
+        if (!events.length) {
+          yield "No events";
+          return;
+        }
+
         yield SongkickEvents.bulkWrite(
-          (
-            await Promise.all([
-              getPastEvents(artistId),
-              getFutureEvents(artistId),
-            ])
-          )
-            .flat()
-            .map((event) => ({
-              updateOne: {
-                filter: { id: event.id },
-                update: {
-                  $set: {
-                    ...event,
-                    startDate: event.start.datetime
-                      ? new TZDate(event.start.datetime, "Etc/UTC")
-                      : dateStringToDate(event.start.date),
-                    endDate:
-                      event.end &&
-                      (event.end.datetime
-                        ? new TZDate(event.end.datetime, "Etc/UTC")
-                        : dateStringToDate(event.end.date)),
-                    _io_userDataSourceId: userDataSourceId,
-                  },
+          events.map((event) => ({
+            updateOne: {
+              filter: { id: event.id },
+              update: {
+                $set: {
+                  ...event,
+                  startDate: event.start.datetime
+                    ? new TZDate(event.start.datetime, "Etc/UTC")
+                    : dateStringToDate(event.start.date),
+                  endDate:
+                    event.end &&
+                    (event.end.datetime
+                      ? new TZDate(event.end.datetime, "Etc/UTC")
+                      : dateStringToDate(event.end.date)),
+                  _io_userDataSourceId: userDataSourceId,
                 },
-                upsert: true,
               },
-            })),
+              upsert: true,
+            },
+          })),
         );
       },
       request.nextUrl.searchParams,
