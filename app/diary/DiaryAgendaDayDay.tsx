@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import { isBefore, isPast } from "date-fns";
+import { isBefore } from "date-fns";
 import Link from "next/link";
 import { memo, Suspense, useMemo } from "react";
 import { FieldSetX } from "../../components/FieldSet";
@@ -96,11 +96,11 @@ function DiaryAgendaDayDayImpl({
         {todayStr === dayName ? null : (
           <DiaryAgendaDayCreateExpander
             inactiveButtonClassName={
-              isPast(dayRange.end) ? "bg-green-200" : "bg-yellow-200"
+              dayRange.end < now ? "bg-green-200" : "bg-yellow-200"
             }
           >
             <DiaryAgendaDayCreateTodo date={dayRange.start} />
-            {isPast(dayRange.start) ? (
+            {dayRange.start < now ? (
               <>
                 <Link
                   prefetch={false}
@@ -146,7 +146,7 @@ function DiaryAgendaDayDayImpl({
           "mx-auto mb-1 flex max-w-lg flex-0! flex-col items-stretch p-0 transition-colors lg:max-h-[calc(80vh-80px)] lg:overflow-x-hidden lg:overflow-y-auto xl:max-w-none " +
           (isSelectedDay
             ? "bg-white/90"
-            : (isPast(dayRange.start) && allCompleted) || isPast(dayRange.end)
+            : (dayRange.start < now && allCompleted) || dayRange.end < now
               ? "bg-green-100/85"
               : isToday
                 ? "bg-yellow-200/85"

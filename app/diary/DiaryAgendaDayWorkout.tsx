@@ -1,4 +1,5 @@
 "use client";
+import { useCurrentTime } from "../../hooks";
 import { faDumbbell } from "@fortawesome/free-solid-svg-icons";
 import { max, min } from "date-fns";
 import Link from "next/link";
@@ -37,6 +38,7 @@ export function DiaryAgendaDayWorkout({
   cotemporalityOfSurroundingEvent?: ReturnType<typeof cotemporality> | null;
   className?: string;
 }) {
+  const now = useCurrentTime();
   const router = useRouter();
 
   const handleIconClick = useCallback(
@@ -61,20 +63,23 @@ export function DiaryAgendaDayWorkout({
       entry={workout}
       icon={faDumbbell}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
-      cotemporality={cotemporality({
-        start: min([
-          workout.workedOutAt,
-          ...workout.exercises
-            .flatMap((we) => we.sets.map((s) => s.createdAt))
-            .filter(Boolean),
-        ]),
-        end: max([
-          workout.workedOutAt,
-          ...workout.exercises
-            .flatMap((we) => we.sets.map((s) => s.updatedAt))
-            .filter(Boolean),
-        ]),
-      })}
+      cotemporality={cotemporality(
+        {
+          start: min([
+            workout.workedOutAt,
+            ...workout.exercises
+              .flatMap((we) => we.sets.map((s) => s.createdAt))
+              .filter(Boolean),
+          ]),
+          end: max([
+            workout.workedOutAt,
+            ...workout.exercises
+              .flatMap((we) => we.sets.map((s) => s.updatedAt))
+              .filter(Boolean),
+          ]),
+        },
+        now,
+      )}
       onIconClick={handleIconClick}
     >
       <div

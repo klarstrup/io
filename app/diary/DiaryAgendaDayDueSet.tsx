@@ -1,7 +1,7 @@
 "use client";
 import { useMutation } from "@apollo/client/react";
 import { faDumbbell } from "@fortawesome/free-solid-svg-icons";
-import { addDays, addHours, isFuture, max } from "date-fns";
+import { addDays, addHours, max } from "date-fns";
 import { gql } from "graphql-tag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +16,7 @@ import {
   SnoozeExerciseScheduleDocument,
   UnsnoozeExerciseScheduleDocument,
 } from "../../graphql.generated/graphql";
-import { useClickOutside } from "../../hooks";
+import { useCurrentTime, useClickOutside } from "../../hooks";
 import { addDurationToDate } from "../../models/workout";
 import { exerciseIdToDataSourceMapping } from "../../sources/dataSource";
 import {
@@ -178,6 +178,7 @@ export function DiaryAgendaDayDueSet({
   const onClickOutside = () => setIsActive(false);
   useClickOutside(ref, onClickOutside);
   const router = useRouter();
+  const now = useCurrentTime();
 
   const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument);
 
@@ -319,7 +320,7 @@ export function DiaryAgendaDayDueSet({
               Snooze
             </button>
             {dueSet.exerciseSchedule.snoozedUntil &&
-              isFuture(dueSet.exerciseSchedule.snoozedUntil) && (
+              dueSet.exerciseSchedule.snoozedUntil > now && (
                 <div className="w-full text-center text-sm text-black/60">
                   <small>
                     Snoozed until{" "}

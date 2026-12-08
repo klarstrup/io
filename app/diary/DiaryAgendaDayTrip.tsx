@@ -8,7 +8,7 @@ import { faRoad } from "@fortawesome/free-solid-svg-icons/faRoad";
 import { useRouter } from "next/navigation";
 import { twMerge } from "tailwind-merge";
 import { GQTrip } from "../../graphql.generated/graphql";
-import { useEvent } from "../../hooks";
+import { useCurrentTime, useEvent } from "../../hooks";
 import { cotemporality } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { getJournalEntryPrincipalDate, isSeparatedEnd } from "./diaryUtils";
@@ -26,6 +26,7 @@ export function DiaryAgendaDayTrip({
   isEntryWithSeparatedEnd: boolean;
   timeZone: string;
 }) {
+  const now = useCurrentTime();
   const router = useRouter();
   const fromText = trip.legs[0]?.from
     .replace("(Metro)", "")
@@ -85,7 +86,7 @@ export function DiaryAgendaDayTrip({
                 ? faTrain
                 : faRoad
       }
-      cotemporality={cotemporality(trip)}
+      cotemporality={cotemporality(trip, now)}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       className={twMerge("cursor-pointer text-sm", className)}
       iconClassName="w-10 text-[0.666rem]"

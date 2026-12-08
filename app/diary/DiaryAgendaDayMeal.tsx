@@ -1,4 +1,5 @@
 import { faExternalLink, faUtensils } from "@fortawesome/free-solid-svg-icons";
+import { useCurrentTime } from "../../hooks";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import { GQMeal } from "../../graphql.generated/graphql";
 import { cotemporality } from "../../utils";
@@ -16,16 +17,17 @@ export function DiaryAgendaDayMeal({
   timeZone: string;
   className?: string;
 }) {
+  const now = useCurrentTime();
   return (
     <DiaryAgendaDayEntry
       entry={meal}
       date={getJournalEntryPrincipalDate(meal).start}
       userTimeZone={timeZone}
       icon={faUtensils}
-      cotemporality={cotemporality({
-        start: meal.datetime,
-        end: meal.datetime,
-      })}
+      cotemporality={cotemporality(
+        { start: meal.datetime, end: meal.datetime },
+        now,
+      )}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       iconClassName="w-10 text-[0.666rem]"
       className={className}

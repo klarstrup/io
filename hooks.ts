@@ -1,6 +1,8 @@
 import { TZDate } from "@date-fns/tz";
 import {
+  createContext,
   type RefObject,
+  use,
   useEffect,
   useEffectEvent,
   useInsertionEffect,
@@ -448,6 +450,19 @@ export const useNow = (
   );
 
   return now;
+};
+
+/**
+ * The current time a page renders its entries with, so they all change with
+ * the NOW divider. Pages listing entries provide the time they tick.
+ */
+export const NowContext = createContext<Date | null>(null);
+
+/** The current time from NowContext, or one ticking every minute without it */
+export const useCurrentTime = () => {
+  const providedNow = use(NowContext);
+  const ownNow = useNow(providedNow ? null : 60 * 1000);
+  return providedNow ?? ownNow;
 };
 
 const getChanges = (

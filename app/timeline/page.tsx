@@ -22,7 +22,11 @@ import {
 import { noop } from "../../actions";
 import { FieldSetY } from "../../components/FieldSet";
 import { ShyGuy } from "../../components/ShyGuy";
-import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
+import {
+  NowContext,
+  useNow,
+  useVisibilityAwarePollInterval,
+} from "../../hooks";
 import { useIdle } from "../../hooks/useIdle";
 import useInterval from "../../hooks/useInterval";
 import { useIsSSR } from "../../hooks/useIsSSR";
@@ -216,7 +220,7 @@ export default function TimelinePage({
               entry.__typename === "Event" &&
               isSeparatedEnd(entry) &&
               entries[i - 1]?.id === entry.id &&
-              cotemporality(entry) !== "current"
+              cotemporality(entry, now) !== "current"
             ),
         )
         // If the previous entry is a fully coincident event, we skip the end entry
@@ -247,7 +251,7 @@ export default function TimelinePage({
             (entry.__typename === "DateChange" && !nextEntry)
           ); // Skip if the next entry is a DateChange or if it is the last entry
         }),
-    [journalEntries21],
+    [journalEntries21, now],
   );
 
   const journalEntriesIncludingLocationChanges2 = useMemo(() => {
@@ -373,7 +377,7 @@ export default function TimelinePage({
   }, 5000);
 
   return (
-    <>
+    <NowContext value={now}>
       <div
         className={
           "fixed left-1/2 z-5 flex max-w-[calc(100%-5rem)] -translate-x-1/2 gap-x-2 border border-[yellow]/25 bg-[#dea828]/90 px-1 text-xs sm:gap-2 pointer-coarse:bottom-12 pointer-coarse:rounded-t-xl pointer-fine:top-18 pointer-fine:rounded-b-xl"
@@ -646,6 +650,6 @@ export default function TimelinePage({
           ) : null}
         </div>
       </TodoDragDropContainer>
-    </>
+    </NowContext>
   );
 }

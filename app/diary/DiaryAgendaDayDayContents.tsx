@@ -10,8 +10,7 @@ import {
   differenceInDays,
   isBefore,
   isEqual,
-  isPast,
-  isToday,
+  isSameDay,
   roundToNearestMinutes,
   type Interval,
 } from "date-fns";
@@ -213,7 +212,7 @@ export function DiaryAgendaDayDayContents({
           )
         : null;
       const cotemporalityOfSurroundingEntry = surroundingPrincipalDate
-        ? cotemporality(surroundingPrincipalDate)
+        ? cotemporality(surroundingPrincipalDate, now)
         : null;
 
       if (journalEntry.__typename === "NowDivider") {
@@ -333,7 +332,7 @@ export function DiaryAgendaDayDayContents({
                 dayNo > 1 &&
                 days > 1 &&
                 entryHasSeparateEnd
-                  ? cotemporality(event)
+                  ? cotemporality(event, now)
                   : null)
               }
             />,
@@ -464,10 +463,10 @@ export function DiaryAgendaDayDayContents({
             userTimeZone={timeZone}
             entry={delivery}
             icon={faBoxesPacking}
-            cotemporality={cotemporality({
-              start: delivery.timestamp,
-              end: delivery.timestamp,
-            })}
+            cotemporality={cotemporality(
+              { start: delivery.timestamp, end: delivery.timestamp },
+              now,
+            )}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             className={"pr-0.5 pl-0.5 text-xs " + roundednessClassName}
             iconClassName="w-10 text-[0.666rem]"
@@ -513,10 +512,10 @@ export function DiaryAgendaDayDayContents({
                 className="rounded-sm"
               />
             }
-            cotemporality={cotemporality({
-              start: achievement.unlockedAt,
-              end: achievement.unlockedAt,
-            })}
+            cotemporality={cotemporality(
+              { start: achievement.unlockedAt, end: achievement.unlockedAt },
+              now,
+            )}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             onClick={() => {
               router.push(
@@ -675,7 +674,7 @@ export function DiaryAgendaDayDayContents({
             date={journalEntry.date}
             userTimeZone={timeZone}
             entry={journalEntry}
-            cotemporality={cotemporality(journalEntry)}
+            cotemporality={cotemporality(journalEntry, now)}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             className={twMerge(
               "bg-white/0 backdrop-blur-none",
@@ -710,21 +709,21 @@ export function DiaryAgendaDayDayContents({
                 href={`/diary/${dayName}`}
                 className="font-bold"
               >
-                {isToday(journalEntry.date)
+                {isSameDay(journalEntry.date, now)
                   ? "Today"
                   : getDateTimeFormat("en-DK", {
                       weekday: "long",
                       timeZone,
                     }).format(new TZDate(dayName, timeZone))}
               </Link>
-              {dateToString(new Date()) === dayName ? null : (
+              {dateToString(now) === dayName ? null : (
                 <DiaryAgendaDayCreateExpander
                   inactiveButtonClassName={
-                    isPast(journalEntry.date) ? "bg-green-200" : "bg-yellow-200"
+                    journalEntry.date < now ? "bg-green-200" : "bg-yellow-200"
                   }
                 >
                   <DiaryAgendaDayCreateTodo date={journalEntry.date} />
-                  {isPast(journalEntry.date) ? (
+                  {journalEntry.date < now ? (
                     <>
                       <Link
                         prefetch={false}
@@ -773,7 +772,7 @@ export function DiaryAgendaDayDayContents({
     dayJournalItems
   ) : (
     <div className={"pl-10 text-gray-400/50 italic"}>
-      {isPast(dayRange.end) ? "Nothing logged" : "Nothing planned"}
+      {dayRange.end < now ? "Nothing logged" : "Nothing planned"}
     </div>
   );
 }

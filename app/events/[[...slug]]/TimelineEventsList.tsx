@@ -31,7 +31,7 @@ export function TimelineEventsList({
           )
         ) : null}
         <article key={event.id}>
-          <div className={`content ${cotemporality(event)}`}>
+          <div className={`content ${cotemporality(event, new Date())}`}>
             <TimelineEventContent
               eventEntry={event}
               disciplines={disciplines}

@@ -2,12 +2,13 @@
 
 import { useQuery } from "@apollo/client/react";
 import { TZDate } from "@date-fns/tz";
-import { addDays, isFuture } from "date-fns";
+import { addDays } from "date-fns";
 import gql from "graphql-tag";
 import { type SVGProps, useMemo } from "react";
 import { DistanceToNowShort } from "../../components/DistanceToNowStrict";
 import { Masonry } from "../../components/Masonry";
 import { GetLatestWeightEntryDocument } from "../../graphql.generated/graphql";
+import { useNow } from "../../hooks";
 import { useIsSSR } from "../../hooks/useIsSSR";
 import useTrendingNumber from "../../hooks/useTrendingNumber";
 import { useSession } from "../../lib/auth-client";
@@ -200,15 +201,18 @@ export default function DashBar() {
     data?.user?.fatRatioTimeSeries || [],
   );
 
+  const timeZone =
+    data?.user?.timeZone || sessionData?.user?.timeZone || DEFAULT_TIMEZONE;
+  // Which sunrise and sunset are next changes with the time
+  const now = useNow(60 * 1000, timeZone);
+
   const unauthenticated = !sessionData && !sessionPending;
 
   if (unauthenticated) {
     return <div className="min-h-12.5 min-w-xs" />;
   }
 
-  const timeZone =
-    data?.user?.timeZone || sessionData?.user?.timeZone || DEFAULT_TIMEZONE;
-  const tzDate = TZDate.tz(timeZone);
+  const tzDate = new TZDate(now, timeZone);
 
   const userGeohash =
     (
@@ -383,14 +387,14 @@ export default function DashBar() {
           </BarNumberContainer>
         </a>
       ) : null}
-      {sunrise && isFuture(sunrise) ? (
+      {sunrise && sunrise > now ? (
         <span className="flex items-center whitespace-nowrap">
           <BarIcon>🌅</BarIcon>
           <BarNumberContainer>
             <DistanceToNowShort date={sunrise} />
           </BarNumberContainer>
         </span>
-      ) : sunset && isFuture(sunset) ? (
+      ) : sunset && sunset > now ? (
         <span className="flex items-center whitespace-nowrap">
           <BarIcon>🌇</BarIcon>
           <BarNumberContainer>

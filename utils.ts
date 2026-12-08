@@ -137,9 +137,15 @@ export function seconds2time(seconds: number) {
   }:${seconds < 10 ? `0${seconds}` : String(seconds)}`;
 }
 
-export const cotemporality = (interval: DateInterval, now = Date.now()) =>
-  interval.start.getTime() < now
-    ? now < interval.end.getTime()
+/**
+ * Whether the interval is past, current or future at `now`. Rendering code
+ * passes the `now` it re-renders with, as from useCurrentTime: the React
+ * Compiler caches calls whose arguments haven't changed, so one that read the
+ * clock itself would stay stuck.
+ */
+export const cotemporality = (interval: DateInterval, now: Date | number) =>
+  interval.start.getTime() < now.valueOf()
+    ? now.valueOf() < interval.end.getTime()
       ? "current"
       : "past"
     : "future";

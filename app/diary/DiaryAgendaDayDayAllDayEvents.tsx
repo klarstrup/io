@@ -4,7 +4,7 @@ import {
   faExternalLink,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
-import { differenceInDays, isBefore, isPast } from "date-fns";
+import { differenceInDays, isBefore } from "date-fns";
 import { use, useMemo, type ReactElement } from "react";
 import { browser } from "react-dom";
 import type { GQUser } from "../../graphql.generated/graphql";
@@ -79,14 +79,13 @@ export function DiaryAgendaDayDayAllDayEvents({
             date={getJournalEntryPrincipalDate(event).start}
             entry={event}
             icon={isBirthday ? faBirthdayCake : faCalendarRegular}
-            cotemporality={cotemporality(event)}
+            cotemporality={cotemporality(event, now)}
             userTimeZone={timeZone}
             className={
               "relative z-5 self-end rounded-tl rounded-tr px-0.5 pr-2 text-sm " +
               (isSelectedDay
                 ? "bg-white/90"
-                : (isPast(dayRange.start) && allCompleted) ||
-                    isPast(dayRange.end)
+                : (dayRange.start < now && allCompleted) || dayRange.end < now
                   ? "bg-green-100/85"
                   : isToday
                     ? "bg-yellow-200/85"
@@ -147,6 +146,7 @@ export function DiaryAgendaDayDayAllDayEvents({
     dayRange.start,
     isSelectedDay,
     isToday,
+    now,
     timeZone,
   ]);
 

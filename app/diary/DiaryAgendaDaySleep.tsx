@@ -1,4 +1,5 @@
 "use client";
+import { useCurrentTime } from "../../hooks";
 import { faBed, faBedPulse } from "@fortawesome/free-solid-svg-icons";
 import type { Interval } from "date-fns";
 import { intervalToDuration } from "date-fns";
@@ -28,6 +29,7 @@ export default function DiaryAgendaDaySleep({
   hasSeparatedEnd?: boolean;
 }) {
   const router = useRouter();
+  const now = useCurrentTime();
   const duration = intervalToDuration({
     start: 0,
     end: sleep.totalSleepTime * 1000,
@@ -47,7 +49,7 @@ export default function DiaryAgendaDaySleep({
       userTimeZone={timeZone}
       entry={sleep}
       icon={isSleepEnd ? faBedPulse : faBed}
-      cotemporality={cotemporality(principalDate as Interval<Date, Date>)}
+      cotemporality={cotemporality(principalDate as Interval<Date, Date>, now)}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       isEntryWithSeparatedEnd={hasSeparatedEnd}
       onClick={handleOnClick}

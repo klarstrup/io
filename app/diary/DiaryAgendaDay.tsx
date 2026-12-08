@@ -23,7 +23,11 @@ import type {
   GQLocation,
   UserJournalEntriesQuery,
 } from "../../graphql.generated/graphql";
-import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
+import {
+  NowContext,
+  useNow,
+  useVisibilityAwarePollInterval,
+} from "../../hooks";
 import { useEdgeLoader } from "../../hooks/useEdgeLoader";
 import { useIdle } from "../../hooks/useIdle";
 import useInterval from "../../hooks/useInterval";
@@ -325,7 +329,7 @@ type Location = ReturnType<typeof getLocationFromJournalEntry>;
 const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
-const sortDayJournalEntries = (entries: readonly JournalEntry[]) =>
+const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
   [...entries]
     .sort((a, b) => a.id.localeCompare(b.id)) // Sort by ID to ensure consistent order for entries with the same start time
     .sort((a, b) => {
@@ -375,7 +379,7 @@ const sortDayJournalEntries = (entries: readonly JournalEntry[]) =>
           entry.__typename === "Event" &&
           isSeparatedEnd(entry) &&
           entries[i - 1]?.id === entry.id &&
-          cotemporality(entry) !== "current"
+          cotemporality(entry, now) !== "current"
         ),
     )
     // If the previous entry is a fully coincident event, we skip the end entry
@@ -979,7 +983,7 @@ export function DiaryAgendaDay({
         const sorted =
           previous && previous.now === now && isSameList(previous.input, input)
             ? previous.sorted
-            : sortDayJournalEntries(input);
+            : sortDayJournalEntries(input, now);
         return { dayRange, now, input, sorted };
       });
     },
@@ -1332,7 +1336,7 @@ export function DiaryAgendaDay({
   }, [isPointerFine, isXL, selectedDayStart]);
 
   return (
-    <>
+    <NowContext value={now}>
       {/* Darkens the backdrop behind the days, as a dark halo around each day
           did. A halo that wide is redrawn for each day that scrolls into view,
           while this is drawn once. Side by side the days run along the top.
@@ -1430,6 +1434,6 @@ export function DiaryAgendaDay({
           <DiaryPoller userId={sessionData.user.id} />
         ) : null}
       </div>
-    </>
+    </NowContext>
   );
 }

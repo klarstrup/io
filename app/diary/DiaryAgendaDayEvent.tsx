@@ -1,4 +1,5 @@
 "use client";
+import { useCurrentTime } from "../../hooks";
 import { faCalendar as faCalendarAlt } from "@fortawesome/free-regular-svg-icons";
 import {
   faBed,
@@ -18,7 +19,6 @@ import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import {
   differenceInDays,
   intervalToDuration,
-  isPast,
   roundToNearestMinutes,
 } from "date-fns";
 import { useRouter } from "next/navigation";
@@ -53,8 +53,9 @@ export function DiaryAgendaDayEvent({
   className?: string;
 }) {
   const router = useRouter();
+  const now = useCurrentTime();
   const timeZone = userTimeZone || DEFAULT_TIMEZONE;
-  const isPassed = isPast(event.end);
+  const isPassed = event.end < now;
 
   const duration = intervalToDuration({
     start: event.start,
@@ -127,7 +128,7 @@ export function DiaryAgendaDayEvent({
                               ? faCalendarAlt
                               : faCalendar
       }
-      cotemporality={cotemporality(event)}
+      cotemporality={cotemporality(event, now)}
       contentClassName="flex items-center gap-1.5 leading-none"
       onClick={handleOnClick}
       className={twMerge("cursor-pointer", className)}
