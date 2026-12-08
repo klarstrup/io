@@ -10,6 +10,26 @@ import { jsonStreamResponse } from "../scraper-utils";
 
 export const maxDuration = 45;
 
+/**
+ * The menu without what Meyers changes when the menu itself doesn't, so that
+ * writing it only counts as an update when the menu changed: image links are
+ * signed anew when they expire, so they're kept without the signature, and CO2
+ * and nutrition figures are recalculated all the time, so they're left out.
+ * Nothing uses them.
+ */
+const cleanMenu = (menu: Meyers.Menu): Meyers.Menu => ({
+  ...menu,
+  menu_sections: menu.menu_sections.map((section) => ({
+    ...section,
+    menu_dishes: section.menu_dishes.map(
+      ({ co2: _co2, nutrition: _nutrition, ...dish }) => ({
+        ...dish,
+        image_url: dish.image_url?.split("?")[0] ?? null,
+      }),
+    ),
+  })),
+});
+
 export const GET = (request: NextRequest) =>
   jsonStreamResponse(async function* () {
     const user = await authUser();
@@ -46,7 +66,7 @@ export const GET = (request: NextRequest) =>
                   },
                   update: {
                     $set: {
-                      ...menu,
+                      ...cleanMenu(menu),
                       date_time: new Date(
                         menu.date +
                           `T${dayStartHour.toString().padStart(2, "0")}:00:00Z`,

@@ -22,12 +22,14 @@ export namespace Meyers {
 
   export interface MenuDish {
     allergens: Allergen[];
-    co2: number;
+    /** Not stored, see cleanMenu in the Meyers scraper */
+    co2?: number;
     descriptions: Names;
-    image_url: null;
+    image_url: string | null;
     ingredients: Ingredient[];
     names: Names;
-    nutrition: Nutrition[];
+    /** Not stored, see cleanMenu in the Meyers scraper */
+    nutrition?: Nutrition[];
   }
 
   export interface Allergen {
