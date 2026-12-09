@@ -3,6 +3,7 @@ import { refresh } from "next/cache";
 import { authUser } from "../auth";
 import { Users } from "../models/user.server";
 import { FieldSetX, FieldSetY } from "./FieldSet";
+import { SignOutButton } from "./SignOutButton";
 
 async function updateUser(formData: FormData) {
   "use server";
@@ -46,8 +47,7 @@ export default async function UserStuffSettings() {
         />
       </span>
       <p>
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/api/auth/signout">Sign out</a>
+        <SignOutButton />
       </p>
       <FieldSetX legend="Settings">
         <form action={updateUser}>
