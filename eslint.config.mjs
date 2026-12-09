@@ -198,6 +198,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "graphql.generated.ts",
     "graphql.generated/index.ts",
+    // Plain JS served as is, outside the TypeScript project the rules need
+    "public/serwist/sw.js",
   ]),
 ]);
 
