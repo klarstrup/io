@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import PartySocket from "partysocket";
+import { publishToUser } from "../ably.server";
 import { sourceToMaterializer } from "../app/api/materialize_workouts/materializers";
 import { Scrapes } from "../models/scrapes.server";
 import type { IUser } from "../models/user";
@@ -20,35 +20,9 @@ interface UpdateResult {
 
 export type SetUpdatedFn = (updated: boolean | UpdateResult) => void;
 
-/**
- * Tells the user's open pages that their data changed, so they refresh. Waits
- * for the socket to open: a message sent before then is dropped by close().
- */
+/** Tells the user's open pages that their data changed, so they refresh */
 export const notifyUserDataChanged = (userId: string, source: string) =>
-  new Promise<void>((resolve) => {
-    const socket = new PartySocket({
-      host: process.env.NEXT_PUBLIC_PARTYKIT_HOST ?? "localhost:1999",
-      room: userId,
-    });
-    const done = () => {
-      clearTimeout(timeout);
-      socket.close();
-      resolve();
-    };
-    // PartySocket keeps reconnecting, so a server that's down would never settle
-    const timeout = setTimeout(() => {
-      console.error(`Couldn't notify ${userId} of ${source} changes in time`);
-      done();
-    }, 5000);
-    socket.onopen = () => {
-      socket.send(JSON.stringify({ source, scrapedAt: new Date().valueOf() }));
-      done();
-    };
-    socket.onerror = (event) => {
-      console.error(event.error);
-      done();
-    };
-  });
+  publishToUser(userId, { name: "dataChanged", data: { source } });
 
 // TODO: Allow this to run in parallel for certain data sources, for example iCal feeds, wh
 /**

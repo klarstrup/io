@@ -1,7 +1,7 @@
 import { tz } from "@date-fns/tz";
 import { gmail } from "@googleapis/gmail";
 import { makeExecutableSchema } from "@graphql-tools/schema";
-import * as Ably from "ably";
+import { waitUntil } from "@vercel/functions";
 import {
   addHours,
   addWeeks,
@@ -20,6 +20,7 @@ import {
 import gql from "graphql-tag";
 import GraphQLJSON, { GraphQLJSONObject } from "graphql-type-json";
 import { ObjectId } from "mongodb";
+import { publishToUser } from "./ably.server";
 import { materializeIoWorkouts } from "./app/api/materialize_workouts/materializers";
 import { isValidJournalEntryType } from "./app/diary/diaryUtils";
 import { authUser, ensureGoogleAuth } from "./auth";
@@ -85,7 +86,8 @@ import {
   stringToDate,
 } from "./utils";
 
-const emitGraphQLUpdate = async (
+/** Sends the update without keeping the mutation waiting for it */
+const emitGraphQLUpdate = (
   userId: string,
   graphQlResponse: {
     query: OperationDefinitionNode;
@@ -99,12 +101,7 @@ const emitGraphQLUpdate = async (
     data: graphQlResponse.data,
   });
 
-  const realtimeClient = new Ably.Realtime({ key: process.env.ABLY_API_KEY });
-
-  await realtimeClient.connection.once("connected");
-  const channel = realtimeClient.channels.get("GraphQL:" + userId);
-  await channel.publish({ data: message });
-  realtimeClient.close();
+  waitUntil(publishToUser(userId, { data: message }));
 };
 
 const dateScalar = new GraphQLScalarType({
@@ -926,23 +923,21 @@ export const resolvers: GQResolvers<
         },
       } satisfies GQCreateTodoPayload;
 
-      try {
-        return result;
-      } finally {
-        await emitGraphQLUpdate(user.id, {
-          query: info.operation,
-          fragment: gql`
-            fragment NewTodo on Todo {
-              id
-              created
-              summary
-              due
-              completed
-            }
-          `,
-          data: result.todo,
-        });
-      }
+      emitGraphQLUpdate(user.id, {
+        query: info.operation,
+        fragment: gql`
+          fragment NewTodo on Todo {
+            id
+            created
+            summary
+            due
+            completed
+          }
+        `,
+        data: result.todo,
+      });
+
+      return result;
     },
     updateTodo: async (_parent, args, context, info) => {
       const user = context?.user ?? (await authUser());
@@ -982,23 +977,21 @@ export const resolvers: GQResolvers<
         },
       } satisfies GQUpdateTodoPayload;
 
-      try {
-        return result;
-      } finally {
-        await emitGraphQLUpdate(user.id, {
-          query: info.operation,
-          fragment: gql`
-            fragment UpdatedTodo on Todo {
-              id
-              created
-              summary
-              due
-              completed
-            }
-          `,
-          data: result.todo,
-        });
-      }
+      emitGraphQLUpdate(user.id, {
+        query: info.operation,
+        fragment: gql`
+          fragment UpdatedTodo on Todo {
+            id
+            created
+            summary
+            due
+            completed
+          }
+        `,
+        data: result.todo,
+      });
+
+      return result;
     },
     deleteTodo: async (_parent, args, context, info) => {
       const user = context?.user ?? (await authUser());
@@ -1011,19 +1004,17 @@ export const resolvers: GQResolvers<
 
       if (result.deletedCount === 0) throw new Error("Failed to delete todo");
 
-      try {
-        return args.id;
-      } finally {
-        await emitGraphQLUpdate(user.id, {
-          query: info.operation,
-          fragment: gql`
-            fragment DeletedTodo on Todo {
-              id
-            }
-          `,
-          data: { deleteTodo: args.id },
-        });
-      }
+      emitGraphQLUpdate(user.id, {
+        query: info.operation,
+        fragment: gql`
+          fragment DeletedTodo on Todo {
+            id
+          }
+        `,
+        data: { deleteTodo: args.id },
+      });
+
+      return args.id;
     },
     snoozeExerciseSchedule: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());

@@ -1,6 +1,0 @@
-{
-  "$schema": "https://www.partykit.io/schema.json",
-  "name": "io",
-  "main": "party/index.ts",
-  "compatibilityDate": "2025-09-19"
-}
