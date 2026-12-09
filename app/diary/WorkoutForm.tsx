@@ -138,7 +138,7 @@ export function WorkoutForm<R extends string>({
   );
   const now = useMemo(() => new Date(), []);
 
-  const [updateWorkout] = useMutation(
+  const [updateWorkout, { error: updateError }] = useMutation(
     gql`
       mutation UpdateWorkoutForWorkoutForm($input: UpdateWorkoutInput!) {
         updateWorkout(input: $input) {
@@ -195,7 +195,7 @@ export function WorkoutForm<R extends string>({
       }
     ` as unknown as typeof UpdateWorkoutForWorkoutFormDocument,
   );
-  const [createWorkout] = useMutation(
+  const [createWorkout, { error: createError }] = useMutation(
     gql`
       mutation CreateWorkoutForWorkoutForm($input: CreateWorkoutInput!) {
         createWorkout(input: $input) {
@@ -475,6 +475,8 @@ export function WorkoutForm<R extends string>({
 
   const locationInstanceId = useId();
 
+  const saveError = updateError ?? createError;
+
   const location = locations?.find(
     // eslint-disable-next-line react-hooks/incompatible-library
     (location) => watch("locationId") === location.id,
@@ -607,6 +609,14 @@ export function WorkoutForm<R extends string>({
           ) : (
             <div />
           )}
+          {saveError ? (
+            <div
+              role="alert"
+              className="absolute inset-x-0 top-full bg-red-600 px-2 py-1 text-center text-sm font-semibold text-white"
+            >
+              Couldn’t save: {saveError.message}
+            </div>
+          ) : null}
         </div>
         <div>
           <Controller
