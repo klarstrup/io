@@ -27,7 +27,7 @@ export async function deleteWorkout(workoutId: string) {
   if (!user) throw new Error("Unauthorized");
 
   const result = await Workouts.updateOne(
-    { _id: new ObjectId(workoutId) },
+    { _id: new ObjectId(workoutId), userId: user.id },
     { $set: { deletedAt: new Date() } },
   );
 

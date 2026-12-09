@@ -1,3 +1,4 @@
+import { authUser } from "../../../auth";
 import { getDB } from "../../../dbConnect";
 
 export const maxDuration = 45;
@@ -38,6 +39,8 @@ const mapWithIds = (
 };
 
 export async function GET() {
+  if (!(await authUser())) return new Response("Unauthorized", { status: 401 });
+
   const db = await getDB();
 
   const result = await db.collection("workouts").updateMany({}, [
