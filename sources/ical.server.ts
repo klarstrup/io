@@ -50,15 +50,13 @@ export async function* getUserIcalEventsBetween(
   if (!user?.id || userId !== user.id) throw new Error("Unauthorized");
 
   // Sadly we can't select the date range from the database because of recurrence logic
-  const dateSelector = {
-    $or: [
-      { start: { $gte: interval.start, $lte: interval.end } },
-      { end: { $gte: interval.start, $lte: interval.end } },
-      ...(includeSpanning
-        ? [{ start: { $lte: interval.start }, end: { $gte: interval.end } }]
-        : []),
-    ],
-  } satisfies FilterOperators<Omit<VEvent, "recurrences">>;
+  const dateConditions = [
+    { start: { $gte: interval.start, $lte: interval.end } },
+    { end: { $gte: interval.start, $lte: interval.end } },
+    ...(includeSpanning
+      ? [{ start: { $lte: interval.start }, end: { $gte: interval.end } }]
+      : []),
+  ] satisfies FilterOperators<Omit<VEvent, "recurrences">>[];
 
   const dataSourceByUrlHash = user.dataSources
     ?.filter((s) => s.source === DataSource.ICal)
@@ -76,9 +74,14 @@ export async function* getUserIcalEventsBetween(
     {
       _io_userId: userId,
       type: "VEVENT",
+      // Each condition its own branch, for events and their recurrences
+      // alike: MongoDB only uses indexes for an $or when every branch can,
+      // and an $elemMatch with an $or inside can't, so it read every event
       $or: [
-        dateSelector,
-        { recurrences: { $elemMatch: dateSelector } },
+        ...dateConditions,
+        ...dateConditions.map((condition) => ({
+          recurrences: { $elemMatch: condition },
+        })),
         {
           "rrule.options.dtstart": { $lte: interval.end },
           "rrule.options.until": { $gte: interval.start },

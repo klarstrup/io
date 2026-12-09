@@ -29,6 +29,9 @@ export const GET = (request: NextRequest) =>
         await IcalEvents.createIndexes([
           { key: { _io_userId: 1, _io_icalUrlHash: 1, uid: 1 }, unique: true },
           { key: { _io_userId: 1, _io_icalUrlHash: 1, lastmodified: -1 } },
+          // For getUserIcalEventsBetween's recurrences conditions
+          { key: { _io_userId: 1, type: 1, "recurrences.start": 1 } },
+          { key: { _io_userId: 1, type: 1, "recurrences.end": 1 } },
         ]);
         const icalUrlHash = createHash("sha256")
           .update(url + user.id)
@@ -62,9 +65,9 @@ export const GET = (request: NextRequest) =>
         }
 
         //
+        const scrapedUids = new Set(events.map((event) => event.uid));
         const eventsToDelete = existingEventIds.filter(
-          (existingEvent) =>
-            !events.some((event) => event.uid === existingEvent.uid),
+          (existingEvent) => !scrapedUids.has(existingEvent.uid),
         );
 
         yield await IcalEvents.deleteMany({
