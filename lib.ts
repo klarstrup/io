@@ -131,6 +131,8 @@ export interface IcalIoMeta {
   /** This is a hash of the iCal URL and the user ID */
   _io_icalUrlHash?: string;
   _io_source: DataSource.ICal | WorkoutSource.Self;
+  /** The ICAL_PARSER_VERSION that parsed it, none before version 2 */
+  _io_icalParserVersion?: number;
 }
 export interface MongoVEventWithVCalendar
   extends Omit<VEventWithVCalendar, "recurrences">, ScrapedAt, IcalIoMeta {

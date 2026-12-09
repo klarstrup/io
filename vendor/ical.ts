@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-redundant-type-constituents */
-import { TZDate, tzOffset } from "@date-fns/tz";
-import { add, addDays, addMinutes, parse } from "date-fns";
-import isObject from "lodash/isObject";
+import { tzOffset } from "@date-fns/tz";
+import { addMinutes } from "date-fns";
 import { RRule } from "rrule";
 import { v4 as uuid } from "uuid";
 import { DEFAULT_TIMEZONE, isNonEmptyArray } from "../utils";
@@ -203,12 +202,14 @@ export type VEventStatus = "TENTATIVE" | "CONFIRMED" | "CANCELLED";
 
 // Unescape Text re RFC 4.3.11
 const text = (t = "") =>
-  t
-    .replace(/\\,/g, ",")
-    .replace(/\\;/g, ";")
-    .replace(/\\[nN]/g, "\n")
-    .replace(/\\\\/g, "\\")
-    .replace(/^"(.*)"$/, "$1");
+  !t.includes("\\") && !t.startsWith('"')
+    ? t
+    : t
+        .replace(/\\,/g, ",")
+        .replace(/\\;/g, ";")
+        .replace(/\\[nN]/g, "\n")
+        .replace(/\\\\/g, "\\")
+        .replace(/^"(.*)"$/, "$1");
 
 const parseValue = (value: string) => {
   if (value === "TRUE") return true;
@@ -283,9 +284,7 @@ const addTZ = (dt: DateWithTimeZone, parameters: string[]) => {
 
   const p = parseParameters(parameters);
   if (parameters && p && dt && typeof p.TZID !== "undefined") {
-    // Remove surrounding quotes if found at the beginning and at the end of the string
-    // (Occurs when parsing Microsoft Exchange events containing TZID with Windows standard format instead IANA)
-    dt.tz = p.TZID.toString().replace(/^"(.*)"$/, "$1");
+    dt.tz = getTimeZone(p.TZID.toString()) ?? undefined;
   }
 
   // Bake the timezone into the date instead of relying on the tz property
@@ -318,44 +317,120 @@ const getIanaTZFromMS = (msTZName: keyof typeof zoneTable) => {
   return he ? he.iana[0] : null;
 };
 
-const getTimeZone = (value: string) => {
-  let tz: string | undefined = value;
-  let found: null | undefined | string = "";
-  // If this is the custom timezone from MS Outlook
+const resolveTimeZone = (value: string): string | null => {
+  const tz = value.replace(/^"(.*)"$/, "$1");
+
+  // Outlook's custom time zones don't say which they are
   if (
-    tz === "tzone://Microsoft/Custom" ||
+    tz === "(no TZ description)" ||
     tz.startsWith("Customized Time Zone") ||
     tz.startsWith("tzone://Microsoft/")
   ) {
-    // Set it to the local timezone, because we can't tell
-    tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return DEFAULT_TIMEZONE;
   }
 
-  // Remove quotes if found
-  tz = tz.replace(/^"(.*)"$/, "$1");
-
-  // Watch out for windows timezones, or multiple with comma separatos
-  if (tz && (tz.includes(" ") || tz.includes(","))) {
-    const tz1 = getIanaTZFromMS(tz as keyof typeof zoneTable);
-    if (tz1) tz = tz1;
+  // Windows names, like "Romance Standard Time", and lists of places
+  if (tz.includes(" ") || tz.includes(",")) {
+    const iana = getIanaTZFromMS(tz as keyof typeof zoneTable);
+    if (iana) return iana;
   }
 
-  // Watch out for offset timezones
-  // If the conversion above didn't find any matching IANA tz
-  // And offset is still present
-  if (tz && tz.startsWith("(")) {
-    // Extract just the offset
-    const regex = /[+|-]\d*:\d*/;
-    tz = undefined;
-    found = tz!.match(regex)?.[0];
+  // Names like "(UTC+01:00) Somewhere" that the table doesn't have: the
+  // offset, as an Etc/GMT zone, whose signs are the other way around. Not
+  // as "+01:00", as rrule would take its colon for the end of the TZID
+  if (tz.startsWith("(")) {
+    if (tz.startsWith("(UTC)")) return "Etc/UTC";
+    const offset = /^\(UTC([+-])(\d{2}):00\)/.exec(tz);
+    return offset
+      ? `Etc/GMT${offset[1] === "+" ? "-" : "+"}${Number(offset[2])}`
+      : null;
   }
 
-  // Timezone not confirmed yet
-  if (found === "")
-    found = !Number.isNaN(tzOffset(tz, new Date())) ? tz! : null;
-
-  return found === "" ? tz : found;
+  return Number.isNaN(tzOffset(tz, new Date())) ? null : tz;
 };
+
+const timeZones = new Map<string, string | null>();
+
+/**
+ * The IANA time zone a TZID or X-WR-TIMEZONE names, or null if it's unknown.
+ * Remembered, as finding out is slow and calendars name the same few zones
+ * for every date
+ */
+const getTimeZone = (value: string) => {
+  let tz = timeZones.get(value);
+  if (tz === undefined) {
+    tz = resolveTimeZone(value);
+    timeZones.set(value, tz);
+  }
+  return tz;
+};
+
+/**
+ * The moment a wall-clock time in a time zone is, in UTC when there's no
+ * time zone
+ */
+const zonedTime = (
+  [year, month, day, hours = 0, minutes = 0, seconds = 0]: number[],
+  tz: string | null | undefined,
+): DateWithTimeZone => {
+  const wallClock = Date.UTC(year!, month, day, hours, minutes, seconds);
+  let date: DateWithTimeZone = new Date(wallClock);
+  if (tz) {
+    // The offset at the guess, then at the result, in case a DST change is
+    // between them
+    const guess = wallClock - tzOffset(tz, date) * 60_000;
+    date = new Date(wallClock - tzOffset(tz, new Date(guess)) * 60_000);
+    date.tz = tz;
+  }
+  return date;
+};
+
+/**
+ * A start plus an RFC 5545 DURATION, like P1DT2H30M: days and weeks in the
+ * start's time zone's wall-clock time, so a day is a day across DST changes,
+ * and hours, minutes and seconds as elapsed time
+ */
+const addDuration = (start: DateWithTimeZone, duration: string) => {
+  const match =
+    /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(
+      duration.trim(),
+    );
+  if (!match) return new Date(start.getTime()) as DateWithTimeZone;
+
+  const [, sign, weeks, days, hours, minutes, seconds] = match;
+  const direction = sign === "-" ? -1 : 1;
+  const tz = start.tz ?? "UTC";
+  const wallClock = new Date(start.getTime() + tzOffset(tz, start) * 60_000);
+  wallClock.setUTCDate(
+    wallClock.getUTCDate() +
+      direction * (Number(weeks ?? 0) * 7 + Number(days ?? 0)),
+  );
+  const end = zonedTime(
+    [
+      wallClock.getUTCFullYear(),
+      wallClock.getUTCMonth(),
+      wallClock.getUTCDate(),
+      wallClock.getUTCHours(),
+      wallClock.getUTCMinutes(),
+      wallClock.getUTCSeconds(),
+    ],
+    start.tz,
+  );
+  return new Date(
+    end.getTime() +
+      direction *
+        (Number(hours ?? 0) * 3_600_000 +
+          Number(minutes ?? 0) * 60_000 +
+          Number(seconds ?? 0) * 1000),
+  ) as DateWithTimeZone;
+};
+
+/** A moment as its wall-clock time in a time zone, like 20260301T100000 */
+const formatWallClock = (date: Date, tz: string) =>
+  new Date(date.getTime() + tzOffset(tz, date) * 60_000)
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .slice(0, 15);
 
 const isDateOnly = (value: string, parameters: string[]) =>
   (parameters?.includes("VALUE=DATE") &&
@@ -427,29 +502,22 @@ const dateParameter =
 
     let newDate: string | DateWithTimeZone = text(value);
 
+    // The calendar's time zone, for times that don't say theirs
+    const calendarTz =
+      (normalizedTzId && getTimeZone(normalizedTzId)) ||
+      (calendarTimeZone && getTimeZone(calendarTimeZone)) ||
+      null;
+
     // Process 'VALUE=DATE' and EXDATE
     if (isDateOnly(value, parameters)) {
-      // Just Date
-
       const comps = /^(\d{4})(\d{2})(\d{2}).*$/.exec(value);
       if (comps !== null) {
-        const tzId = normalizedTzId || calendarTimeZone;
-        // As an IANA name: Outlook feeds use Windows names, like "Romance
-        // Standard Time", which tzOffset doesn't know, so it gave NaN, and the
-        // date became invalid
-        const tz = tzId ? (getTimeZone(tzId) ?? undefined) : undefined;
-
-        newDate = new TZDate(
-          Number.parseInt(comps[1]!, 10),
-          Number.parseInt(comps[2]!, 10) - 1,
-          Number.parseInt(comps[3]!, 10),
-          "UTC",
+        // Midnight in the calendar's time zone, or else in the TZID's, which
+        // addTZ applies, or else in UTC
+        newDate = zonedTime(
+          [Number(comps[1]), Number(comps[2]) - 1, Number(comps[3])],
+          calendarTz,
         );
-
-        // Apply offset
-        if (tz) newDate = addMinutes(newDate, -tzOffset(tz, newDate));
-
-        newDate.tz = tz;
 
         return storeValueParameter(name)(addTZ(newDate, parameters), curr);
       }
@@ -458,95 +526,25 @@ const dateParameter =
     // Typical RFC date-time format
     const comps = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z)?$/.exec(
       value,
-    ) as
-      | [
-          unknown,
-          string,
-          string,
-          string,
-          string,
-          string,
-          string,
-          string | undefined,
-        ]
-      | null;
+    );
     if (comps !== null) {
-      const compsNumbers = comps
+      const numbers = comps
         .slice(1, 7)
-        .map((n, i) => (i === 1 ? Number(n) - 1 : Number(n))) as [
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-      ];
+        .map((n, i) => (i === 1 ? Number(n) - 1 : Number(n)));
+      const tzId = parameters
+        .find((parameter) => parameter.startsWith("TZID="))
+        ?.slice("TZID=".length);
+
       if (comps[7] === "Z") {
-        // UTC
-        newDate = new Date(Date.UTC(...compsNumbers));
+        newDate = zonedTime(numbers, null);
         newDate.tz = "Etc/UTC";
-      } else if (
-        parameters[0]?.includes("TZID=") &&
-        parameters[0].split("=")[1]
-      ) {
-        // Get the timezone from the parameters TZID value
-        let tz: string | null = parameters[0].split("=")[1]!;
-        let found = false;
-        let offset: string | undefined | null = "";
-
-        // If this is the custom timezone from MS Outlook
-        if (
-          tz === "tzone://Microsoft/Custom" ||
-          tz === "(no TZ description)" ||
-          tz.startsWith("Customized Time Zone") ||
-          tz.startsWith("tzone://Microsoft/")
-        ) {
-          // Set it to the local timezone, because we can't tell
-          tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-          parameters[0] = "TZID=" + tz;
-        }
-
-        // Remove quotes if found
-        tz = tz.replace(/^"(.*)"$/, "$1");
-
-        // Watch out for windows timezones
-        if (tz && (tz.includes(" ") || tz.includes(","))) {
-          const tz1 = getTimeZone(tz);
-          if (tz1) {
-            tz = tz1;
-            // We have a confirmed timezone, don't use offset, may confuse DST/STD time
-            offset = "";
-            // Fix the parameters for later use
-            parameters[0] = "TZID=" + tz;
-          }
-        }
-
-        // Watch out for offset timezones
-        // If the conversion above didn't find any matching IANA tz
-        // And offset is still present
-        if (tz?.startsWith("(")) {
-          // Extract just the offset
-          const regex = /[+|-]\d*:\d*/;
-          offset = tz.match(regex)?.[0];
-          tz = null;
-          found = Boolean(offset);
-        }
-
-        // Timezone not confirmed yet
-        if (!found) found = !Number.isNaN(tzOffset(tz!, new Date()));
-
-        // Timezone confirmed or forced to offset
-        newDate =
-          found && tz
-            ? parse(value, "yyyyMMdd'T'HHmmss" + offset!, TZDate.tz(tz))
-            : new Date(...compsNumbers);
-        if (found && tz) newDate.tz = tz;
       } else {
-        newDate =
-          normalizedTzId && !Number.isNaN(tzOffset(normalizedTzId, new Date()))
-            ? parse(value, "yyyyMMdd'T'HHmmss", TZDate.tz(normalizedTzId))
-            : new Date(...compsNumbers);
-        if (normalizedTzId) newDate.tz = normalizedTzId;
+        // In its time zone, or else, as for floating times, in the
+        // calendar's, or else in the default one
+        newDate = zonedTime(
+          numbers,
+          (tzId && getTimeZone(tzId)) || calendarTz || DEFAULT_TIMEZONE,
+        );
       }
     }
 
@@ -695,36 +693,14 @@ const objectHandlers = {
 
       const parent = stack.pop()!;
 
-      if (!curr.end) {
+      if (!curr.end && curr.start) {
         // RFC5545, 3.6.1
-        // Set the end according to the datetype of event
         curr.end =
-          curr.datetype === "date-time"
-            ? new Date(curr.start.getTime())
-            : addDays(curr.start, 1);
-
-        // If there was a duration specified
-        if ("duration" in curr && typeof curr.duration === "string") {
-          const durationUnits = {
-            // Y: 'years',
-            // M: 'months',
-            W: "weeks",
-            D: "days",
-            H: "hours",
-            M: "minutes",
-            S: "seconds",
-          } as const;
-          // Get the list of duration elements
-          const r = String(curr.duration.match(/-?\d{1,10}[YMWDHS]/g));
-
-          // Use the duration to create the end value, from the start
-          // Is the 1st character a negative sign?
-          const indicator = curr.duration.startsWith("-") ? -1 : 1;
-          curr.end = add(curr.start, {
-            [durationUnits[r.slice(-1) as keyof typeof durationUnits]]:
-              Number.parseInt(r, 10) * indicator,
-          });
-        }
+          "duration" in curr && typeof curr.duration === "string"
+            ? addDuration(curr.start, curr.duration)
+            : curr.datetype === "date-time"
+              ? new Date(curr.start.getTime())
+              : addDuration(curr.start, "P1D");
       }
 
       if (curr.uid) {
@@ -859,95 +835,25 @@ const objectHandlers = {
     ) {
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
       curr = curr as VEvent;
-      let rule = (curr.rrule as unknown as string).replace("RRULE:", "");
-      // Make sure the rrule starts with FREQ=
-      rule = rule.slice(rule.lastIndexOf("FREQ="));
-      // If no rule start date
-      if (!rule.includes("DTSTART")) {
-        // Get date/time into a specific format for comapare
-        // If the date has an toISOString function
-        if (curr.start && typeof curr.start.toISOString === "function") {
-          try {
-            let timeString = curr.start.toISOString().replace(/[-:]/g, "");
-            // If the original date has a TZID, add it
-            if (curr.start.tz) {
-              const tz = getTimeZone(curr.start.tz)!;
-              const tzDate = new Date(curr.start);
-              timeString = tzDate.toISOString().replace(/[-:]/g, "");
-
-              rule += `;DTSTART;TZID=${tz}:${timeString}`;
-            } else {
-              rule += `;DTSTART=${timeString}`;
-            }
-
-            // TODO: Format the date right from the start
-            rule = rule.replace(/\.\d{3}/, "");
-            rule = rule.replace(/Z$/, "");
-          } catch (error) {
-            // This should not happen, issue #56
-            console.error(
-              "ERROR when trying to convert to ISOString: " +
-                rule +
-                " error: " +
-                String(error),
-            );
-          }
-        } else {
-          // @ts-expect-error - don't care
-          throw new Error("No toISOString function in curr.start", curr.start);
-        }
+      let rule = curr.rrule as unknown as string;
+      if (!rule.includes("DTSTART") && curr.start) {
+        // The start's wall-clock time in its time zone, which rrule repeats:
+        // in UTC, an all-day event in a time zone east of it starts the day
+        // before, which its BYDAY and BYMONTHDAY don't say
+        const tz = curr.start.tz || "UTC";
+        rule += `;DTSTART;TZID=${tz}:${formatWallClock(curr.start, tz)}`;
+        // UNTIL in UTC, as RFC 5545 has it with such a start, as wall-clock
+        // time too, as that's what the repeats are compared with
+        rule = rule.replace(
+          /UNTIL=(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/,
+          (_, ...parts: string[]) => {
+            const [year, month, ...rest] = parts.slice(0, 6).map(Number);
+            const until = new Date(Date.UTC(year!, month! - 1, ...rest));
+            return `UNTIL=${formatWallClock(until, tz)}`;
+          },
+        );
       }
-
       curr.rrule = RRule.fromString(rule);
-
-      // Hack to fix BYMONTHDAY if it doesn't match the start date because
-      // the dtstart was shifted to be in UTC time
-      if (
-        curr.rrule.origOptions.bymonthday &&
-        curr.rrule.origOptions.dtstart?.getUTCDate() !==
-          curr.rrule.origOptions.bymonthday
-      ) {
-        curr.rrule.origOptions.bymonthday =
-          curr.rrule.origOptions.dtstart?.getUTCDate();
-
-        curr.rrule = new RRule(curr.rrule.origOptions);
-      }
-
-      const weekdays = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
-      const weekdayToIndex = (weekday: string | number) => {
-        if (typeof weekday === "number") return weekday;
-
-        const weekdayIndex = weekdays.indexOf(weekday);
-        if (weekdayIndex === -1) throw new Error(`Invalid weekday: ${weekday}`);
-
-        return weekdayIndex;
-      };
-
-      // Hack to fix BYWEEKDAY if it doesn't match the start date because
-      // the dtstart was shifted into a different weekday due to UTC time
-      // If the timezone difference causes the start date to be on a different day of the week than the original start date, we need to adjust the BYWEEKDAY rule to match the new start date's weekday. This ensures that the recurrence rule generates occurrences on the correct days of the week.
-      if (curr.rrule.origOptions.byweekday) {
-        const dayUtc = new TZDate(curr.start, "UTC").getDay();
-        const tz = curr.start.tz && getTimeZone(curr.start.tz);
-        const dayTz = new TZDate(curr.start, tz ?? DEFAULT_TIMEZONE).getDay();
-
-        const diff = (dayUtc - dayTz + 7) % 7;
-
-        if (diff && Array.isArray(curr.rrule.origOptions.byweekday)) {
-          curr.rrule.origOptions.byweekday =
-            curr.rrule.origOptions.byweekday.map((weekday) => {
-              if (isObject(weekday) && "weekday" in weekday) {
-                weekday = weekday.weekday;
-              } else if (typeof weekday === "string") {
-                weekday = weekdayToIndex(weekday);
-              }
-              const newWeekdayIndex = (weekday + diff) % 7;
-              return newWeekdayIndex;
-            });
-
-          curr.rrule = new RRule(curr.rrule.origOptions);
-        }
-      }
     }
 
     return originalEnd(value, parameters, curr, stack);
@@ -983,13 +889,13 @@ const objectHandlers = {
   "LAST-MODIFIED": dateParameter("lastmodified"),
   "RECURRENCE-ID": dateParameter("recurrenceid"),
   RRULE(
-    _value: string,
+    value: string,
     _parameters: string[],
     curr: VEvent,
     _stack: CalendarComponent[],
-    line: string,
+    _line: string,
   ) {
-    curr.rrule = line as unknown as RRule; // This is a string, but it will be converted to an RRule object later in the END handler
+    curr.rrule = value as unknown as RRule; // This is a string, but it will be converted to an RRule object later in the END handler
     return curr;
   },
 } as const;
@@ -1063,6 +969,14 @@ function parseLines(
 
   return ctx;
 }
+
+/**
+ * Bump when a change to the parser changes what it gives for the same feed,
+ * so the iCal scraper rewrites events it stored with an older one, which it
+ * otherwise only does when their LAST-MODIFIED is new. 2: repeat rules in
+ * wall-clock time
+ */
+export const ICAL_PARSER_VERSION = 2;
 
 export function parseICS(string: string): CalendarResponse {
   const lines = string.split(/\r?\n/);

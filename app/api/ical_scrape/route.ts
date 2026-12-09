@@ -7,7 +7,7 @@ import { extractIcalCalendarAndEvents } from "../../../sources/ical";
 import { IcalEvents } from "../../../sources/ical.server";
 import { DataSource } from "../../../sources/utils";
 import { wrapSources } from "../../../sources/utils.server";
-import { parseICS } from "../../../vendor/ical";
+import { ICAL_PARSER_VERSION, parseICS } from "../../../vendor/ical";
 import { fetchText, jsonStreamResponse } from "../scraper-utils";
 
 export const maxDuration = 60;
@@ -46,7 +46,7 @@ export const GET = (request: NextRequest) =>
             IcalEvents.find(ioIcalMeta, { projection: { uid: 1 } }).toArray(),
             IcalEvents.findOne(ioIcalMeta, {
               sort: { lastmodified: -1 },
-              projection: { lastmodified: 1 },
+              projection: { lastmodified: 1, _io_icalParserVersion: 1 },
             }),
           ]);
         const icalData = parseICS(ics);
@@ -74,15 +74,22 @@ export const GET = (request: NextRequest) =>
 
         yield `Most recently modified event for icalUrlHash: ${icalUrlHash} is ${String(mostRecentlyModifiedEvent?.lastmodified) || "none"}`;
 
-        const eventsUpdatedSinceMostRecentlyModifiedEvent = isForced
-          ? events
-          : events.filter(
-              (event) =>
-                // Microsoft Exchange never sets the lastmodified property, so this optimization will not work for those feeds. We will always try to upsert all events for those feeds.
-                !mostRecentlyModifiedEvent?.lastmodified ||
-                !event.lastmodified ||
-                event.lastmodified > mostRecentlyModifiedEvent.lastmodified,
-            );
+        // Events stored by an older parser may have been parsed differently
+        const isParsedByOlderParser =
+          mostRecentlyModifiedEvent &&
+          (mostRecentlyModifiedEvent._io_icalParserVersion ?? 1) <
+            ICAL_PARSER_VERSION;
+
+        const eventsUpdatedSinceMostRecentlyModifiedEvent =
+          isForced || isParsedByOlderParser
+            ? events
+            : events.filter(
+                (event) =>
+                  // Microsoft Exchange never sets the lastmodified property, so this optimization will not work for those feeds. We will always try to upsert all events for those feeds.
+                  !mostRecentlyModifiedEvent?.lastmodified ||
+                  !event.lastmodified ||
+                  event.lastmodified > mostRecentlyModifiedEvent.lastmodified,
+              );
 
         if (eventsUpdatedSinceMostRecentlyModifiedEvent.length) {
           yield `Upserting ${eventsUpdatedSinceMostRecentlyModifiedEvent.length} events(of ${events.length} scraped) updated since most recently modified event for icalUrlHash: ${icalUrlHash}`;
@@ -118,6 +125,7 @@ export const GET = (request: NextRequest) =>
                         calendar,
                         _io_userDataSourceId: id,
                         ...ioIcalMeta,
+                        _io_icalParserVersion: ICAL_PARSER_VERSION,
                       },
                       // Only on insert, so rewriting an unchanged event doesn't
                       // count as modifying it, and the scrape as updating.

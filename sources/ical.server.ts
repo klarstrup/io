@@ -1,20 +1,19 @@
-import { TZDate, tzOffset } from "@date-fns/tz";
+import type { TZDate } from "@date-fns/tz";
 import { createHash } from "crypto";
 import {
   addMilliseconds,
-  addMinutes,
   areIntervalsOverlapping,
   differenceInMilliseconds,
   type Interval,
 } from "date-fns";
 import type { FilterOperators } from "mongodb";
-import { RRule, RRuleSet } from "rrule";
 import { authUser } from "../auth";
 import type { MongoVEvent, MongoVTodo } from "../lib";
 import { omit } from "../utils";
 import type { ProxyCollection } from "../utils.server";
 import { proxyCollection } from "../utils.server";
 import type { VEvent, VTodo } from "../vendor/ical";
+import { getRepeatStarts } from "./ical";
 import { DataSource, type UserDataSource } from "./utils";
 
 export const IcalEvents = proxyCollection<MongoVEvent | MongoVTodo>(
@@ -170,40 +169,12 @@ export async function* getUserIcalEventsBetween(
         yield eventWithoutId;
       }
     }
-    const rrule = event.rrule?.origOptions
-      ? new RRule({ ...event.rrule.origOptions, tzid: "UTC" })
-      : undefined;
-
-    if (rrule) {
-      const dtstart =
-        event.rrule?.origOptions.dtstart ||
-        event.rrule?.options.dtstart ||
-        event.start;
-      const tzid = event.rrule!.origOptions.tzid!;
-      const rruleSet = new RRuleSet();
-
-      rruleSet.rrule(rrule);
-
-      const ogOffset = tzOffset(tzid, dtstart);
-      const adjustedExdates = Array.isArray(event.exdate)
-        ? event.exdate.map((date) =>
-            addMinutes(date, tzOffset(tzid, date) - ogOffset),
-          )
-        : [];
-      for (const exdate of adjustedExdates) rruleSet.exdate(exdate);
-
-      // Avoid adding reccurences of the original event instance
-      rruleSet.exdate(dtstart);
-
+    if (event.rrule?.origOptions) {
+      const rruleDates = getRepeatStarts(
+        { ...event, rrule: event.rrule },
+        interval,
+      );
       const eventDurationMS = differenceInMilliseconds(event.end, event.start);
-      const rruleDates = rruleSet
-        // Subtract the event duration from the start of the interval to ensure we include events that start before the interval but end within it
-        .between(
-          addMilliseconds(interval.start, -eventDurationMS),
-          interval.end,
-          true,
-        )
-        .map((date) => addMinutes(date, ogOffset - tzOffset(tzid, date)));
 
       const recurrenceIdDates = new Set(
         event.recurrences
