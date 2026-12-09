@@ -71,6 +71,7 @@ import { MyFitnessPalFoodEntries } from "./sources/myfitnesspal.server";
 import { OpenBankingAccounts } from "./sources/openbanking.server";
 import { getClosestTomorrowInterval } from "./sources/tomorrow.server";
 import { DataSource } from "./sources/utils";
+import { notifyUserDataChanged } from "./sources/utils.server";
 import { Withings } from "./sources/withings";
 import {
   getUserWithingsSleepSummarySeriesBetween,
@@ -1043,6 +1044,8 @@ export const resolvers: GQResolvers<
         _id: new ObjectId(user.id),
       }))!.todoSchedules!.find((s) => s.id === exerciseScheduleId);
 
+      waitUntil(notifyUserDataChanged(user.id, "io"));
+
       return {
         __typename: "SnoozeExerciseSchedulePayload",
         exerciseSchedule: {
@@ -1082,6 +1085,8 @@ export const resolvers: GQResolvers<
       const updatedExerciseSchedule = (await Users.findOne({
         _id: new ObjectId(user.id),
       }))!.todoSchedules!.find((s) => s.id === exerciseScheduleId);
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
 
       return {
         __typename: "UnsnoozeExerciseSchedulePayload",
@@ -1187,6 +1192,8 @@ export const resolvers: GQResolvers<
           { $set: { todoSchedules: updatedTodoSchedules } },
         );
       }
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
 
       return {
         __typename: "UpdateWorkoutPayload",
@@ -1324,6 +1331,8 @@ export const resolvers: GQResolvers<
         );
       }
 
+      waitUntil(notifyUserDataChanged(user.id, "io"));
+
       return {
         __typename: "UpdateWorkoutPayload",
         workout: {
@@ -1398,6 +1407,8 @@ export const resolvers: GQResolvers<
       if (!updatedWorkout) {
         throw new Error("Workout not found after update");
       }
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
 
       return {
         __typename: "UpdateWorkoutPayload",
