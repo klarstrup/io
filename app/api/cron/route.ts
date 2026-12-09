@@ -38,13 +38,15 @@ export async function GET() {
   const timeSinceMostRecentlyAttempted =
     now.getTime() - new Date(mostRecentlyAttemptedAt).getTime();
 
-  // If the most recently attempted scrape was less than 5 minutes ago, skip.
-  if (timeSinceMostRecentlyAttempted < 5 * 60 * 1000) {
+  // If the most recently attempted scrape was less than 4 minutes ago, skip.
+  // Screens poll every 5 minutes, and the scrape a poll starts is recorded a
+  // moment after it, so with 5 here a lone screen only scraped every other poll
+  if (timeSinceMostRecentlyAttempted < 4 * 60 * 1000) {
     console.log(
-      `Skipping /cron scrape because another scrape was attempted less than 5 minutes ago.`,
+      `Skipping /cron scrape because another scrape was attempted less than 4 minutes ago.`,
     );
     return Response.json({
-      reason: "Another scrape was attempted less than 5 minutes ago.",
+      reason: "Another scrape was attempted less than 4 minutes ago.",
     });
   }
 
