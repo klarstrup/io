@@ -2,10 +2,9 @@ import { compareAsc } from "date-fns";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { authUser } from "../../../auth";
-import { Users } from "../../../models/user.server";
 import { pickDataSourceToScrape } from "../../../sources/scrapeSchedule";
 import { getRecentScrapesByDataSourceId } from "../../../sources/scrapeSchedule.server";
-import { DataSource, UserDataSource } from "../../../sources/utils";
+import { DataSource } from "../../../sources/utils";
 import { epoch } from "../../../utils";
 
 export async function GET() {
@@ -13,11 +12,7 @@ export async function GET() {
 
   const user = await authUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
-  const users = await Users.find({ id: user.id }).toArray();
-
-  const dataSources = users
-    .flatMap((user) => user.dataSources)
-    .filter((dataSource): dataSource is UserDataSource => Boolean(dataSource))
+  const dataSources = (user.dataSources ?? [])
     .filter((dataSource) => dataSource.paused !== true)
     .filter(
       (dataSource) => dataSource.source !== DataSource.Fitocracy, // Fitocracy is read-only
