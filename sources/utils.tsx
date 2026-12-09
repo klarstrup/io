@@ -1,4 +1,5 @@
-import { ReactElement } from "react";
+import { format } from "date-fns";
+import { type ChangeEvent, ReactElement } from "react";
 import {
   type UseFormRegister,
   type UseFormSetValue,
@@ -49,7 +50,7 @@ type UserDataSourceConfig =
     }
   | {
       source: DataSource.ICal;
-      config: { url: string; startDate?: Date; endDate?: Date };
+      config: { url: string; startDate?: Date | null; endDate?: Date | null };
     }
   | {
       source: DataSource.KilterBoard;
@@ -85,7 +86,11 @@ type UserDataSourceConfig =
     }
   | {
       source: DataSource.Songkick;
-      config: { artistId: number; startDate?: Date; endDate?: Date };
+      config: {
+        artistId: number;
+        startDate?: Date | null;
+        endDate?: Date | null;
+      };
     }
   | {
       source: DataSource.Withings;
@@ -143,6 +148,35 @@ export interface UserDataSourceMeta {
 }
 
 export type UserDataSource = UserDataSourceConfig & UserDataSourceMeta;
+
+/**
+ * Props for a datetime-local input of an optional date in a source's config.
+ * Registering it would give the input the Date itself, which it can't show,
+ * so saved dates would look unset
+ */
+const dateInputProps = (
+  name: "config.startDate" | "config.endDate",
+  {
+    watch,
+    setValue,
+  }: {
+    watch: UseFormWatch<UserDataSource>;
+    setValue: UseFormSetValue<UserDataSource>;
+  },
+) => {
+  const date = watch(name);
+
+  return {
+    type: "datetime-local",
+    value: date ? format(date, "yyyy-MM-dd'T'HH:mm") : "",
+    onChange: (event: ChangeEvent<HTMLInputElement>) =>
+      setValue(
+        name,
+        event.target.value ? new Date(event.target.value) : null,
+        { shouldDirty: true },
+      ),
+  };
+};
 
 export const dataSources = {
   [DataSource.Fitocracy]: {
@@ -329,7 +363,7 @@ export const dataSources = {
       startDate: z.date().optional(),
       endDate: z.date().optional(),
     }),
-    getFormElements: ({ register }) => (
+    getFormElements: ({ register, watch, setValue }) => (
       <>
         <label className="flex flex-col gap-1">
           iCal URL:{" "}
@@ -343,8 +377,7 @@ export const dataSources = {
         <label className="flex flex-col gap-1">
           Start Date (optional):{" "}
           <input
-            type="datetime-local"
-            {...register("config.startDate", { valueAsDate: true })}
+            {...dateInputProps("config.startDate", { watch, setValue })}
             placeholder="Start Date"
             className="w-full"
           />
@@ -352,8 +385,7 @@ export const dataSources = {
         <label className="flex flex-col gap-1">
           End Date (optional):{" "}
           <input
-            type="datetime-local"
-            {...register("config.endDate", { valueAsDate: true })}
+            {...dateInputProps("config.endDate", { watch, setValue })}
             placeholder="End Date"
             className="w-full"
           />
@@ -582,7 +614,7 @@ export const dataSources = {
       startDate: z.date().optional(),
       endDate: z.date().optional(),
     }),
-    getFormElements: ({ register }) => (
+    getFormElements: ({ register, watch, setValue }) => (
       <>
         <label className="flex flex-col gap-1">
           Artist ID:
@@ -599,8 +631,7 @@ export const dataSources = {
         <label className="flex flex-col gap-1">
           Start Date (optional):{" "}
           <input
-            type="datetime-local"
-            {...register("config.startDate", { valueAsDate: true })}
+            {...dateInputProps("config.startDate", { watch, setValue })}
             placeholder="Start Date"
             className="w-full"
           />
@@ -608,8 +639,7 @@ export const dataSources = {
         <label className="flex flex-col gap-1">
           End Date (optional):{" "}
           <input
-            type="datetime-local"
-            {...register("config.endDate", { valueAsDate: true })}
+            {...dateInputProps("config.endDate", { watch, setValue })}
             placeholder="End Date"
             className="w-full"
           />
@@ -759,7 +789,7 @@ export const dataSources = {
             const authTokens = JSON.parse(value) as unknown as z.infer<
               (typeof dataSources)[DataSource.DSB]["configSchema"]
             >["authTokens"];
-            setValue("config.authTokens", authTokens);
+            setValue("config.authTokens", authTokens, { shouldDirty: true });
           }}
           placeholder="Auth Tokens"
           className="w-full"

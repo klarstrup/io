@@ -1,5 +1,6 @@
-import { isAfter, isBefore } from "date-fns";
 import { type EventDetails, EventSource } from "../lib";
+import { Users } from "../models/user.server";
+import { DataSource } from "./dataSource";
 import { SongkickEvents } from "./songkick.server";
 
 export namespace Songkick {
@@ -105,114 +106,69 @@ export const getEvents = (artistId: number) =>
     },
   ).toArray();
 
-// TODO get this shit from user data source config instead of hardcoding it here
-const EXELERATE_ID = 6777179;
-const ETHEREAL_KINGDOMS_ID = 9563419;
-const VULVATORIOUS_ID = 10189431;
-const DODNAVN_ID = 10413608;
-const STREET_FIGHTER_ID = 1156526;
-const LIUWINA_ID = 10418182;
-
+/**
+ * The gigs of the artists the owner has Songkick data sources for, each within
+ * the dates set on its source, if any
+ */
 export async function getSongkickEvents(): Promise<EventDetails[]> {
-  const events = (
-    await Promise.all([
-      getEvents(EXELERATE_ID),
-      getEvents(ETHEREAL_KINGDOMS_ID).then((evts) =>
-        evts.filter((event) =>
-          isAfter(
-            new Date(event.start.datetime || event.start.date),
-            new Date(2021, 0),
-          ),
-        ),
-      ),
-      getEvents(VULVATORIOUS_ID).then((evts) =>
-        evts.filter((event) =>
-          isAfter(
-            new Date(event.start.datetime || event.start.date),
-            new Date(2025, 4),
-          ),
-        ),
-      ),
-      getEvents(DODNAVN_ID).then((evts) =>
-        evts.filter((event) =>
-          isAfter(
-            new Date(event.start.datetime || event.start.date),
-            new Date(2025, 4),
-          ),
-        ),
-      ),
-      getEvents(STREET_FIGHTER_ID).then((evts) =>
-        evts.filter(
-          (event) =>
-            isAfter(
-              new Date(event.start.datetime || event.start.date),
-              new Date(2022, 0),
-            ) &&
-            isBefore(
-              new Date(event.start.datetime || event.start.date),
-              new Date(2023, 0),
-            ),
-        ),
-      ),
-      getEvents(LIUWINA_ID).then((evts) =>
-        evts.filter(
-          (event) =>
-            isAfter(
-              new Date(event.start.datetime || event.start.date),
-              new Date(2018, 0),
-            ) &&
-            isBefore(
-              new Date(event.start.datetime || event.start.date),
-              new Date(2019, 0),
-            ),
-        ),
-      ),
-    ])
-  ).flat();
+  const user = await Users.findOne();
 
-  return events.map(
-    (event): EventDetails =>
-      ({
-        source: EventSource.Songkick,
-        type: "performance",
-        discipline: "metal",
-        id: event.id,
-        url: event.uri,
-        eventName:
-          event.series?.displayName?.replace(" - A Decade Of Noise", "") ??
-          event.venue.displayName,
-        location: event.venue.metroArea.displayName,
-        venue:
-          event.venue.displayName !== "Unknown venue"
-            ? event.venue.displayName
-            : null,
-        team:
-          event.performance.find(
-            ({ artist }) =>
-              artist.id === EXELERATE_ID ||
-              artist.id === ETHEREAL_KINGDOMS_ID ||
-              artist.id === VULVATORIOUS_ID ||
-              artist.id === DODNAVN_ID ||
-              artist.id === STREET_FIGHTER_ID ||
-              artist.id === LIUWINA_ID,
-          )?.displayName || null,
-        start:
-          event.id === 41027597
-            ? new Date("2023-08-26T14:15:00.000Z")
-            : event.id === 40830303
-              ? new Date("2023-05-11T17:30:00.000Z")
-              : new Date(event.start.datetime || event.start.date),
-        end:
-          event.id === 41027597
-            ? new Date("2023-08-26T14:45:00.000Z")
-            : event.id === 40830303
-              ? new Date("2023-05-11T18:00:00.000Z")
-              : new Date(
-                  event.end?.datetime ||
-                    event.end?.date ||
-                    event.start.datetime ||
-                    event.start.date,
-                ),
-      }) as const,
+  const events = await Promise.all(
+    (user?.dataSources ?? []).map(async (dataSource) => {
+      if (dataSource.source !== DataSource.Songkick) return [];
+
+      const { artistId, startDate, endDate } = dataSource.config;
+      // Not set up yet
+      if (!Number.isInteger(artistId)) return [];
+
+      return (await getEvents(artistId))
+        .map(
+          (event): EventDetails =>
+            ({
+              source: EventSource.Songkick,
+              type: "performance",
+              discipline: "metal",
+              id: event.id,
+              url: event.uri,
+              eventName:
+                event.series?.displayName?.replace(
+                  " - A Decade Of Noise",
+                  "",
+                ) ?? event.venue.displayName,
+              location: event.venue.metroArea.displayName,
+              venue:
+                event.venue.displayName !== "Unknown venue"
+                  ? event.venue.displayName
+                  : null,
+              team:
+                event.performance.find(({ artist }) => artist.id === artistId)
+                  ?.displayName || null,
+              start:
+                event.id === 41027597
+                  ? new Date("2023-08-26T14:15:00.000Z")
+                  : event.id === 40830303
+                    ? new Date("2023-05-11T17:30:00.000Z")
+                    : new Date(event.start.datetime || event.start.date),
+              end:
+                event.id === 41027597
+                  ? new Date("2023-08-26T14:45:00.000Z")
+                  : event.id === 40830303
+                    ? new Date("2023-05-11T18:00:00.000Z")
+                    : new Date(
+                        event.end?.datetime ||
+                          event.end?.date ||
+                          event.start.datetime ||
+                          event.start.date,
+                      ),
+            }) as const,
+        )
+        .filter(
+          // Any part of the gig within the dates
+          ({ start, end }) =>
+            (!startDate || end >= startDate) && (!endDate || start <= endDate),
+        );
+    }),
   );
+
+  return events.flat();
 }
