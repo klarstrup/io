@@ -32,9 +32,12 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
     const cache = new InMemoryCache({ typePolicies, possibleTypes });
 
     if (typeof window !== "undefined") {
+      // Had data sources' tokens in it
+      window.localStorage.removeItem("apollo-cache-persist");
       // await before instantiating ApolloClient, else queries might run before the cache is persisted
       persistCacheSync({
         cache,
+        key: "apollo-cache-persist-2",
         storage: new LocalStorageWrapper(window.localStorage),
       });
 

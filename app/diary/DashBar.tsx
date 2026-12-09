@@ -13,7 +13,6 @@ import { useIsSSR } from "../../hooks/useIsSSR";
 import useTrendingNumber from "../../hooks/useTrendingNumber";
 import { useSession } from "../../lib/auth-client";
 import { DataSource } from "../../sources/dataSource";
-import type { UserDataSource } from "../../sources/utils";
 import {
   decodeGeohash,
   DEFAULT_TIMEZONE,
@@ -58,7 +57,6 @@ gql`
         lastAttemptedAt
         lastError
         source
-        config
       }
     }
   }
@@ -214,20 +212,9 @@ export default function DashBar() {
 
   const tzDate = new TZDate(now, timeZone);
 
-  const userGeohash =
-    (
-      data?.user?.dataSources?.find(
-        (source) => source.source === DataSource.Tomorrow,
-      ) as
-        | (UserDataSource & {
-            source: DataSource.Tomorrow;
-            __typename: "UserDataSource";
-          })
-        | undefined
-    )?.config?.geohash ??
-    sessionData?.user?.dataSources?.find(
-      (source) => source.source === DataSource.Tomorrow,
-    )?.config?.geohash;
+  const userGeohash = sessionData?.user?.dataSources?.find(
+    (source) => source.source === DataSource.Tomorrow,
+  )?.config?.geohash;
   const userLocation = userGeohash ? decodeGeohash(userGeohash) : null;
   const sunrise =
     userLocation &&
