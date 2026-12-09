@@ -1,55 +1,59 @@
+import { type Page, test } from "@playwright/test";
 import {
-  devices,
-  Locator,
-  Page,
-  PageScreenshotOptions,
-  test,
-} from "@playwright/test";
+  at,
+  gymId,
+  seed,
+  todaysWorkoutId,
+  todayString,
+} from "./screenshots.seed";
 
-const devicesEntries = [
-  ["desktop", { width: 1728, height: 1117 }],
-  ["mobile-small", devices["iPhone SE"].viewport],
-  ["mobile-large", devices["iPhone 11 Pro Max"].viewport],
-  ["tablet", devices["iPad (gen 11)"].viewport],
-] as const;
-const screenshotOnDevices = async (
-  pageOrLocator: Page | Locator,
-  pageScreenshotOptions: PageScreenshotOptions,
-) => {
-  const page = "page" in pageOrLocator ? pageOrLocator.page() : pageOrLocator;
-  const locator = "page" in pageOrLocator ? pageOrLocator : null;
+// The README shows these, see .github/workflows/playwright.yml
+const desktop = { width: 1440, height: 900 };
+const tablet = { width: 768, height: 1024 };
+const phone = { width: 414, height: 736 };
 
-  for (const [deviceName, viewport] of devicesEntries) {
-    await page.setViewportSize(viewport);
-    const box = (await locator?.boundingBox()) || undefined;
+const workoutPath = `/diary/${todayString}/workout/${todaysWorkoutId}`;
+const scrollToNextSets = (page: Page) =>
+  page.getByText("Future Sets:").scrollIntoViewIfNeeded();
+const edit = (name: string) => (page: Page) =>
+  page
+    .getByText(name)
+    .locator("xpath=preceding::button[contains(., '✍')][1]")
+    .click();
 
-    await page.screenshot({
-      ...pageScreenshotOptions,
-      path: `screenshots/${pageScreenshotOptions.path!.replace(
-        /\.png$/,
-        "",
-      )}-${deviceName}.png`,
-      clip: box && {
-        x: box.x - 10,
-        y: box.y - 10,
-        width: box.width + 20,
-        height: box.height + 20,
-      },
-    });
-  }
-};
+const screenshots: [
+  name: string,
+  path: string,
+  viewport: { width: number; height: number },
+  prepare?: (page: Page) => Promise<void>,
+][] = [
+  ["diary-desktop", "/diary", desktop],
+  ["diary-tablet", "/diary", tablet],
+  ["diary-phone", "/diary", phone],
+  ["exercise", "/diary/exercises/2001", tablet],
+  ["location", `/diary/locations/${gymId}`, tablet],
+  ["workout", workoutPath, phone],
+  ["next-sets", workoutPath, phone, scrollToNextSets],
+  ["workout-schedules", "/user/workout-schedules", phone],
+  ["sources", "/user/sources", phone],
+  ["source-token", "/user/sources", phone, edit("Kilter Board")],
+  ["source-geohash", "/user/sources", phone, edit("Home")],
+];
 
-test("takes screenshots", async ({ page }) => {
-  await page.goto("/", { waitUntil: "networkidle" });
-
-  await screenshotOnDevices(page, { path: "front-signed-out" });
-
-  await page.goto(
-    `/diary/${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`,
-    { waitUntil: "networkidle" },
-  );
-
-  await screenshotOnDevices(page.locator(".fixed > div"), {
-    path: "day-signed-out",
-  });
+let cookie: string;
+test.beforeAll(async () => {
+  cookie = await seed();
 });
+
+for (const [name, path, viewport, prepare] of screenshots) {
+  test(name, async ({ page, context, baseURL }) => {
+    await context.addCookies([
+      { name: "better-auth.session_token", value: cookie, url: baseURL },
+    ]);
+    await page.clock.setFixedTime(at(0, 14));
+    await page.setViewportSize(viewport);
+    await page.goto(path, { waitUntil: "networkidle" });
+    await prepare?.(page);
+    await page.screenshot({ path: `screenshots/${name}.png` });
+  });
+}

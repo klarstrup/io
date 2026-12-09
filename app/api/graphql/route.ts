@@ -12,9 +12,10 @@ const server = new ApolloServer({
   typeDefs,
   // The client batches some queries, see ApolloWrapper
   allowBatchedHttpRequests: true,
-  plugins: [
-    ApolloServerPluginUsageReporting({ sendVariableValues: { all: true } }),
-  ],
+  // Without a key the reporting keeps the server from starting
+  plugins: process.env.APOLLO_KEY
+    ? [ApolloServerPluginUsageReporting({ sendVariableValues: { all: true } })]
+    : [],
 });
 
 const handler = startServerAndCreateNextHandler(server, {

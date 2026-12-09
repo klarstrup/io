@@ -1,19 +1,18 @@
 # the [io](https://io.klarstrup.dk/) app
 
-
 <table><tbody><tr><td>
-<img width="1709" height="988" alt="Screenshot 2025-08-31 at 13 20 57" src="https://github.com/user-attachments/assets/8483b3ef-d768-4def-afb5-6ea39589e5d4" />
+<img alt="The diary on a desktop" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/diary-desktop.png" />
 </td><td>
-<img width="755" height="1114" alt="Screenshot 2025-08-31 at 14 38 37" src="https://github.com/user-attachments/assets/c2820199-74c0-4ede-9b3b-1491e2266fcd" />
+<img alt="The diary on a tablet" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/diary-tablet.png" />
 </td><td>
-<img width="550" height="927" alt="Screenshot 2025-08-31 at 13 21 07" src="https://github.com/user-attachments/assets/8e0b9e9c-0ee1-4bfc-9080-84761a0202ea" />
+<img alt="The diary on a phone" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/diary-phone.png" />
 </td><td>
-<img width="702" height="918" alt="Screenshot 2025-08-31 at 13 23 27" src="https://github.com/user-attachments/assets/b9c5cc09-8c02-4cb4-8154-62992f9cec46" />
+<img alt="An exercise's history" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/exercise.png" />
 </td><td>
-<img width="710" height="924" alt="Screenshot 2025-08-31 at 13 24 45" src="https://github.com/user-attachments/assets/d774c706-7711-47e2-a5b5-3938f77ba3a4" />
+<img alt="A location's workouts" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/location.png" />
 </td></tr></tbody></table>
 
-hi im io and [io.klarstrup.dk](https://io.klarstrup.dk/) is my attempt to make a personal system for consolidating my life/fitness data from a ton of different apps and planning & for journaling and planning my life and fitness goals  
+hi im io and [io.klarstrup.dk](https://io.klarstrup.dk/) is my attempt to make a personal system for consolidating my life/fitness data from a ton of different apps and planning & for journaling and planning my life and fitness goals
 
 this system and app is developed principally to suit my needs, but anyone with a GitHub account can sign in and start using it
 
@@ -22,10 +21,10 @@ this system and app is developed principally to suit my needs, but anyone with a
 - **workout tracking**, from basic sets of exercises of various weights and reps to more climbing-specific augmentations such as the ability to associate "circuits" of predefined colors/grades with the climbing gym "locations" of workouts
 - **exercise development programming**, enabling linear progressive overload style strength and skill development
 - **calendar agenda aggregation** with any provided **iCal/`.ical`/`.ics` source**
- 
-| <img width="390" height="691" alt="Screenshot 2025-08-31 at 14 34 54" src="https://github.com/user-attachments/assets/1221971e-64f9-4d27-9123-3d5bd584b9cd" /> | <img width="399" height="694" alt="Screenshot 2025-08-31 at 14 34 58" src="https://github.com/user-attachments/assets/4a95306d-e32e-4ca1-9810-c2caad2570d2" /> | <img width="420" height="706" alt="Screenshot 2025-08-31 at 14 26 46" src="https://github.com/user-attachments/assets/87bae1a3-ec56-4e30-86db-4c8d16d248aa" /> | <img width="421" height="282" alt="Screenshot 2025-08-31 at 14 33 15" src="https://github.com/user-attachments/assets/6c309843-1a74-454f-b688-a713f063cf56" /> |
-| :----: | :----: | :----: | :----: |
-|  <i>workout entry</i> | <i>exercise agenda</i> | <i>training programming</i> | <i>calendar aggregation via iCal</i> |
+
+| <img alt="Workout entry" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/workout.png" /> | <img alt="Exercise agenda" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/next-sets.png" /> | <img alt="Training programming" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/workout-schedules.png" /> | <img alt="Data sources" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/sources.png" /> |
+| :------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------: |
+|                                           <i>workout entry</i>                                           |                                            <i>exercise agenda</i>                                            |                                                <i>training programming</i>                                                |                                  <i>calendar aggregation via iCal</i>                                   |
 
 ## third party features
 
@@ -34,12 +33,11 @@ this system and app is developed principally to suit my needs, but anyone with a
 - **food diary** via [MyFitnessPal](https://www.myfitnesspal.com/)
 - **weather forecast** via [tomorrow.io](https://www.tomorrow.io/)
 
-| <h1>**API<br/>404**</h1> | <img width="201" height="169" alt="image" src="https://github.com/user-attachments/assets/0068e0f7-fdce-424e-9685-76906a0c5fcd" /> | <img width="358" height="331" alt="image" src="https://github.com/user-attachments/assets/34f814cc-4f03-47f3-bd12-2d93134f60a3" /> |
-| :----: | :----: | :----: |
-| <i>most of these data sources currently don't use official 3rd party APIs, as most of these service providers do not have one.</i> | <i>generally they require the user to manually extract authentication/session data from an existing sign-on, and inputting them in the settings for the given data source</i> | <i>weather forecasts are fetched based on a simple geohash input</i> |
+|                                                      <h1>**API<br/>404**</h1>                                                      |                             <img alt="A data source's token" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/source-token.png" />                             | <img alt="A weather data source's geohash" src="https://raw.githubusercontent.com/klarstrup/io/screenshots/source-geohash.png" /> |
+| :--------------------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------------------: |
+| <i>most of these data sources currently don't use official 3rd party APIs, as most of these service providers do not have one.</i> | <i>generally they require the user to manually extract authentication/session data from an existing sign-on, and inputting them in the settings for the given data source</i> |                               <i>weather forecasts are fetched based on a simple geohash input</i>                                |
 
 # development
-
 
 ## getting Started
 
@@ -58,6 +56,6 @@ bun run dev
 
 3. open the local URL provided in the Next.js console output
 
-4.  ❓❔❓❔
+4. ❓❔❓❔
 
-5.  profit!
+5. profit!

@@ -24,10 +24,7 @@ import { GraphQLSchema } from "graphql";
 
 export const { link, useApolloNetworkStatus } = createNetworkStatusNotifier();
 
-const graphqlUri =
-  process.env.NODE_ENV === "development"
-    ? "http://localhost:1337/api/graphql"
-    : "https://io.klarstrup.dk/api/graphql";
+const graphqlUri = "/api/graphql";
 
 // you need to create a component to wrap your app in
 export function ApolloWrapper({ children }: PropsWithChildren) {

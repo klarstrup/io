@@ -1,12 +1,14 @@
+# Takes the screenshots that are in the README
 on:
   push:
-    branches: []
-  pull_request:
-    branches: []
+    branches: [main]
+concurrency:
+  group: screenshots
+  cancel-in-progress: true
 jobs:
-  test:
-    env:
-      JWT_SECRET: "secret_for_tests"
+  screenshots:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,4 +17,17 @@ jobs:
       - run: bun ci
       - run: bunx playwright install chromium --with-deps
       - run: bun run build
+        env:
+          JWT_SECRET: "secret_for_tests"
       - run: bunx playwright test
+      # To a branch of only these, so they neither get in the way of pushes to
+      # main nor get deployed
+      - working-directory: screenshots
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
+          git init --initial-branch screenshots
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --message "Screenshots of $GITHUB_SHA"
+          git push --force "$REMOTE" screenshots

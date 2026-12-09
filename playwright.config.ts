@@ -1,12 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-// import dotenv from 'dotenv';
-// import path from 'path';
-// dotenv.config({ path: path.resolve(__dirname, '.env') });
+/** A database of their own, as it's emptied before they're taken */
+export const SCREENSHOTS_MONGODB_URI = "127.0.0.1:27017/io-screenshots";
+
+// Not the dev server's port, as that has real data
+const baseURL = "http://localhost:1338";
+
+export const webServerEnv = {
+  MONGODB_URI: SCREENSHOTS_MONGODB_URI,
+  NEXTAUTH_URL: baseURL,
+  JWT_SECRET: "secret_for_tests",
+};
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -14,22 +18,21 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./__tests__",
   testMatch: ["**/*.e2e.ts"],
-  fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: 1,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:1337",
+    ...devices["Desktop Chrome"],
+    baseURL,
+    timezoneId: "Europe/Copenhagen",
+    deviceScaleFactor: 2,
     trace: "on-first-retry",
   },
 
-  /* Configure projects for major browsers */
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-
   webServer: {
-    command: "bun run start",
-    url: "http://localhost:1337",
-    reuseExistingServer: !process.env.CI,
+    command: "bun run start --port 1338",
+    url: baseURL,
+    env: webServerEnv,
   },
 });
