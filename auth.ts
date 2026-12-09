@@ -21,6 +21,9 @@ export const auth = betterAuth({
   account: {
     accountLinking: {
       enabled: true,
+      // The Google account holding the Gmail and Calendar doesn't have to
+      // share an email with the GitHub login it's linked to
+      allowDifferentEmails: true,
     },
     additionalFields: {
       tokenType: { type: "string", input: false, required: false },
