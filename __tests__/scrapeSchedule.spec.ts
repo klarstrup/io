@@ -24,16 +24,16 @@ const scrapes = (
   }));
 
 describe("getScrapeStats", () => {
-  test("a source that never changes is scraped daily", () => {
-    expect(getScrapeStats([]).interval).toBe(24 * HOUR_MS);
-    expect(getScrapeStats(scrapes(90)).interval).toBe(24 * HOUR_MS);
+  test("a source that never changes is scraped every 6 hours", () => {
+    expect(getScrapeStats([]).interval).toBe(6 * HOUR_MS);
+    expect(getScrapeStats(scrapes(90)).interval).toBe(6 * HOUR_MS);
   });
 
-  test("a source is scraped about twice per change", () => {
+  test("a source is scraped three times per change", () => {
     // 27.5 changes in 14 days is one every ~12.2 hours
     expect(
       getScrapeStats(scrapes(27, { updatedDatabase: true })).interval / HOUR_MS,
-    ).toBeCloseTo(6.1, 1);
+    ).toBeCloseTo(4.07, 1);
   });
 
   test("a source that changes all the time is scraped as often as allowed", () => {
@@ -64,7 +64,7 @@ describe("getScrapeStats", () => {
       getScrapeStats(ok).interval * 4,
     );
     expect(getScrapeStats(scrapes(5, { success: false })).interval).toBe(
-      24 * HOUR_MS,
+      6 * HOUR_MS,
     );
   });
 });
@@ -91,7 +91,7 @@ describe("getDataSourceSchedule", () => {
     expect(
       getDataSourceSchedule({ source: DataSource.ICal, lastAttemptedAt }, [])
         .nextScrapeAt,
-    ).toEqual(new Date(lastAttemptedAt.getTime() + 24 * HOUR_MS));
+    ).toEqual(new Date(lastAttemptedAt.getTime() + 6 * HOUR_MS));
   });
 });
 
@@ -117,9 +117,9 @@ describe("pickDataSourceToScrape", () => {
     const busy = scrapes(200, { updatedDatabase: true });
     expect(
       pickDataSourceToScrape(
-        // The busy source, at a ~50 minute interval, has been due for about an
-        // hour, the quiet one, at a day, for 2 hours
-        [dataSource("busy", 2), dataSource("quiet", 26)],
+        // The busy source, at a ~35 minute interval, has been due for about an
+        // hour and a half, the quiet one, at 6 hours, for 2 hours
+        [dataSource("busy", 2), dataSource("quiet", 8)],
         new Map([["busy", busy]]),
         now,
       ).dataSource?.id,
@@ -128,7 +128,7 @@ describe("pickDataSourceToScrape", () => {
 
   test("picks nothing before a source is due, and says when one is", () => {
     const { dataSource: picked, nextDueAt } = pickDataSourceToScrape(
-      [dataSource("quiet", 20), dataSource("other", 23)],
+      [dataSource("quiet", 2), dataSource("other", 5)],
       new Map(),
       now,
     );

@@ -7,7 +7,11 @@ const HOUR_MS = 60 * MINUTE_MS;
 /** How far back scrapes count towards how often a data source changes */
 export const SCRAPE_HISTORY_MS = 14 * 24 * HOUR_MS;
 export const MIN_SCRAPE_INTERVAL_MS = 5 * MINUTE_MS;
-const MAX_SCRAPE_INTERVAL_MS = 24 * HOUR_MS;
+// So a source that rarely changes, like parcel tracking, shows a change the
+// same day
+const MAX_SCRAPE_INTERVAL_MS = 6 * HOUR_MS;
+/** How many times a source is scraped for each time it's expected to have changed */
+const SCRAPES_PER_CHANGE = 3;
 
 /**
  * Longer shortest waits for sources whose changes say little about how up to
@@ -29,10 +33,10 @@ export interface ScrapeRecord {
  * What a data source's scrapes in the last SCRAPE_HISTORY_MS, newest first, say
  * about it, and how long to wait between its scheduled scrapes.
  *
- * A source is scraped about twice for each time it's expected to have changed:
- * the scrapes that updated the database plus the ones forced in the app, as
- * forcing one says new data was expected. Each failure in a row since the last
- * success doubles the wait.
+ * A source is scraped SCRAPES_PER_CHANGE times for each time it's expected to
+ * have changed: the scrapes that updated the database plus the ones forced in
+ * the app, as forcing one says new data was expected. Each failure in a row
+ * since the last success doubles the wait.
  */
 export function getScrapeStats(
   scrapes: ScrapeRecord[],
@@ -49,7 +53,7 @@ export function getScrapeStats(
     MAX_SCRAPE_INTERVAL_MS,
     Math.max(
       minInterval,
-      (SCRAPE_HISTORY_MS / changes / 2) * 2 ** failuresInARow,
+      (SCRAPE_HISTORY_MS / changes / SCRAPES_PER_CHANGE) * 2 ** failuresInARow,
     ),
   );
 
