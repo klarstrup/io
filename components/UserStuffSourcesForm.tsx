@@ -145,11 +145,13 @@ function UserStuffSourceForm({
     reset,
     setValue,
     watch,
-    formState: { isDirty, isSubmitting },
+    formState: { dirtyFields, isDirty, isSubmitting },
   } = useForm<UserDataSource>({ defaultValues });
 
+  // The session is fetched again when the window regains focus and every hour,
+  // which shouldn't throw away what's being edited
   useEffect(() => {
-    reset(defaultValues);
+    reset(defaultValues, { keepDirtyValues: true });
   }, [defaultValues, reset]);
 
   if (!sourceOptions.includes(userDataSource.source)) return null;
@@ -298,13 +300,25 @@ function UserStuffSourceForm({
 
   return (
     <form
-      onSubmit={handleSubmit(async (newDataSource) => {
+      onSubmit={handleSubmit(async (values) => {
         if (!user) return;
 
+        // Only what was edited: the rest is the source as the page last loaded
+        // it, and a scrape may have refreshed its tokens since
+        const config = values.config as Record<string, unknown>;
         const updatedSource = await updateUserDataSource(
           user.id,
           userDataSource.id,
-          newDataSource,
+          {
+            name: dirtyFields.name ? values.name : undefined,
+            paused: dirtyFields.paused ? values.paused : undefined,
+            config: Object.fromEntries(
+              Object.keys(dirtyFields.config ?? {}).map((key) => [
+                key,
+                config[key],
+              ]),
+            ),
+          },
         );
 
         reset(updatedSource);

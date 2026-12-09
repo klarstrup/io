@@ -151,30 +151,41 @@ export async function createUserDataSource<
   return newDataSource;
 }
 
-export async function updateUserDataSource<
-  DS extends Extract<UserDataSource, { source: DataSource }>,
->(userId: string, dataSourceId: DS["id"], dataSource: DS) {
+/**
+ * Saves the fields edited in a data source's form, and only those. The rest of
+ * the form is the source as the page last loaded it, so writing it back would
+ * undo what scrapes saved since, like refreshed tokens.
+ */
+export async function updateUserDataSource(
+  userId: string,
+  dataSourceId: string,
+  changes: {
+    name?: string;
+    paused?: boolean;
+    config?: Record<string, unknown>;
+  },
+) {
   const user = await authUser();
   if (!user || user.id !== userId) throw new Error("Unauthorized");
 
+  const $set: Record<string, unknown> = {
+    "dataSources.$[source].updatedAt": new Date(),
+  };
+  if (changes.name !== undefined) {
+    $set["dataSources.$[source].name"] = changes.name;
+  }
+  if (changes.paused !== undefined) {
+    $set["dataSources.$[source].paused"] = changes.paused;
+  }
+  for (const [key, value] of Object.entries(changes.config ?? {})) {
+    // A field's name, not a path or an operator
+    if (!/^\w+$/.test(key)) throw new Error(`Invalid config field: ${key}`);
+    $set[`dataSources.$[source].config.${key}`] = value;
+  }
+
   await Users.updateOne(
     { _id: new ObjectId(user.id) },
-    {
-      $set: {
-        "dataSources.$[source]": {
-          ...dataSource,
-          updatedAt: new Date(),
-          createdAt: dataSource.createdAt && new Date(dataSource.createdAt),
-          lastAttemptedAt:
-            dataSource.lastAttemptedAt && new Date(dataSource.lastAttemptedAt),
-          lastSuccessfulAt:
-            dataSource.lastSuccessfulAt &&
-            new Date(dataSource.lastSuccessfulAt),
-          lastFailedAt:
-            dataSource.lastFailedAt && new Date(dataSource.lastFailedAt),
-        },
-      },
-    },
+    { $set },
     { arrayFilters: [{ "source.id": dataSourceId }] },
   );
 
