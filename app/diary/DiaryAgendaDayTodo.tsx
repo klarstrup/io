@@ -68,6 +68,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   const [createTodo] = useCreateTodo();
 
   const [isActive, setIsActive] = useState(false);
+  const [unsavedSummary, setUnsavedSummary] = useState<string | null>(null);
   const innerWrapperRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -75,6 +76,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
     const formData = new FormData(formElement);
     const summary = formData.get("summary");
     setIsActive(false);
+    setUnsavedSummary(null);
     if (
       typeof summary === "string" &&
       summary.trim().length > 0 &&
@@ -92,6 +94,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         },
         onError: (error) => {
           console.error("Failed to update todo summary:", error);
+          setUnsavedSummary(summary);
           setIsActive(true);
         },
       });
@@ -185,7 +188,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
               <TextAreaThatGrows
                 autoFocus
                 name="summary"
-                defaultValue={todo.summary ?? ""}
+                defaultValue={unsavedSummary ?? todo.summary ?? ""}
                 className="-mt-px -mb-px w-full bg-transparent p-0.5 font-mono text-sm"
                 ref={(el) => {
                   if (!el) return;
