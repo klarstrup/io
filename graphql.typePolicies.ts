@@ -61,6 +61,15 @@ const getRefetchableEntryInterval = (node: object, readField: ReadField) => {
     case "Todo":
       start = end = readTime("completed") ?? readTime("due");
       break;
+    case "Meal":
+      start = end = readTime("datetime");
+      break;
+    case "Delivery":
+      start = end = readTime("timestamp");
+      break;
+    case "Achievement":
+      start = end = readTime("unlockedAt");
+      break;
   }
   return start && end ? { start, end } : null;
 };

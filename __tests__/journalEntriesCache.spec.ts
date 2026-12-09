@@ -26,9 +26,62 @@ const makeEvents = () =>
     };
   });
 
-/** A client whose server has `events`, the way the diary's client is set up */
+// A meal, a delivery and an achievement on a day
+const makeOtherEntries = (day: number) => {
+  const at = new Date(Date.UTC(2026, 11, day, 12)).toISOString();
+  return [
+    {
+      __typename: "Meal" as const,
+      id: `meal-12-${day}`,
+      datetime: at,
+      url: null,
+      location: null,
+      foodEntries: [],
+    },
+    {
+      __typename: "Delivery" as const,
+      id: `delivery-12-${day}`,
+      timestamp: at,
+      status: "DELIVERED",
+      from: "Sender",
+      url: null,
+    },
+    {
+      __typename: "Achievement" as const,
+      id: `achievement-12-${day}`,
+      name: "Achievement",
+      gameName: "Game",
+      description: null,
+      icon: null,
+      gameIcon: null,
+      unlockedAt: at,
+      globalPercentage: null,
+      url: null,
+    },
+  ];
+};
+
+type Entry =
+  | ReturnType<typeof makeEvents>[number]
+  | ReturnType<typeof makeOtherEntries>[number];
+
+/** When the server has an entry, as it picks entries for a range by */
+const entryTime = (entry: Entry) => {
+  switch (entry.__typename) {
+    case "Event":
+      return new Date(entry.start);
+    case "Meal":
+      return new Date(entry.datetime);
+    case "Delivery":
+      return new Date(entry.timestamp);
+    case "Achievement":
+      return new Date(entry.unlockedAt);
+  }
+};
+
+/** A client whose server has `entries`, the way the diary's client is set up */
 const makeClient = (
-  events: ReturnType<typeof makeEvents>,
+  entries: Entry[],
   options: { defaultOptions?: typeof defaultOptions } = { defaultOptions },
 ) =>
   new ApolloClient({
@@ -56,8 +109,8 @@ const makeClient = (
                     startCursor: after,
                     endCursor: before,
                   },
-                  nodes: events.filter(
-                    (e) => new Date(e.start) >= start! && new Date(e.start) < end!,
+                  nodes: entries.filter(
+                    (e) => entryTime(e) >= start! && entryTime(e) < end!,
                   ),
                 },
               },
@@ -71,7 +124,9 @@ const makeClient = (
 const openingDays = { after: "2026-12-8", before: "2026-12-11" };
 
 /** Opens the diary's days, then loads the 4 days before them like scrolling up does */
-const openAndLoadEarlierDays = async (client: ReturnType<typeof makeClient>) => {
+const openAndLoadEarlierDays = async (
+  client: ReturnType<typeof makeClient>,
+) => {
   const observable = client.watchQuery({
     query: UserJournalEntriesDocument,
     variables: openingDays,
@@ -81,7 +136,11 @@ const openAndLoadEarlierDays = async (client: ReturnType<typeof makeClient>) => 
 
   const { data: page } = await client.query({
     query: UserJournalEntriesDocument,
-    variables: { after: "2026-12-4", before: "2026-12-8", includeSpanning: false },
+    variables: {
+      after: "2026-12-4",
+      before: "2026-12-8",
+      includeSpanning: false,
+    },
     fetchPolicy: "no-cache",
   });
   client.cache.updateQuery(
@@ -109,10 +168,12 @@ const openAndLoadEarlierDays = async (client: ReturnType<typeof makeClient>) => 
   return subscription;
 };
 
-const cachedEventIds = (client: ReturnType<typeof makeClient>) =>
+const cachedEntryIds = (client: ReturnType<typeof makeClient>) =>
   client.cache
     .readQuery({ query: UserJournalEntriesDocument, variables: openingDays })
-    ?.user?.journalEntries.nodes.map((node) => "id" in node && node.id)
+    ?.user?.journalEntries.nodes.flatMap((node) =>
+      "id" in node ? [node.id] : [],
+    )
     .sort();
 
 describe("journalEntries cache", () => {
@@ -122,7 +183,7 @@ describe("journalEntries cache", () => {
 
     await client.refetchObservableQueries();
 
-    expect(cachedEventIds(client)).toEqual(
+    expect(cachedEntryIds(client)).toEqual(
       [4, 5, 6, 7, 8, 9, 10].map((day) => `event-12-${day}`).sort(),
     );
     subscription.unsubscribe();
@@ -139,8 +200,37 @@ describe("journalEntries cache", () => {
     );
     await client.refetchObservableQueries();
 
-    expect(cachedEventIds(client)).toEqual(
+    expect(cachedEntryIds(client)).toEqual(
       [4, 5, 6, 7, 8, 10].map((day) => `event-12-${day}`).sort(),
+    );
+    subscription.unsubscribe();
+  });
+
+  it("drops meals, deliveries and achievements that are gone from the refetched days", async () => {
+    const entries: Entry[] = [
+      ...makeEvents(),
+      ...makeOtherEntries(5),
+      ...makeOtherEntries(9),
+    ];
+    const client = makeClient(entries);
+    const subscription = await openAndLoadEarlierDays(client);
+
+    // Still there on a refetch while the server has them
+    const refetchedDayEntries = makeOtherEntries(9).map((e) => e.id);
+    const cachedRefetchedDayEntries = () =>
+      cachedEntryIds(client)?.filter((id) => refetchedDayEntries.includes(id));
+    expect(cachedRefetchedDayEntries()).toEqual(refetchedDayEntries.sort());
+    await client.refetchObservableQueries();
+    expect(cachedRefetchedDayEntries()).toEqual(refetchedDayEntries.sort());
+
+    entries.splice(0, entries.length, ...makeEvents(), ...makeOtherEntries(5));
+    await client.refetchObservableQueries();
+
+    expect(cachedEntryIds(client)).toEqual(
+      [
+        ...[4, 5, 6, 7, 8, 9, 10].map((day) => `event-12-${day}`),
+        ...makeOtherEntries(5).map((e) => e.id),
+      ].sort(),
     );
     subscription.unsubscribe();
   });
@@ -151,7 +241,7 @@ describe("journalEntries cache", () => {
 
     await client.refetchObservableQueries();
 
-    expect(cachedEventIds(client)).toEqual(
+    expect(cachedEntryIds(client)).toEqual(
       [8, 9, 10].map((day) => `event-12-${day}`).sort(),
     );
     subscription.unsubscribe();
