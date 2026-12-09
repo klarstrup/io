@@ -171,7 +171,7 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
           if (!isActive) {
             setIsActive(true);
           } else if (isActive && formRef.current) {
-            formRef.current?.submit();
+            formRef.current.requestSubmit();
           }
         }}
       >

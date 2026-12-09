@@ -9,7 +9,6 @@ import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
   DeleteTodoMutation,
   GQTodo,
-  ListPageUserDocument,
   UpdateTodoMutation,
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useEvent } from "../../hooks";
@@ -400,21 +399,11 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                   update(cache, { data }) {
                     if (!data?.deleteTodo) return;
 
-                    cache.updateQuery(
-                      { query: ListPageUserDocument },
-                      (existing) => {
-                        if (!existing?.user?.todos) return existing;
-                        return {
-                          ...existing,
-                          user: {
-                            ...existing.user,
-                            todos: existing.user.todos.filter(
-                              (t) => t.id !== data.deleteTodo,
-                            ),
-                          },
-                        };
-                      },
-                    );
+                    // Not evict(), which does nothing until the server answers
+                    cache.modify({
+                      id: cache.identify({ __typename: "Todo", id: todo.id }),
+                      fields: (_value, { DELETE }) => DELETE,
+                    });
                   },
                 })
               }
