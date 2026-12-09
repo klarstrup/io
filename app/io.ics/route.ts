@@ -18,7 +18,7 @@ import { getSportsTimingEventEntries } from "../../sources/sportstiming";
 import { getTopLoggerCompEventEntry } from "../../sources/toplogger";
 import { TopLoggerGraphQL } from "../../sources/toplogger.server";
 import { DataSource } from "../../sources/utils";
-import { MINUTE_IN_SECONDS } from "../../utils";
+import { HOUR_IN_SECONDS } from "../../utils";
 import { CompUserScalars } from "../api/toplogger_scrape/fragments";
 
 export const maxDuration = 45;
@@ -80,7 +80,8 @@ export async function GET() {
 
   const calendar = new ICalCalendar({
     name: "ioCal",
-    ttl: MINUTE_IN_SECONDS,
+    // Competitions and gigs change a few times a month
+    ttl: HOUR_IN_SECONDS,
     url: "https://io.klarstrup.dk/io.ics",
   });
   for (const event of events) {
