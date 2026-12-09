@@ -124,7 +124,9 @@ export async function* getUserIcalEventsBetween(
       }
     }
 
+    // Only occurrences overlapping the dates the source is limited to, if any
     const sourceStartDate = dataSource?.config.startDate;
+    const sourceEndDate = dataSource?.config.endDate;
     const eventWithoutId = omit(event, "_id");
 
     if (event.recurrences) {
@@ -142,6 +144,7 @@ export async function* getUserIcalEventsBetween(
             (sourceStartDate &&
               recurrence.end &&
               recurrence.end < sourceStartDate) ||
+            (sourceEndDate && recurrence.start > sourceEndDate) ||
             recurrence.start.toJSON() === event.start.toJSON()
           ) {
             continue;
@@ -160,6 +163,8 @@ export async function* getUserIcalEventsBetween(
 
     if (areIntervalsOverlapping(event, interval)) {
       if (sourceStartDate && event.end < sourceStartDate) continue;
+      // Its repeats start later still
+      if (sourceEndDate && event.start > sourceEndDate) continue;
 
       if (
         !event.exdate?.some(
@@ -198,6 +203,7 @@ export async function* getUserIcalEventsBetween(
           ) {
             continue;
           }
+          if (sourceEndDate && rruleDate > sourceEndDate) continue;
           const rruleEventInstanceId = `${rruleDate.toLocaleDateString()}-${event.uid}`;
 
           if (rruleDate.toJSON() === event.start.toJSON()) continue;
