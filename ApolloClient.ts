@@ -5,11 +5,11 @@ import {
 } from "@apollo/client-integration-nextjs";
 import { SchemaLink } from "@apollo/client/link/schema";
 import { schema } from "./graphql";
-import { typePolicies } from "./graphql.typePolicies";
+import { possibleTypes, typePolicies } from "./graphql.typePolicies";
 
 const makeApolloClient = () =>
   new ApolloClient({
-    cache: new InMemoryCache({ typePolicies }),
+    cache: new InMemoryCache({ typePolicies, possibleTypes }),
     link: new SchemaLink({ schema }),
     clientAwareness: {
       name:

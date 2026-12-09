@@ -2,6 +2,17 @@ import type { FieldFunctionOptions, TypePolicies } from "@apollo/client";
 import { addDays, isDate, max, min } from "date-fns";
 import type { GQJournalEntriesConnection } from "./graphql.generated/graphql";
 import { dateToString, stringToDate, uniqueBy } from "./utils";
+import { journalEntryTypes } from "./app/diary/diaryUtils";
+
+/**
+ * Members of the schema's union and interface, so the cache can match
+ * `... on Delivery` and the like against them; without it Apollo warns for
+ * every fragment that doesn't match an entry's type
+ */
+export const possibleTypes = {
+  JournalEntryUnion: journalEntryTypes,
+  JournalEntry: journalEntryTypes,
+};
 
 const readDate = (d: unknown) =>
   typeof d === "string" || typeof d === "number"

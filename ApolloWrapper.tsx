@@ -11,7 +11,7 @@ import { SchemaLink } from "@apollo/client/link/schema";
 import { type PropsWithChildren } from "react";
 import { createNetworkStatusNotifier } from "react-apollo-network-status";
 import ApolloFucker from "./ApolloFucker";
-import { typePolicies } from "./graphql.typePolicies";
+import { possibleTypes, typePolicies } from "./graphql.typePolicies";
 import {
   LocalStorageWrapper,
   persistCacheSync,
@@ -28,7 +28,7 @@ const graphqlUri =
 // you need to create a component to wrap your app in
 export function ApolloWrapper({ children }: PropsWithChildren) {
   const makeApolloClient = () => {
-    const cache = new InMemoryCache({ typePolicies });
+    const cache = new InMemoryCache({ typePolicies, possibleTypes });
 
     if (typeof window !== "undefined") {
       // await before instantiating ApolloClient, else queries might run before the cache is persisted
