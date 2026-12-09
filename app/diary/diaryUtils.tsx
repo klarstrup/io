@@ -12,6 +12,7 @@ import type {
   GQAchievement,
   GQDelivery,
   GQEvent,
+  GQJournalEntryUnion,
   GQLocation,
   GQMeal,
   GQNextSet,
@@ -74,6 +75,16 @@ export const journalEntryTypes = [
   "Delivery",
   "Achievement",
 ] satisfies JournalEntryType[];
+
+type MissingJournalEntryType = Exclude<
+  GQJournalEntryUnion["__typename"],
+  (typeof journalEntryTypes)[number]
+>;
+// A type error here names an entry type of the schema that is missing from
+// journalEntryTypes, which the Apollo cache's possibleTypes come from
+true satisfies [MissingJournalEntryType] extends [never]
+  ? true
+  : MissingJournalEntryType;
 
 export const isValidJournalEntryType = (
   type: string,
