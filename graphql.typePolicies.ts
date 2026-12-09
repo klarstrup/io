@@ -1,4 +1,8 @@
-import type { FieldFunctionOptions, TypePolicies } from "@apollo/client";
+import type {
+  ApolloClient,
+  FieldFunctionOptions,
+  TypePolicies,
+} from "@apollo/client";
 import { addDays, isDate, max, min } from "date-fns";
 import type { GQJournalEntriesConnection } from "./graphql.generated/graphql";
 import { dateToString, stringToDate, uniqueBy } from "./utils";
@@ -13,6 +17,15 @@ export const possibleTypes = {
   JournalEntryUnion: journalEntryTypes,
   JournalEntry: journalEntryTypes,
 };
+
+/**
+ * A refetch merges into the cache like any other response instead of replacing
+ * what's there, so the journalEntries merge below keeps the days loaded while
+ * scrolling rather than leaving only the few the query itself asks for
+ */
+export const defaultOptions = {
+  watchQuery: { refetchWritePolicy: "merge" },
+} satisfies ApolloClient.DefaultOptions;
 
 const readDate = (d: unknown) =>
   typeof d === "string" || typeof d === "number"

@@ -11,7 +11,11 @@ import { SchemaLink } from "@apollo/client/link/schema";
 import { type PropsWithChildren } from "react";
 import { createNetworkStatusNotifier } from "react-apollo-network-status";
 import ApolloFucker from "./ApolloFucker";
-import { possibleTypes, typePolicies } from "./graphql.typePolicies";
+import {
+  defaultOptions,
+  possibleTypes,
+  typePolicies,
+} from "./graphql.typePolicies";
 import {
   LocalStorageWrapper,
   persistCacheSync,
@@ -45,6 +49,7 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
     const client = new ApolloClient({
       devtools: { enabled: true },
       cache,
+      defaultOptions,
       link:
         typeof window === "undefined"
           ? new SchemaLink({

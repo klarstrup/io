@@ -779,9 +779,6 @@ export function DiaryAgendaDay({
   const { data, loading } = useQuery(UserJournalEntriesDocument, {
     variables,
     fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
-    // A refetch (DiaryPoller's after a scrape) would otherwise overwrite the
-    // days loaded while scrolling with the few it asks for
-    refetchWritePolicy: "merge",
   });
   // The days loaded during this visit. The cached connection also holds the days
   // loaded in earlier visits (it's persisted to localStorage), so its cursors
