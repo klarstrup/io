@@ -21,7 +21,8 @@ const CHECK_INTERVAL_MS = 5 * 60 * 1000;
  */
 export function DeploymentReloader() {
   const [isOutdated, setIsOutdated] = useState(false);
-  const isIdle = useIdle();
+  // Long enough to not lose a workout being logged to a rest between sets
+  const isIdle = useIdle(30 * 60 * 1000);
 
   const check = async () => {
     // Next.js replaces this with the deployment the page was loaded from
