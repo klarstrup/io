@@ -433,7 +433,11 @@ const dateParameter =
 
       const comps = /^(\d{4})(\d{2})(\d{2}).*$/.exec(value);
       if (comps !== null) {
-        const tz = normalizedTzId || calendarTimeZone;
+        const tzId = normalizedTzId || calendarTimeZone;
+        // As an IANA name: Outlook feeds use Windows names, like "Romance
+        // Standard Time", which tzOffset doesn't know, so it gave NaN, and the
+        // date became invalid
+        const tz = tzId ? (getTimeZone(tzId) ?? undefined) : undefined;
 
         newDate = new TZDate(
           Number.parseInt(comps[1]!, 10),
