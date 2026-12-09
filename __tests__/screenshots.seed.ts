@@ -1,19 +1,23 @@
 import { TZDate } from "@date-fns/tz";
-import { addDays, addMinutes, startOfDay, subHours } from "date-fns";
+import { addDays, addMinutes, startOfDay } from "date-fns";
 import { createHmac } from "crypto";
 import { MongoClient, ObjectId } from "mongodb";
-import { SCREENSHOTS_MONGODB_URI, webServerEnv } from "../playwright.config";
+import {
+  SCREENSHOTS_MONGODB_URI,
+  screenshotsTime,
+  webServerEnv,
+} from "../playwright.config";
 import { SendType, Unit } from "../models/exercises.types";
 import { WorkoutSource } from "../models/workout";
 import { DataSource } from "../sources/dataSource";
-import { dateToString, dayStartHour, encodeGeohash } from "../utils";
+import { dateToString, encodeGeohash } from "../utils";
 
 const timeZone = "Europe/Copenhagen";
 const geohash = encodeGeohash(55.676, 12.568, 6);
 const userId = new ObjectId();
 const _io_userId = userId.toString();
 
-const today = startOfDay(subHours(TZDate.tz(timeZone), dayStartHour));
+const today = startOfDay(new TZDate(screenshotsTime, timeZone));
 export const todayString = dateToString(today);
 /** A time on the day so many days from today */
 export const at = (day: number, hour: number, minute = 0) =>
@@ -325,7 +329,6 @@ export async function seed() {
   await db.dropDatabase();
 
   const token = new ObjectId().toString();
-  const now = new Date();
   for (const [collection, documents] of Object.entries({
     users: [
       {
@@ -341,15 +344,15 @@ export async function seed() {
           schedule(181, "Arnold Dumbbell Press", 5, 10),
           schedule(3, "Barbell Deadlift", 7, 80),
         ],
-        ...stamps(now),
+        ...stamps(screenshotsTime),
       },
     ],
     sessions: [
       {
         token,
         userId,
-        expiresAt: addDays(now, 1),
-        ...stamps(now),
+        expiresAt: addDays(screenshotsTime, 1),
+        ...stamps(screenshotsTime),
       },
     ],
     locations,

@@ -2,9 +2,7 @@
 on:
   push:
     branches: [main]
-concurrency:
-  group: screenshots
-  cancel-in-progress: true
+concurrency: screenshots
 jobs:
   screenshots:
     permissions:
@@ -12,6 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # They're on a branch of their own, so they neither get in the way of
+      # pushes to main nor get deployed
+      - uses: actions/checkout@v4
+        with:
+          ref: screenshots
+          path: screenshots
       - uses: oven-sh/setup-bun@v2
       - uses: supercharge/mongodb-github-action@1.12.0
       - run: bun ci
@@ -20,14 +24,10 @@ jobs:
         env:
           JWT_SECRET: "secret_for_tests"
       - run: bunx playwright test
-      # To a branch of only these, so they neither get in the way of pushes to
-      # main nor get deployed
       - working-directory: screenshots
-        env:
-          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: |
-          echo '{ "git": { "deploymentEnabled": false } }' > vercel.json
-          git init --initial-branch screenshots
           git add .
+          # Only those that changed, so their history is that of the app's looks
+          git diff --cached --quiet && exit
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --message "Screenshots of $GITHUB_SHA"
-          git push --force "$REMOTE" screenshots
+          git push

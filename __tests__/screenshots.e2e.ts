@@ -1,11 +1,6 @@
 import { type Page, test } from "@playwright/test";
-import {
-  at,
-  gymId,
-  seed,
-  todaysWorkoutId,
-  todayString,
-} from "./screenshots.seed";
+import { screenshotsTime } from "../playwright.config";
+import { gymId, seed, todaysWorkoutId, todayString } from "./screenshots.seed";
 
 // The README shows these, see .github/workflows/playwright.yml
 const desktop = { width: 1440, height: 900 };
@@ -50,10 +45,13 @@ for (const [name, path, viewport, prepare] of screenshots) {
     await context.addCookies([
       { name: "better-auth.session_token", value: cookie, url: baseURL },
     ]);
-    await page.clock.setFixedTime(at(0, 14));
+    await page.clock.setFixedTime(screenshotsTime);
     await page.setViewportSize(viewport);
     await page.goto(path, { waitUntil: "networkidle" });
     await prepare?.(page);
-    await page.screenshot({ path: `screenshots/${name}.png` });
+    await page.screenshot({
+      path: `screenshots/${name}.png`,
+      animations: "disabled",
+    });
   });
 }
