@@ -1,5 +1,4 @@
 import { ObjectId } from "mongodb";
-import PartySocket from "partysocket";
 import { authUser } from "../../../auth";
 import { Users } from "../../../models/user.server";
 import {
@@ -7,6 +6,7 @@ import {
   updateExerciseCounts,
   updateLocationCounts,
 } from "../../../models/workout.server";
+import { notifyUserDataChanged } from "../../../sources/utils.server";
 import { jsonStreamResponse } from "../scraper-utils";
 import { materializeIoWorkouts, sourceToMaterializer } from "./materializers";
 
@@ -85,22 +85,7 @@ export const GET = async () => {
     await updateLocationCounts(user.id);
     yield `updateLocationCounts: done in ${Date.now() - t3}ms`;
 
-    try {
-      const socket = new PartySocket({
-        // id: process.env.VERCEL_DEPLOYMENT_ID,
-        host: process.env.NEXT_PUBLIC_PARTYKIT_HOST ?? "localhost:1999",
-        room: user.id,
-      });
-      socket.send(
-        JSON.stringify({
-          source: "materialize_workouts",
-          scrapedAt: new Date().valueOf(),
-        }),
-      );
-      socket.close();
-    } catch (error) {
-      console.error(error);
-    }
+    await notifyUserDataChanged(user.id, "materialize_workouts");
   });
 };
 

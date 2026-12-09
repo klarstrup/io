@@ -20,6 +20,36 @@ interface UpdateResult {
 
 export type SetUpdatedFn = (updated: boolean | UpdateResult) => void;
 
+/**
+ * Tells the user's open pages that their data changed, so they refresh. Waits
+ * for the socket to open: a message sent before then is dropped by close().
+ */
+export const notifyUserDataChanged = (userId: string, source: string) =>
+  new Promise<void>((resolve) => {
+    const socket = new PartySocket({
+      host: process.env.NEXT_PUBLIC_PARTYKIT_HOST ?? "localhost:1999",
+      room: userId,
+    });
+    const done = () => {
+      clearTimeout(timeout);
+      socket.close();
+      resolve();
+    };
+    // PartySocket keeps reconnecting, so a server that's down would never settle
+    const timeout = setTimeout(() => {
+      console.error(`Couldn't notify ${userId} of ${source} changes in time`);
+      done();
+    }, 5000);
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ source, scrapedAt: new Date().valueOf() }));
+      done();
+    };
+    socket.onerror = (event) => {
+      console.error(event.error);
+      done();
+    };
+  });
+
 // TODO: Allow this to run in parallel for certain data sources, for example iCal feeds, wh
 /**
  * Scrapes the user's data sources of a type, or the one the scrape request's
@@ -210,28 +240,7 @@ export async function* wrapSources<S extends DataSource, T>(
           ]);
         }
 
-        try {
-          await new Promise((y, n) => {
-            const socket = new PartySocket({
-              // id: process.env.VERCEL_DEPLOYMENT_ID,
-              host: process.env.NEXT_PUBLIC_PARTYKIT_HOST ?? "localhost:1999",
-              room: user.id,
-            });
-            socket.onopen = () => {
-              socket.send(
-                JSON.stringify({
-                  source: dataSource.source,
-                  scrapedAt: new Date().valueOf(),
-                }),
-              );
-              socket.close();
-              y(undefined);
-            };
-            socket.onerror = (err) => n(err.error);
-          });
-        } catch (error) {
-          console.error(error);
-        }
+        await notifyUserDataChanged(user.id, dataSource.source);
       }
     }
   }

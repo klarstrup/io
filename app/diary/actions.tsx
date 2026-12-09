@@ -3,7 +3,6 @@
 import { waitUntil } from "@vercel/functions";
 import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
-import PartySocket from "partysocket";
 import { v4 as uuid } from "uuid";
 import { authUser } from "../../auth";
 import type { LocationData } from "../../models/location";
@@ -16,25 +15,12 @@ import {
   Workouts,
 } from "../../models/workout.server";
 import type { DataSource, UserDataSource } from "../../sources/utils";
+import { notifyUserDataChanged } from "../../sources/utils.server";
 import { arrayFromAsyncIterable, omit } from "../../utils";
 import { materializeIoWorkouts } from "../api/materialize_workouts/materializers";
 
-const emitIoUpdate = (userId: string) => {
-  try {
-    const socket = new PartySocket({
-      // id: process.env.VERCEL_DEPLOYMENT_ID,
-      host: process.env.NEXT_PUBLIC_PARTYKIT_HOST ?? "localhost:1999",
-      room: userId,
-    });
-
-    socket.send(
-      JSON.stringify({ source: "io", scrapedAt: new Date().valueOf() }),
-    );
-    socket.close();
-  } catch (error) {
-    console.error(error);
-  }
-};
+const emitIoUpdate = (userId: string) =>
+  waitUntil(notifyUserDataChanged(userId, "io"));
 
 export async function deleteWorkout(workoutId: string) {
   const user = await authUser();
