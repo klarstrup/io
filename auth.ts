@@ -36,15 +36,17 @@ export const auth = betterAuth({
     google: {
       clientId: process.env.AUTH_GOOGLE_ID!,
       clientSecret: process.env.AUTH_GOOGLE_SECRET!,
-      authorization: {
-        params: {
-          prompt: "consent",
-          access_type: "offline",
-          response_type: "code",
-          scope:
-            "openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly",
-        },
-      },
+      // Google only hands out a refresh token, which keeps Gmail and Calendar
+      // working after the hour an access token lasts, for offline access when
+      // it asks for consent. Without both, signing in again gets none while
+      // an earlier grant exists, and the stored one expiring broke Gmail until
+      // the app was removed from the Google account.
+      accessType: "offline",
+      prompt: "select_account consent",
+      scope: [
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/calendar.readonly",
+      ],
     },
   },
 });
