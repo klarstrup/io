@@ -134,15 +134,18 @@ export interface IcalIoMeta {
 }
 export interface MongoVEventWithVCalendar
   extends Omit<VEventWithVCalendar, "recurrences">, ScrapedAt, IcalIoMeta {
-  recurrences?: Omit<VEvent, "recurrences">[];
+  /** Without DTSTAMP, see the iCal scraper */
+  recurrences?: Omit<VEvent, "recurrences" | "dtstamp">[];
 }
 export interface MongoVEvent
   extends Omit<VEvent, "recurrences">, ScrapedAt, IcalIoMeta {
-  recurrences?: Omit<VEvent, "recurrences">[];
+  /** Without DTSTAMP, see the iCal scraper */
+  recurrences?: Omit<VEvent, "recurrences" | "dtstamp">[];
 }
 export interface MongoVTodo
   extends Omit<VTodo, "recurrences">, ScrapedAt, IcalIoMeta {
-  recurrences?: Omit<VTodo, "recurrences">[];
+  /** Without DTSTAMP, see the iCal scraper */
+  recurrences?: Omit<VTodo, "recurrences" | "dtstamp">[];
 }
 
 export interface TopLoggerAuthToken {

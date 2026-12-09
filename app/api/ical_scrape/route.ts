@@ -89,7 +89,7 @@ export const GET = (request: NextRequest) =>
 
           yield await IcalEvents.bulkWrite(
             eventsUpdatedSinceMostRecentlyModifiedEvent.map(
-              (event) =>
+              ({ dtstamp, ...event }) =>
                 ({
                   updateOne: {
                     filter: { ...ioIcalMeta, uid: event.uid },
@@ -103,7 +103,8 @@ export const GET = (request: NextRequest) =>
                         recurrences:
                           event.recurrences &&
                           Object.values(event.recurrences).map(
-                            (recurrence) => ({
+                            // Copies of the event, with its DTSTAMP too
+                            ({ dtstamp: _dtstamp, ...recurrence }) => ({
                               ...recurrence,
                               end: isDate(recurrence.end)
                                 ? max([
@@ -119,8 +120,10 @@ export const GET = (request: NextRequest) =>
                         ...ioIcalMeta,
                       },
                       // Only on insert, so rewriting an unchanged event doesn't
-                      // count as modifying it, and the scrape as updating
-                      $setOnInsert: { _io_scrapedAt },
+                      // count as modifying it, and the scrape as updating.
+                      // Outlook feeds set every event's DTSTAMP to when the
+                      // feed was made, so it's new on every scrape
+                      $setOnInsert: { _io_scrapedAt, dtstamp },
                     },
                     upsert: true,
                   },
