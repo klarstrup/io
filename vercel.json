@@ -1,4 +1,3 @@
 {
-  "regions": ["arn1"],
-  "crons": [{ "path": "/api/cron", "schedule": "0 1 * * *" }]
+  "regions": ["arn1"]
 }
