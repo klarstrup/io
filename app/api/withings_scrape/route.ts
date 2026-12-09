@@ -125,14 +125,15 @@ export const GET = async (request: NextRequest) => {
           accessTokenResponse.refresh_token,
         );
 
-        const { body: refreshTokenResponse } = (await (
-          await fetch(refreshTokenUrl, {
-            method: "POST",
-            headers: {
-              authorization: `Bearer ${accessTokenResponse.access_token}`,
-            },
-          })
-        ).json()) as { body: Withings.AccessTokenResponse };
+        const { status: refreshStatus, body: refreshTokenResponse } =
+          (await (
+            await fetch(refreshTokenUrl, {
+              method: "POST",
+              headers: {
+                authorization: `Bearer ${accessTokenResponse.access_token}`,
+              },
+            })
+          ).json()) as { status: number; body: Withings.AccessTokenResponse };
 
         if (refreshTokenResponse.access_token) {
           await Users.updateOne(
@@ -152,7 +153,11 @@ export const GET = async (request: NextRequest) => {
 
           accessTokenResponse = refreshTokenResponse;
         } else {
-          await Users.updateOne(
+          // Only while they're still the tokens that failed: Withings rejects
+          // a refresh token once it has been refreshed, so of two scrapes
+          // refreshing at once, the second fails, and mustn't wipe the tokens
+          // the first saved
+          const { modifiedCount } = await Users.updateOne(
             { _id: new ObjectId(user.id) },
             {
               $set: {
@@ -164,11 +169,21 @@ export const GET = async (request: NextRequest) => {
                 ),
               },
             },
-            { arrayFilters: [{ "source.id": sourceId }] },
+            {
+              arrayFilters: [
+                {
+                  "source.id": sourceId,
+                  "source.config.accessTokenResponse.refresh_token":
+                    accessTokenResponse.refresh_token,
+                },
+              ],
+            },
           );
 
           throw new Error(
-            "Failed to refresh access token, clearing existing tokens",
+            modifiedCount
+              ? `Failed to refresh access token (Withings status ${refreshStatus}), cleared the tokens`
+              : `Failed to refresh access token (Withings status ${refreshStatus}), another scrape had already refreshed it`,
           );
         }
 
