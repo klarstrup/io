@@ -369,6 +369,14 @@ const typeParameter =
       isDateOnly(value, parameters) ? "date" : "date-time",
       curr,
     );
+/**
+ * The first VTIMEZONE added to each component, recorded as they're added. Date
+ * properties look up the time zone of the components they're in, and searching
+ * a calendar's contents for it made parsing a calendar with thousands of events
+ * take seconds: every date searched every event before it.
+ */
+const firstTimeZones = new WeakMap<object, VTimeZone>();
+
 const dateParameter =
   (
     name:
@@ -405,16 +413,9 @@ const dateParameter =
     }
 
     // Get the time zone from the stack
-    const stackItemWithTimeZone = stack?.find((item) =>
-      Object.values(item).find(
-        (subItem): subItem is VTimeZone => subItem.type === "VTIMEZONE",
-      ),
-    );
-    const vTimezone =
-      stackItemWithTimeZone &&
-      Object.values(stackItemWithTimeZone).find(
-        (c): c is VTimeZone => c.type === "VTIMEZONE",
-      );
+    const vTimezone = stack
+      ?.map((item) => firstTimeZones.get(item))
+      .find((timeZone) => timeZone !== undefined);
 
     // If the VTIMEZONE contains multiple TZIDs (against RFC), use last one
     const normalizedTzId =
@@ -831,6 +832,14 @@ const objectHandlers = {
         // RFC5545, 3.2
         if ("method" in parent && parent.method)
           (parent[id] as VCalendar).method = (parent as VCalendar).method;
+      }
+
+      if (
+        // VTIMEZONE isn't among the types curr has here
+        (curr.type as string) === "VTIMEZONE" &&
+        !firstTimeZones.has(parent)
+      ) {
+        firstTimeZones.set(parent, curr as unknown as VTimeZone);
       }
 
       return parent;
