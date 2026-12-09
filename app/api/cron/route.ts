@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { authUser } from "../../../auth";
 import { pickDataSourceToScrape } from "../../../sources/scrapeSchedule";
-import { getRecentScrapesByDataSourceId } from "../../../sources/scrapeSchedule.server";
+import {
+  claimDataSourceScrape,
+  getRecentScrapesByDataSourceId,
+} from "../../../sources/scrapeSchedule.server";
 import { DataSource } from "../../../sources/utils";
 import { epoch } from "../../../utils";
 
@@ -70,6 +73,16 @@ export async function GET() {
     return Response.json({
       reason: "We are not on Vercel.",
       wouldScrape: { source: dataSource.source, id: dataSource.id },
+    });
+  }
+
+  // Two screens polling at the same moment both get this far before either
+  // scrape is recorded, and would scrape the same source at once. Twin Withings
+  // scrapes both refreshed its token, and the one Withings rejected wiped them.
+  if (!(await claimDataSourceScrape(user.id, dataSource.id, now))) {
+    return Response.json({
+      reason: "Another request is scraping it.",
+      source: { source: dataSource.source, id: dataSource.id },
     });
   }
 
