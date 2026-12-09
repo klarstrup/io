@@ -794,9 +794,14 @@ export function DiaryAgendaDay({
   const startCursor = selectedDayStart
     ? dataPageInfo?.startCursor
     : laterCursor(loadedRange.after, dataPageInfo?.startCursor);
+  // The end moves along with today, as a page left open gets no scrolling to
+  // load the days that come
   const endCursor = selectedDayStart
     ? dataPageInfo?.endCursor
-    : earlierCursor(loadedRange.before, dataPageInfo?.endCursor);
+    : earlierCursor(
+        laterCursor(getDaysAroundToday(now).before, loadedRange.before),
+        dataPageInfo?.endCursor,
+      );
 
   // Only the days around today are refreshed, as they're the ones that change.
   // Refreshing all the days loaded while scrolling writes all of them to the
