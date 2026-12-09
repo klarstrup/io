@@ -5,6 +5,9 @@ import { IUser } from "../models/user";
 
 export const authClient = createAuthClient({
   plugins: [inferAdditionalFields<typeof auth>()],
+  // Sessions are only renewed when the browser checks them, and a screen on the
+  // wall never reloads or regains focus, which are the other times it does
+  sessionOptions: { refetchInterval: 60 * 60 },
 });
 
 export const useSession = authClient.useSession as () => Omit<

@@ -29,6 +29,13 @@ export const auth = betterAuth({
       tokenType: { type: "string", input: false, required: false },
     },
   },
+  session: {
+    // Renewing a session also renews its cookie, which only a request from the
+    // browser can carry back. Server-side checks (page renders, /api/graphql)
+    // otherwise renewed it first, so the cookie never was and screens on the
+    // wall were logged out a week after signing in
+    deferSessionRefresh: true,
+  },
   baseURL: process.env.NEXTAUTH_URL ?? "http://localhost:1337/",
   secret: process.env.JWT_SECRET!,
   socialProviders: {
