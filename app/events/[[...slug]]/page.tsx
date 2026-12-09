@@ -5,6 +5,7 @@ import {
   isWithinInterval,
   subMonths,
 } from "date-fns";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import LoadMore from "../../../components/LoadMore";
 import type { EventEntry } from "../../../lib";
@@ -31,6 +32,8 @@ export default async function Home(props: {
   const disciplines: string[] | undefined =
     (disciplinesString !== "index" && disciplinesString?.split("+")) ||
     undefined;
+  // Render per request: the page shows the last few months up to now
+  await io();
   const from = subMonths(new Date(), monthsPerPage);
   const to = undefined;
   const events = await getData(disciplines, { from, to });
