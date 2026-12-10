@@ -33,26 +33,20 @@ export const GET = (request: NextRequest) =>
           privateKeyPkcs8,
         });
 
-        const accounts = await obClient.getAccounts();
-
-        await fetch("https://open-banking.io/api/sync?manual=true", {
-          headers: {
-            accept: "application/json, text/plain, */*",
-            "content-type": "application/json",
-          },
-          referrer: "https://open-banking.io/app",
-          body: JSON.stringify({
-            items: accounts.map((account) => ({
-              accountId: account.id,
-              uid: "d6f435bf-a3af-4649-9ffb-3b0bb070f47e",
-            })),
-          }),
-          method: "POST",
-          mode: "cors",
-          credentials: "omit",
-        }).catch((error: unknown) => {
+        // Reading the accounts only returns the balances from the last sync, so
+        // sync first. If that fails, they're still worth reading
+        try {
+          const { failures } = await obClient.syncAll();
+          if (failures.length) {
+            console.error("Couldn't sync OpenBanking accounts:", failures);
+          }
+          yield* failures;
+        } catch (error) {
           console.error("Error syncing with OpenBanking API:", error);
-        });
+          yield `Couldn't sync: ${String(error)}`;
+        }
+
+        const accounts = await obClient.getAccounts();
 
         // MongoDB refuses an empty bulk write
         if (accounts.length) {
