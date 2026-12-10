@@ -46,6 +46,7 @@ import type {
 } from "./graphql.generated/graphql";
 import type { MongoVTodo } from "./lib";
 import { exercisesById } from "./models/exercises";
+import { exerciseInstructions } from "./models/exercises.instructions";
 import { AssistType, Unit } from "./models/exercises.types";
 import { ensureLocation, Locations } from "./models/location.server";
 import type { ITodoScheduleWithExerciseProgram } from "./models/user";
@@ -1538,10 +1539,12 @@ export const resolvers: GQResolvers<
           })),
           __typename: "ExerciseInfoInput",
         })),
-        instructions: exerciseInfo.instructions.map((instruction) => ({
-          ...instruction,
-          __typename: "ExerciseInfoInstruction",
-        })),
+        instructions: [
+          {
+            value: exerciseInstructions[exerciseInfo.id] ?? "",
+            __typename: "ExerciseInfoInstruction",
+          },
+        ],
         tags: exerciseInfo.tags?.map((tag) => ({
           ...tag,
           __typename: "ExerciseInfoTag",
@@ -1592,10 +1595,12 @@ export const resolvers: GQResolvers<
           })),
           __typename: "ExerciseInfoInput",
         })),
-        instructions: exerciseInfo.instructions.map((instruction) => ({
-          ...instruction,
-          __typename: "ExerciseInfoInstruction",
-        })),
+        instructions: [
+          {
+            value: exerciseInstructions[exerciseInfo.id] ?? "",
+            __typename: "ExerciseInfoInstruction",
+          },
+        ],
         tags: exerciseInfo.tags?.map((tag) => ({
           ...tag,
           __typename: "ExerciseInfoTag",
@@ -2141,7 +2146,7 @@ export const typeDefs = gql`
     name: String!
     aliases: [String!]!
     inputs: [ExerciseInfoInput!]!
-    instructions: [ExerciseInfoInstruction!]!
+    instructions: [ExerciseInfoInstruction!]
     isHidden: Boolean!
     tags: [ExerciseInfoTag!]
   }

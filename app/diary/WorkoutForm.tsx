@@ -178,9 +178,6 @@ export function WorkoutForm<R extends string>({
                     value
                   }
                 }
-                instructions {
-                  value
-                }
                 tags {
                   name
                   type
@@ -240,9 +237,6 @@ export function WorkoutForm<R extends string>({
                     value
                   }
                 }
-                instructions {
-                  value
-                }
                 tags {
                   name
                   type
@@ -300,9 +294,6 @@ export function WorkoutForm<R extends string>({
                   options {
                     value
                   }
-                }
-                instructions {
-                  value
                 }
                 tags {
                   name

@@ -209,9 +209,6 @@ export const UserJournalEntriesDocument = graphql(`
                     value
                   }
                 }
-                instructions {
-                  value
-                }
                 tags {
                   name
                   type
@@ -296,9 +293,6 @@ export const UserJournalEntriesDocument = graphql(`
                   options {
                     value
                   }
-                }
-                instructions {
-                  value
                 }
                 tags {
                   name

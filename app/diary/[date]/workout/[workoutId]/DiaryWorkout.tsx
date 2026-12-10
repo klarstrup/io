@@ -50,9 +50,6 @@ export default function DiaryWorkout(props: {
                     value
                   }
                 }
-                instructions {
-                  value
-                }
                 tags {
                   name
                   type

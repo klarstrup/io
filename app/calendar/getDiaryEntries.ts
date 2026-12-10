@@ -51,9 +51,6 @@ gql`
                 value
               }
             }
-            instructions {
-              value
-            }
             tags {
               name
               type

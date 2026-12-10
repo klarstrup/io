@@ -83,20 +83,8 @@ export interface ExerciseData {
     options?: { value: string }[];
     default_value?: number;
   }[];
-  instructions: { value: string }[];
   is_hidden: boolean;
   is_popular: boolean;
-  media?: {
-    image: {
-      image_full_hash: string;
-      image_full_url: string;
-      image_medium_hash: string;
-      image_medium_url: string;
-      image_thumb_hash: string;
-      image_thumb_url: string;
-    };
-    video: { youtube_embed: string };
-  };
   name: string;
   tags?: { name: string; type: TagType }[];
 }

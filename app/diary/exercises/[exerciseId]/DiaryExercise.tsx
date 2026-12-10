@@ -1,10 +1,11 @@
 import { startOfYear, subMonths, subYears } from "date-fns";
-import { Fragment, Suspense } from "react";
+import { Suspense } from "react";
 import { authUser } from "../../../../auth";
 import UserStuffWorkoutSchedulesForm from "../../../../components/UserStuffWorkoutScheduleForm";
 import type { GQWorkout } from "../../../../graphql.generated/graphql";
 import { ExerciseHistoryTimeframe, PRType } from "../../../../lib";
 import { exercisesById } from "../../../../models/exercises";
+import { exerciseInstructions } from "../../../../models/exercises.instructions";
 import { Locations } from "../../../../models/location.server";
 import { isClimbingExercise } from "../../../../models/workout";
 import {
@@ -36,14 +37,7 @@ export default async function DiaryExercise({
       <h1 className="text-2xl font-semibold">
         <span className="text-gray-300">Exercise:</span> {exercise.name}
       </h1>
-      <p className="text-gray-500">
-        {exercise.instructions.map((instruction, i) => (
-          <Fragment key={instruction.value}>
-            {instruction.value}
-            {i < exercise.instructions.length - 1 ? <br /> : null}
-          </Fragment>
-        ))}
-      </p>
+      <p className="text-gray-500">{exerciseInstructions[exerciseId]}</p>
       {user ? (
         <Suspense>
           <UserStuffWorkoutSchedulesForm
