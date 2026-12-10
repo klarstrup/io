@@ -387,15 +387,9 @@ export const useClickOutside = (
   callback: () => void,
 ) => {
   const handleClick = useEvent((event: MouseEvent) => {
-    if (
-      ref.current &&
-      !ref.current.contains(event.target as HTMLElement) &&
-      // The event target is still in the document, so the element wasn't removed
-      // (e.g. by the time the click happened, the element was removed from the DOM)
-      document.body.contains(event.target as HTMLElement)
-    ) {
-      callback();
-    }
+    // Unlike event.target's current ancestors, the path still holds if the click
+    // itself already caused the target to be removed from the DOM
+    if (ref.current && !event.composedPath().includes(ref.current)) callback();
   });
 
   useEffect(() => {
