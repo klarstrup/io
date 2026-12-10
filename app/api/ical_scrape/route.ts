@@ -66,6 +66,7 @@ export const GET = (request: NextRequest) =>
 
         //
         const scrapedUids = new Set(events.map((event) => event.uid));
+        const existingUids = new Set(existingEventIds.map(({ uid }) => uid));
         const eventsToDelete = existingEventIds.filter(
           (existingEvent) => !scrapedUids.has(existingEvent.uid),
         );
@@ -91,6 +92,8 @@ export const GET = (request: NextRequest) =>
                   // Microsoft Exchange never sets the lastmodified property, so this optimization will not work for those feeds. We will always try to upsert all events for those feeds.
                   !mostRecentlyModifiedEvent?.lastmodified ||
                   !event.lastmodified ||
+                  // Facebook's lastmodified is when the event was last edited, which can be long before it was added to the feed
+                  !existingUids.has(event.uid) ||
                   event.lastmodified > mostRecentlyModifiedEvent.lastmodified,
               );
 
