@@ -5,6 +5,7 @@ import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { v4 as uuid } from "uuid";
 import { authUser } from "../../auth";
+import { exercisesById } from "../../models/exercises";
 import type { LocationData } from "../../models/location";
 import { Locations } from "../../models/location.server";
 import type { ITodoScheduleWithExerciseProgram } from "../../models/user";
@@ -94,25 +95,40 @@ export async function updateUserExerciseSchedule(
   }))!.todoSchedules!.find((s) => s.id === exerciseScheduleId)!;
 }
 
-export async function updateUserExerciseSchedules(
+export async function createUserExerciseSchedule(
   userId: string,
-  schedules: ITodoScheduleWithExerciseProgram[],
+  exerciseId: number,
 ) {
   const user = await authUser();
   if (!user || user.id !== userId) throw new Error("Unauthorized");
 
+  const exercise = exercisesById.get(exerciseId);
+  if (!exercise) throw new Error(`Exercise with ID ${exerciseId} not found`);
+
+  const exerciseSchedule: ITodoScheduleWithExerciseProgram = {
+    id: uuid(),
+    name: exercise.name,
+    exerciseProgram: {
+      exerciseId,
+      increment: null,
+      workingSets: null,
+      workingReps: null,
+      deloadFactor: null,
+      baseWeight: null,
+    },
+    frequency: { days: 7 },
+    enabled: true,
+    snoozedUntil: null,
+  };
+
   await Users.updateOne(
     { _id: new ObjectId(user.id) },
-    {
-      $set: {
-        todoSchedules: schedules.map((s) => (s.id ? s : { ...s, id: uuid() })),
-      },
-    },
+    { $push: { todoSchedules: exerciseSchedule } },
   );
 
   emitIoUpdate(user.id);
 
-  return (await Users.findOne({ _id: new ObjectId(user.id) }))!.todoSchedules!;
+  return exerciseSchedule;
 }
 
 export async function createUserDataSource<

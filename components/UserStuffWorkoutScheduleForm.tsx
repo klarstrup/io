@@ -13,7 +13,10 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 import Select, { components, OnChangeValue } from "react-select";
-import { updateUserExerciseSchedule } from "../app/diary/actions";
+import {
+  createUserExerciseSchedule,
+  updateUserExerciseSchedule,
+} from "../app/diary/actions";
 import { exercises, exercisesById } from "../models/exercises";
 import { InputType } from "../models/exercises.types";
 import type {
@@ -42,6 +45,12 @@ function dateToInputDate(date?: Date) {
 
   return date.toJSON().slice(0, 10) as unknown as Date;
 }
+
+/** Unlike `valueAsNumber`, which makes an empty input NaN, which GraphQL rejects */
+const numberOrNull = {
+  setValueAs: (value: string | number | null) =>
+    value === "" || value === null ? null : Number(value),
+};
 
 const exerciseScheduleForForm = (
   exerciseSchedule?: ITodoScheduleWithExerciseProgram,
@@ -175,9 +184,7 @@ function UserStuffWorkoutScheduleForm({
             Sets:
             <input
               type="number"
-              {...register(`exerciseProgram.workingSets`, {
-                valueAsNumber: true,
-              })}
+              {...register(`exerciseProgram.workingSets`, numberOrNull)}
               className="w-full"
             />
           </label>
@@ -188,9 +195,7 @@ function UserStuffWorkoutScheduleForm({
                 Reps:
                 <input
                   type="number"
-                  {...register(`exerciseProgram.workingReps`, {
-                    valueAsNumber: true,
-                  })}
+                  {...register(`exerciseProgram.workingReps`, numberOrNull)}
                   className="w-full"
                 />
               </label>
@@ -208,9 +213,7 @@ function UserStuffWorkoutScheduleForm({
                 Base Effort:
                 <input
                   type="number"
-                  {...register(`exerciseProgram.baseWeight`, {
-                    valueAsNumber: true,
-                  })}
+                  {...register(`exerciseProgram.baseWeight`, numberOrNull)}
                   className="w-full"
                 />
                 {
@@ -228,9 +231,7 @@ function UserStuffWorkoutScheduleForm({
                 <input
                   type="number"
                   step={0.01}
-                  {...register(`exerciseProgram.increment`, {
-                    valueAsNumber: true,
-                  })}
+                  {...register(`exerciseProgram.increment`, numberOrNull)}
                   className="w-full"
                 />
                 {
@@ -248,9 +249,7 @@ function UserStuffWorkoutScheduleForm({
                 <input
                   type="number"
                   step={0.01}
-                  {...register(`exerciseProgram.deloadFactor`, {
-                    valueAsNumber: true,
-                  })}
+                  {...register(`exerciseProgram.deloadFactor`, numberOrNull)}
                   className="w-full"
                 />
               </label>
@@ -278,6 +277,7 @@ export default function UserStuffWorkoutSchedulesForm({
   exercisesStats: IWorkoutExercisesView[];
   exerciseId?: number;
 }) {
+  const router = useRouter();
   const exerciseSchedules =
     user.todoSchedules?.filter(
       (
@@ -296,6 +296,10 @@ export default function UserStuffWorkoutSchedulesForm({
 
   const [exerciseScheduleBeingEditedId, setExerciseScheduleBeingEditedId] =
     useState<ExerciseSchedule["id"] | null>(null);
+  // One that was just added isn't there until the page has refreshed
+  const exerciseScheduleBeingEdited = exerciseSchedules.find(
+    (schedule) => schedule.id === exerciseScheduleBeingEditedId,
+  );
 
   const anySnoozed = exerciseSchedules.some(
     (schedule) => schedule.snoozedUntil && isFuture(schedule.snoozedUntil),
@@ -315,16 +319,12 @@ export default function UserStuffWorkoutSchedulesForm({
     >
       <div className="flex w-full max-w-full flex-col gap-1 overflow-x-scroll">
         <h1 className="text-lg font-bold">
-          {exerciseId
-            ? `Workout Schedule`
-            : `Exercise Schedules`}
+          {exerciseId ? `Workout Schedule` : `Exercise Schedules`}
         </h1>
-        {exerciseScheduleBeingEditedId ? (
+        {exerciseScheduleBeingEdited ? (
           <UserStuffWorkoutScheduleForm
             user={user}
-            exerciseSchedule={exerciseSchedules.find(
-              (schedule) => schedule.id === exerciseScheduleBeingEditedId,
-            )!}
+            exerciseSchedule={exerciseScheduleBeingEdited}
             onDismiss={() => setExerciseScheduleBeingEditedId(null)}
           />
         ) : exerciseSchedules.length > 0 ? (
@@ -557,7 +557,7 @@ export default function UserStuffWorkoutSchedulesForm({
         ) : (
           <div>No schedules yet</div>
         )}
-        {!exerciseScheduleBeingEditedId && !exerciseId ? (
+        {!exerciseScheduleBeingEdited && !exerciseId ? (
           <Select
             components={{ Input: ExerciseScheduleInput }}
             instanceId={selectId}
@@ -588,10 +588,19 @@ export default function UserStuffWorkoutSchedulesForm({
                   }` + (stats ? ` (${stats.exerciseCount})` : ""),
                 value: id,
               }))}
-            onChange={(
+            onChange={async (
               selected: OnChangeValue<{ label: string; value: number }, false>,
             ) => {
               if (!selected) return;
+
+              const schedule =
+                exerciseSchedules.find(
+                  (s) => s.exerciseProgram.exerciseId === selected.value,
+                ) ??
+                (await createUserExerciseSchedule(user.id, selected.value));
+
+              setExerciseScheduleBeingEditedId(schedule.id);
+              router.refresh();
             }}
           />
         ) : null}
