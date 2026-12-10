@@ -16,7 +16,7 @@ import { omitUndefined } from "../../utils";
 import { useCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayTodoMarkdown } from "./DiaryAgendaDayTodoMarkdown";
-import { getJournalEntryPrincipalDate } from "./diaryUtils";
+import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -163,10 +163,9 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       <div
         ref={innerWrapperRef}
         className={
-          (isActive ? "flex rounded-b-none" : "inline-flex cursor-pointer") +
+          (isActive ? "flex" : "inline-flex cursor-pointer") +
           " group relative break-inside-avoid flex-col items-stretch justify-center rounded-md border border-black/20 bg-white transition-shadow " +
-          (backlog ? " bg-white/50 " : " bg-white ") +
-          (todo.completed ? " flex-col-reverse" : "")
+          (backlog ? " bg-white/50" : " bg-white")
         }
         onClick={() => setIsActive(true)}
       >
@@ -232,7 +231,10 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
           </form>
         </div>
         {isActive && (
-          <div className="absolute top-full right-0 left-0 z-10 -mx-px flex flex-wrap items-center justify-center gap-1 rounded-b-md border border-black/20 bg-white p-1">
+          <div
+            ref={scrollIntoView}
+            className="flex flex-wrap items-center justify-center gap-1 rounded-b-md border-t border-black/20 bg-white p-1"
+          >
             {todo.completed ? (
               <button
                 type="button"

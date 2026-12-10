@@ -30,7 +30,7 @@ import {
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
-import { getJournalEntryPrincipalDate } from "./diaryUtils";
+import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
 import { WorkoutEntryExerciseSetRow } from "./WorkoutEntryExerciseSetRow";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -235,8 +235,8 @@ export function DiaryAgendaDayDueSet({
       <div
         ref={ref}
         className={
-          "relative flex items-stretch justify-center rounded-md border border-black/20 bg-white transition-shadow " +
-          (isActive ? "rounded-b-none" : "cursor-pointer")
+          "relative items-stretch justify-center rounded-md border border-black/20 bg-white transition-shadow " +
+          (isActive ? "grid grid-cols-[1fr_auto]" : "flex cursor-pointer")
         }
         onClick={() => setIsActive(true)}
       >
@@ -286,7 +286,10 @@ export function DiaryAgendaDayDueSet({
           </div>
         ) : null}
         {isActive && (
-          <div className="absolute top-full right-0 left-0 z-10 -mx-px flex flex-wrap items-center justify-center gap-1 rounded-b-[5px] border border-black/20 bg-white p-1">
+          <div
+            ref={scrollIntoView}
+            className="col-span-full flex flex-wrap items-center justify-center gap-1 rounded-b-[5px] border-t border-black/20 bg-white p-1"
+          >
             <button
               type="button"
               onClick={() =>

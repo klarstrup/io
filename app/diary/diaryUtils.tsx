@@ -373,3 +373,7 @@ export function getDateTimeFormat(
   }
   return dateTimeFormat;
 }
+
+/** Ref for an opened entry's buttons, which can otherwise end up below the edge of the day or screen */
+export const scrollIntoView = (element: HTMLElement | null) =>
+  element?.scrollIntoView({ block: "nearest", inline: "nearest" });
