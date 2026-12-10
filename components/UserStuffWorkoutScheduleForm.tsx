@@ -226,6 +226,7 @@ function UserStuffWorkoutScheduleForm({
                 Base Effort:
                 <input
                   type="number"
+                  step={0.01}
                   {...register(`exerciseProgram.baseWeight`, numberOrNull)}
                   className="w-full"
                 />
