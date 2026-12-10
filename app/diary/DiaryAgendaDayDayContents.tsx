@@ -5,7 +5,6 @@ import {
   faBoxesPacking,
   faExternalLink,
 } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import {
   differenceInDays,
   isBefore,
@@ -20,6 +19,7 @@ import { useRouter } from "next/navigation";
 import { use, useMemo, type ReactElement } from "react";
 import { browser } from "react-dom";
 import { twMerge } from "tailwind-merge";
+import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import type {
   GQEvent,
   GQLocation,
@@ -51,12 +51,12 @@ import { DiaryAgendaDayTrip } from "./DiaryAgendaDayTrip";
 import { DiaryAgendaDayWorkout } from "./DiaryAgendaDayWorkout";
 import {
   doEntriesOverlapExactly,
+  getDateTimeFormat,
   getJournalEntryPrincipalDate,
   isEntryThatCanHaveSeparatedEnd,
   isEventEntireDay,
   isSeparatedEnd,
   omitSeparatedEnd,
-  getDateTimeFormat,
   type JournalEntry,
 } from "./diaryUtils";
 import gloryMaskPng from "./glory-mask.png";
@@ -402,16 +402,27 @@ export function DiaryAgendaDayDayContents({
         const trip = journalEntry;
         const isEndOfTrip = isSeparatedEnd(trip);
 
+        // Meals with a location are never shown during a trip, see below, so
+        // they don't come between its start and end
+        const isShownDuringTrip = (je: JournalEntry) =>
+          !(je.__typename === "Meal" && je.location && date);
+        const precedingShownEntry = dayJournalEntries
+          .slice(0, i)
+          .findLast(isShownDuringTrip);
+        const followingShownEntry = dayJournalEntries
+          .slice(i + 1)
+          .find(isShownDuringTrip);
+
         const followingEntryIsEndOfTrip =
-          followingJournalEntry &&
-          followingJournalEntry.__typename === "Trip" &&
-          isSeparatedEnd(followingJournalEntry) &&
-          followingJournalEntry.id === trip.id;
+          followingShownEntry &&
+          followingShownEntry.__typename === "Trip" &&
+          isSeparatedEnd(followingShownEntry) &&
+          followingShownEntry.id === trip.id;
 
         if (
           isEndOfTrip &&
-          precedingJournalEntry?.__typename === "Trip" &&
-          precedingJournalEntry.id === trip.id
+          precedingShownEntry?.__typename === "Trip" &&
+          precedingShownEntry.id === trip.id
         ) {
           // Skip rendering the separated end of the trip as it will be represented by the preceding entry
         } else {
