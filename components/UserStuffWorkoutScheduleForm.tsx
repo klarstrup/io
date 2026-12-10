@@ -1,6 +1,7 @@
 "use client";
 import { useApolloClient } from "@apollo/client/react";
 import {
+  addHours,
   compareDesc,
   differenceInDays,
   isFuture,
@@ -26,7 +27,7 @@ import type {
 } from "../models/user";
 import { IWorkoutExercisesView } from "../models/workout.server";
 import type { ExerciseSchedule } from "../sources/fitocracy";
-import { epoch } from "../utils";
+import { dayStartHour, epoch, stringToDate } from "../utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
 import { ExerciseName } from "./ExerciseName";
 import { FieldSetY } from "./FieldSet";
@@ -50,6 +51,14 @@ function dateToInputDate(date?: Date) {
 const numberOrNull = {
   setValueAs: (value: string | number | null) =>
     value === "" || value === null ? null : Number(value),
+};
+
+/** The start of the day, which `valueAsDate`, midnight UTC, is before */
+const startOfDayOrNull = {
+  setValueAs: (value: string | Date | null | undefined) =>
+    typeof value === "string" && value
+      ? addHours(stringToDate(value), dayStartHour)
+      : value || null,
 };
 
 const exerciseScheduleForForm = (
@@ -77,7 +86,7 @@ function UserStuffWorkoutScheduleForm({
     handleSubmit,
     register,
     reset,
-    formState: { isDirty, isSubmitting },
+    formState: { dirtyFields, isDirty, isSubmitting },
   } = useForm<ITodoScheduleWithExerciseProgram>({
     defaultValues: exerciseScheduleForForm(exerciseSchedule),
   });
@@ -96,7 +105,13 @@ function UserStuffWorkoutScheduleForm({
         const newSchedule = await updateUserExerciseSchedule(
           user.id,
           exerciseSchedule.id,
-          data,
+          {
+            ...data,
+            // The form only has its date, not the time of day
+            snoozedUntil: dirtyFields.snoozedUntil
+              ? data.snoozedUntil
+              : exerciseSchedule.snoozedUntil,
+          },
         );
         console.log({
           exerciseSchedule,
@@ -146,9 +161,7 @@ function UserStuffWorkoutScheduleForm({
             Snoozed until:
             <input
               type="date"
-              {...register(`snoozedUntil`, {
-                valueAsDate: true,
-              })}
+              {...register(`snoozedUntil`, startOfDayOrNull)}
               className={"border-b-2 border-gray-200 focus:border-gray-500"}
             />
           </label>
