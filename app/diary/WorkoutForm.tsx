@@ -499,10 +499,11 @@ export function WorkoutForm<R extends string>({
 
   const saveError = updateError ?? createError;
 
-  const location = locations?.find(
-    // eslint-disable-next-line react-hooks/incompatible-library
-    (location) => watch("locationId") === location.id,
-  );
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const locationId = watch("locationId");
+  const location = locations?.find(({ id }) => id === locationId);
+  // A new form can count as dirty from just its time
+  const isEmpty = !workout && !fields.length && !locationId;
 
   return (
     <div className="flex w-full flex-1 flex-col gap-1">
@@ -606,7 +607,7 @@ export function WorkoutForm<R extends string>({
           </button>
           <button
             type="submit"
-            disabled={!isDirty || isSubmitting}
+            disabled={!isDirty || isEmpty || isSubmitting}
             className={
               "rounded-xl bg-[#ff0] px-3 py-1 text-lg leading-none font-semibold disabled:bg-gray-200 disabled:opacity-50"
             }
