@@ -1,5 +1,5 @@
 "use client";
-import type { TypedDocumentNode } from "@apollo/client";
+import type { Reference, TypedDocumentNode } from "@apollo/client";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { tz, TZDate } from "@date-fns/tz";
 import { ObjectId } from "bson";
@@ -32,7 +32,6 @@ import {
   type GQBoulderCircuit,
   type GQCreateWorkoutDataInput,
   type GQExerciseStat,
-  type GQJournalEntriesConnection,
   type GQLocation,
   type GQNextSet,
   type GQUpdateWorkoutDataInput,
@@ -557,22 +556,20 @@ export function WorkoutForm<R extends string>({
                 cache.modify({
                   id: cache.identify({ __ref: "User:" + user.id }),
                   fields: {
-                    workouts: (value: GQWorkout[]) => [
-                      ...(value || []),
-                      newWorkoutEntry,
-                    ],
-                    journalEntries: (v) => {
-                      const value = v as GQJournalEntriesConnection | undefined;
+                    journalEntries(
+                      existing: { nodes: Reference[] },
+                      { toReference },
+                    ) {
+                      const workoutRef = toReference(newWorkoutEntry);
+                      if (
+                        !workoutRef ||
+                        existing.nodes.some((n) => n.__ref === workoutRef.__ref)
+                      ) {
+                        return existing;
+                      }
                       return {
-                        __typename: "JournalEntriesConnection" as const,
-                        ...value,
-                        nodes: [...(value?.nodes ?? []), newWorkoutEntry],
-                        pageInfo: {
-                          __typename: "PageInfo" as const,
-                          hasNextPage: false,
-                          hasPreviousPage: false,
-                          ...value?.pageInfo,
-                        },
+                        ...existing,
+                        nodes: [...existing.nodes, workoutRef],
                       };
                     },
                   },
