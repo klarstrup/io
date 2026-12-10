@@ -11,7 +11,7 @@ export const MIN_SCRAPE_INTERVAL_MS = 5 * MINUTE_MS;
 // same day
 const MAX_SCRAPE_INTERVAL_MS = 6 * HOUR_MS;
 /** How many times a source is scraped for each time it's expected to have changed */
-const SCRAPES_PER_CHANGE = 3;
+export const SCRAPES_PER_CHANGE = 3;
 
 /**
  * Longer shortest waits for sources whose changes say little about how up to

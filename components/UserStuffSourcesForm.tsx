@@ -22,6 +22,7 @@ import {
   type DataSourceSchedule,
   MIN_SCRAPE_INTERVAL_MS,
   SCRAPE_HISTORY_MS,
+  SCRAPES_PER_CHANGE,
 } from "../sources/scrapeSchedule";
 import {
   DataSource,
@@ -72,7 +73,7 @@ function ScrapeSchedule({
     <small className="block leading-tight text-gray-600">
       <span
         title={
-          `Scraped automatically about twice for each time it's expected to change, judging by the last ${HISTORY_DAYS} days` +
+          `Scraped automatically about ${SCRAPES_PER_CHANGE} times for each time it's expected to change, judging by the last ${HISTORY_DAYS} days` +
           (minInterval > MIN_SCRAPE_INTERVAL_MS
             ? `, but no more often than every ${formatInterval(minInterval)}, as being up to date matters less for it`
             : "")
@@ -335,7 +336,10 @@ function UserStuffSourceForm({
             <button
               type="button"
               className="cursor-pointer text-sm"
-              onClick={() => setIsEditing(false)}
+              onClick={() => {
+                reset(defaultValues);
+                setIsEditing(false);
+              }}
             >
               <FontAwesomeIcon icon={faTimes} />
             </button>
