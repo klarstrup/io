@@ -163,6 +163,11 @@ export function WorkoutForm<R extends string>({
               exerciseId
               displayName
               comment
+              setPRs {
+                allTimePR
+                oneYearPR
+                threeMonthPR
+              }
               exerciseInfo {
                 id
                 aliases
@@ -220,6 +225,11 @@ export function WorkoutForm<R extends string>({
               exerciseId
               displayName
               comment
+              setPRs {
+                allTimePR
+                oneYearPR
+                threeMonthPR
+              }
               exerciseInfo {
                 id
                 aliases

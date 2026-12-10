@@ -54,8 +54,13 @@ import {
   getUserJournalEntry,
   Users,
 } from "./models/user.server";
-import { type WorkoutData, WorkoutSource } from "./models/workout";
 import {
+  isClimbingExercise,
+  type WorkoutData,
+  WorkoutSource,
+} from "./models/workout";
+import {
+  getExerciseSetPRs,
   getNextSets,
   MaterializedWorkoutsView,
   WorkoutExercisesView,
@@ -1543,6 +1548,21 @@ export const resolvers: GQResolvers<
         })),
       } satisfies GQExerciseInfo;
     },
+    setPRs: async (parent, _args, context) => {
+      if (isClimbingExercise(parent.exerciseId)) return null;
+
+      const user = context?.user ?? (await authUser());
+      if (!user) return null;
+
+      const setPRs = await getExerciseSetPRs(user, parent.exerciseId);
+
+      return (
+        setPRs.get(parent.id)?.map((PRs) => ({
+          ...PRs,
+          __typename: "WorkoutSetPRs",
+        })) ?? null
+      );
+    },
   },
   WorkoutSetInput: {
     value: (parent) =>
@@ -2091,6 +2111,14 @@ export const typeDefs = gql`
     sets: [WorkoutSet!]!
     displayName: String
     comment: String
+    "Which PRs every one of the sets was when it was done, unless it's climbing"
+    setPRs: [WorkoutSetPRs!]
+  }
+
+  type WorkoutSetPRs {
+    allTimePR: Boolean!
+    oneYearPR: Boolean!
+    threeMonthPR: Boolean!
   }
 
   type ExerciseStat {

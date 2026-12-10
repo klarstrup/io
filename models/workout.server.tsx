@@ -509,6 +509,49 @@ export function getSetPRs(
   return setPRs;
 }
 
+type ExerciseSetPRs = Map<WorkoutExercise["id"], Record<PRType, boolean>[]>;
+
+/** By the user of a request, as it has the same exercises in many workouts */
+const exerciseSetPRsByUser = new WeakMap<
+  object,
+  Map<WorkoutExercise["exerciseId"], Promise<ExerciseSetPRs>>
+>();
+
+/** Which PRs the sets of an exercise were, by the workout exercise they're in */
+export function getExerciseSetPRs(
+  user: { id: string },
+  exerciseId: WorkoutExercise["exerciseId"],
+) {
+  let exerciseSetPRs = exerciseSetPRsByUser.get(user);
+  if (!exerciseSetPRs) {
+    exerciseSetPRs = new Map<number, Promise<ExerciseSetPRs>>();
+    exerciseSetPRsByUser.set(user, exerciseSetPRs);
+  }
+
+  let promise = exerciseSetPRs.get(exerciseId);
+  if (!promise) {
+    exerciseSetPRs.set(
+      exerciseId,
+      (promise = (async () => {
+        const workouts = await MaterializedWorkoutsView.find({
+          userId: user.id,
+          "exercises.exerciseId": exerciseId,
+          deletedAt: { $exists: false },
+        }).toArray();
+        const setPRs = getSetPRs(exerciseId, workouts);
+
+        return new Map(
+          workouts
+            .flatMap(({ exercises }) => exercises)
+            .filter((exercise) => exercise.exerciseId === exerciseId)
+            .map(({ id, sets }) => [id, sets.map((set) => setPRs.get(set)!)]),
+        );
+      })()),
+    );
+  }
+  return promise;
+}
+
 export const updateLocationCounts = async (userId: string) =>
   await MaterializedWorkoutsView.aggregate([
     {

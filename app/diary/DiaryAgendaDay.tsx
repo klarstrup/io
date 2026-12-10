@@ -281,6 +281,11 @@ export const UserJournalEntriesDocument = graphql(`
               exerciseId
               displayName
               comment
+              setPRs {
+                allTimePR
+                oneYearPR
+                threeMonthPR
+              }
               exerciseInfo {
                 id
                 aliases

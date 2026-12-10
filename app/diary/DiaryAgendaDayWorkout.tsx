@@ -201,6 +201,10 @@ export function DiaryAgendaDayWorkoutSet({
           <WorkoutEntryExercise
             exercise={exerciseInfo}
             setsWithLocations={setsWithLocation}
+            exerciseIndex={0}
+            exerciseSetPRs={
+              workoutExercise.setPRs ? [workoutExercise.setPRs] : undefined
+            }
           />
         </div>
       ) : null}
