@@ -9,6 +9,7 @@ import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
   DeleteTodoMutation,
   GQTodo,
+  GQTodoInput,
   UpdateTodoMutation,
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useEvent } from "../../hooks";
@@ -77,24 +78,45 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   const innerWrapperRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const handleFormSubmit = useEvent((formElement: HTMLFormElement) => {
-    const formData = new FormData(formElement);
-    const summary = formData.get("summary");
+  /** The summary being typed, if it's open and was changed */
+  const getEditedSummary = () => {
+    const summary =
+      formRef.current && new FormData(formRef.current).get("summary");
+    const trimmed = typeof summary === "string" ? summary.trim() : "";
+
+    return trimmed && trimmed !== todo.summary?.trim() ? trimmed : undefined;
+  };
+
+  // Also saves what's being typed, as the todo may move to another day or list,
+  // where it's no longer open
+  const saveTodo = useEvent((data: Pick<GQTodoInput, "due" | "completed">) => {
+    const summary = getEditedSummary();
+    const changes = { ...data, ...(summary ? { summary } : undefined) };
+
+    void updateTodo({
+      variables: { input: { id: todo.id, data: changes } },
+      optimisticResponse: {
+        updateTodo: {
+          __typename: "UpdateTodoPayload",
+          todo: { ...omitUndefined(todo), ...changes },
+        },
+      },
+    });
+  });
+
+  const handleFormSubmit = useEvent(() => {
+    const summary = getEditedSummary();
     setIsActive(false);
     setUnsavedSummary(null);
-    if (
-      typeof summary === "string" &&
-      summary.trim().length > 0 &&
-      summary.trim() !== todo.summary?.trim()
-    ) {
+    if (summary) {
       void updateTodo({
         variables: {
-          input: { id: todo.id, data: { summary: summary.trim() } },
+          input: { id: todo.id, data: { summary } },
         },
         optimisticResponse: {
           updateTodo: {
             __typename: "UpdateTodoPayload",
-            todo: { ...omitUndefined(todo), summary: summary.trim() },
+            todo: { ...omitUndefined(todo), summary },
           },
         },
         onError: (error) => {
@@ -111,7 +133,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
     const formData = formRef.current && new FormData(formRef.current);
     const summary = formData?.get("summary");
     if (summary && typeof summary === "string" && summary.trim().length > 0) {
-      if (formRef.current) handleFormSubmit(formRef.current);
+      handleFormSubmit();
     } else {
       setIsActive(false);
     }
@@ -119,33 +141,8 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   useClickOutside(innerWrapperRef, onClickOutside);
 
   const handleIconClick = useCallback(() => {
-    if (todo.completed) {
-      void updateTodo({
-        variables: {
-          input: { id: todo.id, data: { completed: null } },
-        },
-        optimisticResponse: {
-          updateTodo: {
-            __typename: "UpdateTodoPayload",
-            todo: { ...omitUndefined(todo), completed: null },
-          },
-        },
-      });
-    } else {
-      const completed = subSeconds(new Date(), 1);
-      void updateTodo({
-        variables: {
-          input: { id: todo.id, data: { completed } },
-        },
-        optimisticResponse: {
-          updateTodo: {
-            __typename: "UpdateTodoPayload",
-            todo: { ...omitUndefined(todo), completed },
-          },
-        },
-      });
-    }
-  }, [todo, updateTodo]);
+    saveTodo({ completed: todo.completed ? null : subSeconds(new Date(), 1) });
+  }, [saveTodo, todo.completed]);
 
   return (
     <DiaryAgendaDayEntry
@@ -185,7 +182,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             ref={formRef}
             onSubmit={(e) => {
               e.preventDefault();
-              if (formRef.current) handleFormSubmit(formRef.current);
+              handleFormSubmit();
             }}
           >
             {isActive ? (
@@ -202,7 +199,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                     e.preventDefault();
-                    if (formRef.current) handleFormSubmit(formRef.current);
+                    handleFormSubmit();
                   }
                 }}
               />
@@ -244,19 +241,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             {todo.completed ? (
               <button
                 type="button"
-                onClick={() =>
-                  void updateTodo({
-                    variables: {
-                      input: { id: todo.id, data: { completed: null } },
-                    },
-                    optimisticResponse: {
-                      updateTodo: {
-                        __typename: "UpdateTodoPayload",
-                        todo: { ...omitUndefined(todo), completed: null },
-                      },
-                    },
-                  })
-                }
+                onClick={() => saveTodo({ completed: null })}
                 className={
                   "text-md cursor-pointer rounded-xl bg-teal-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                 }
@@ -267,26 +252,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
               <>
                 <button
                   type="button"
-                  onClick={() => {
-                    const completed = new Date();
-                    void updateTodo({
-                      variables: {
-                        input: {
-                          id: todo.id,
-                          data: { completed },
-                        },
-                      },
-                      optimisticResponse: {
-                        updateTodo: {
-                          __typename: "UpdateTodoPayload",
-                          todo: {
-                            ...omitUndefined(todo),
-                            completed,
-                          },
-                        },
-                      },
-                    });
-                  }}
+                  onClick={() => saveTodo({ completed: new Date() })}
                   className={
                     "text-md cursor-pointer rounded-xl bg-green-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                   }
@@ -303,20 +269,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                       1,
                     );
 
-                    void updateTodo({
-                      variables: {
-                        input: {
-                          id: todo.id,
-                          data: { due: snoozedStart },
-                        },
-                      },
-                      optimisticResponse: {
-                        updateTodo: {
-                          __typename: "UpdateTodoPayload",
-                          todo: { ...omitUndefined(todo), due: snoozedStart },
-                        },
-                      },
-                    });
+                    saveTodo({ due: snoozedStart });
                   }}
                   className={
                     "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
@@ -326,19 +279,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    void updateTodo({
-                      variables: {
-                        input: { id: todo.id, data: { due: null } },
-                      },
-                      optimisticResponse: {
-                        updateTodo: {
-                          __typename: "UpdateTodoPayload",
-                          todo: { ...omitUndefined(todo), due: null },
-                        },
-                      },
-                    })
-                  }
+                  onClick={() => saveTodo({ due: null })}
                   className={
                     "text-md cursor-pointer rounded-xl bg-blue-300/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                   }
@@ -349,20 +290,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  const due = new Date();
-                  void updateTodo({
-                    variables: {
-                      input: { id: todo.id, data: { due } },
-                    },
-                    optimisticResponse: {
-                      updateTodo: {
-                        __typename: "UpdateTodoPayload",
-                        todo: { ...omitUndefined(todo), due },
-                      },
-                    },
-                  });
-                }}
+                onClick={() => saveTodo({ due: new Date() })}
                 className={
                   "text-md cursor-pointer rounded-xl bg-blue-300/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                 }
@@ -374,10 +302,11 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
               type="button"
               onClick={() => {
                 const now = new Date();
+                const summary = getEditedSummary() ?? todo.summary;
                 void createTodo({
                   variables: {
                     input: {
-                      data: { summary: todo.summary, due: now },
+                      data: { summary, due: now },
                     },
                   },
                   optimisticResponse: {
@@ -388,7 +317,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                           "temp-id-" +
                           Math.random().toString(36).substring(2, 15),
                         __typename: "Todo",
-                        summary: todo.summary!,
+                        summary: summary!,
                         created: now,
                         due: now,
                         completed: null,
