@@ -584,6 +584,7 @@ export const updateLocationCounts = async (userId: string) =>
   ]).toArray();
 
 export interface IWorkoutLocationsView {
+  _id: { locationId: string; userId: string };
   location: WithId<LocationData>;
   visitCount?: number;
   mostRecentVisit: Date | null;

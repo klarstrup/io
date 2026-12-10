@@ -608,8 +608,8 @@ export const resolvers: GQResolvers<
     locations: async (parent) => {
       if (!parent.id) return [];
 
-      return (
-        await Locations.find(
+      const [locations, visits] = await Promise.all([
+        Locations.find(
           { userId: parent.id },
           {
             projection: {
@@ -623,16 +623,32 @@ export const resolvers: GQResolvers<
               boulderCircuits: 1,
             },
           },
-        ).toArray()
-      ).map((location) => ({
-        ...location,
-        boulderCircuits: location.boulderCircuits?.map((circuit) => ({
-          ...circuit,
-          __typename: "BoulderCircuit",
-        })),
-        __typename: "Location",
-        id: String(location._id),
-      }));
+        ).toArray(),
+        WorkoutLocationsView.find(
+          { userId: parent.id },
+          { projection: { _id: 1, visitCount: 1, mostRecentVisit: 1 } },
+        ).toArray(),
+      ]);
+      const visitsByLocationId = new Map(
+        visits.map((visit) => [visit._id.locationId, visit]),
+      );
+
+      return locations.map((location) => {
+        const id = String(location._id);
+        const visit = visitsByLocationId.get(id);
+
+        return {
+          ...location,
+          boulderCircuits: location.boulderCircuits?.map((circuit) => ({
+            ...circuit,
+            __typename: "BoulderCircuit",
+          })),
+          visitCount: visit?.visitCount,
+          mostRecentVisit: visit?.mostRecentVisit,
+          __typename: "Location",
+          id,
+        };
+      });
     },
     todos: (parent, args) =>
       Array.fromAsync(
@@ -1471,30 +1487,6 @@ export const resolvers: GQResolvers<
       parent.gradeRange?.map((v) =>
         typeof v === "number" && !Number.isNaN(v) ? v : null,
       ) || null,
-  },
-  Location: {
-    mostRecentVisit: async (parent) => {
-      if (!parent.id) return null;
-      return (
-        (
-          await WorkoutLocationsView.findOne(
-            { "_id.locationId": parent.id },
-            { sort: { workedOutAt: -1 } },
-          )
-        )?.mostRecentVisit ?? null
-      );
-    },
-    visitCount: async (parent) => {
-      if (!parent.id) return null;
-      return (
-        (
-          await WorkoutLocationsView.findOne(
-            { "_id.locationId": parent.id },
-            { sort: { workedOutAt: -1 } },
-          )
-        )?.visitCount ?? null
-      );
-    },
   },
   Workout: {
     location: async (parent) => {
