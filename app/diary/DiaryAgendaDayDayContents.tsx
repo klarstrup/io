@@ -369,7 +369,7 @@ export function DiaryAgendaDayDayContents({
         const workout = journalEntry;
 
         const workoutDateStr = dateToString(
-          startOfDayButItRespectsDayStartHour(workout.workedOutAt),
+          startOfDayButItRespectsDayStartHour(principalDate.start),
         );
 
         dayJournalEntryElements.push(

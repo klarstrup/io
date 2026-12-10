@@ -36,7 +36,6 @@ import { useIsomorphicLayoutEffect } from "../../hooks/useIsomorphicLayoutEffect
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useMemoWithPrevious } from "../../hooks/useMemoWithPrevious";
 import { useSession } from "../../lib/auth-client";
-import { WorkoutSource } from "../../models/workout";
 import {
   cotemporality,
   dateMidpoint,
@@ -46,7 +45,6 @@ import {
   emptyArray,
   endOfDayButItRespectsDayStartHour,
   inTimeZone,
-  isUTCMidnight,
   roundToNearestDay,
   startOfDayButItRespectsDayStartHour,
   stringToDate,
@@ -710,12 +708,7 @@ const placeJournalEntry = (
     );
     if (!entry.completed) return { placements, now };
   } else if (entry.__typename === "Workout") {
-    addEntryToDate(
-      entry,
-      entry.source === WorkoutSource.Self && isUTCMidnight(entry.workedOutAt)
-        ? addHours(entry.workedOutAt, dayStartHour)
-        : entry.workedOutAt,
-    );
+    addEntryToDate(entry, getJournalEntryPrincipalDate(entry).start);
   } else if (entry.__typename === "Trip") {
     addEntryToDate(entry, entry.start);
     // Hack for trip ends as separate entries

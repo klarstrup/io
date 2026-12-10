@@ -1,13 +1,4 @@
-import {
-  getMilliseconds,
-  getMinutes,
-  getSeconds,
-  type Interval,
-  isEqual,
-  isWithinInterval,
-  max,
-  min,
-} from "date-fns";
+import { type Interval, isEqual, isWithinInterval, max } from "date-fns";
 import type {
   GQAchievement,
   GQDelivery,
@@ -30,6 +21,7 @@ import type {
 } from "../../models/workout";
 import {
   endOfDayButItRespectsDayStartHour,
+  isUTCMidnight,
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
 
@@ -111,53 +103,43 @@ export const omitSeparatedEnd = <
   return rest as T;
 };
 
-const getWorkoutPrincipalDate = (
-  workout: WorkoutData | GQWorkout,
-): Interval<Date, Date> => {
-  // Cursed offsetting to get the correct day's start and end when workout is after midnight but before dayStartHour
-  const dayInterval: Interval = {
-    start: startOfDayButItRespectsDayStartHour(workout.workedOutAt),
-    end: endOfDayButItRespectsDayStartHour(workout.workedOutAt),
+/**
+ * Workouts logged before this have no time, and are stored as midnight UTC of
+ * their day. In later ones that's a real time, such as 01:00 in Copenhagen.
+ */
+const workoutsHaveTimesSince = new Date("2026-02-18");
+
+/**
+ * When a timeless workout was, going by when it was logged if that was the same
+ * day, and otherwise at the start of the day
+ */
+const getTimelessWorkoutDate = (workout: WorkoutData | GQWorkout): Date => {
+  // Midnight UTC can be another day locally, so this is noon on that date instead
+  const noon = new Date(
+    workout.workedOutAt.getUTCFullYear(),
+    workout.workedOutAt.getUTCMonth(),
+    workout.workedOutAt.getUTCDate(),
+    12,
+  );
+  const dayInterval = {
+    start: startOfDayButItRespectsDayStartHour(noon),
+    end: endOfDayButItRespectsDayStartHour(noon),
   };
 
-  const start = max([
+  return max([
     dayInterval.start,
-    workout.createdAt,
-    ...workout.exercises
-      .flatMap((e: GQWorkoutExercise | WorkoutExercise) =>
-        e.sets.map((s: GQWorkoutSet | WorkoutExerciseSet) => s.createdAt),
-      )
-      .filter(Boolean)
-      .filter((date) => isWithinInterval(date, dayInterval)),
-    ...workout.exercises
-      .flatMap((e: GQWorkoutExercise | WorkoutExercise) =>
-        e.sets.map((s: GQWorkoutSet | WorkoutExerciseSet) => s.updatedAt),
-      )
+    ...[
+      workout.createdAt,
+      ...workout.exercises.flatMap((e: GQWorkoutExercise | WorkoutExercise) =>
+        e.sets.flatMap((s: GQWorkoutSet | WorkoutExerciseSet) => [
+          s.createdAt,
+          s.updatedAt,
+        ]),
+      ),
+    ]
       .filter(Boolean)
       .filter((date) => isWithinInterval(date, dayInterval)),
   ]);
-
-  const end = max([
-    min([
-      dayInterval.end,
-      workout.updatedAt,
-      ...workout.exercises
-        .flatMap((e: GQWorkoutExercise | WorkoutExercise) =>
-          e.sets.map((s: GQWorkoutSet | WorkoutExerciseSet) => s.createdAt),
-        )
-        .filter(Boolean)
-        .filter((date) => isWithinInterval(date, dayInterval)),
-      ...workout.exercises
-        .flatMap((e: GQWorkoutExercise | WorkoutExercise) =>
-          e.sets.map((s: GQWorkoutSet | WorkoutExerciseSet) => s.updatedAt),
-        )
-        .filter(Boolean)
-        .filter((date) => isWithinInterval(date, dayInterval)),
-    ]),
-    start,
-  ]);
-
-  return { start, end };
 };
 
 // Fake client-only type for location changes, which are not stored in the database but are generated on the fly when rendering the diary agenda
@@ -245,21 +227,12 @@ export const getJournalEntryPrincipalDate = (
     };
   }
   if ("exercises" in entry) {
-    const workout = entry;
+    const isTimeless =
+      isUTCMidnight(entry.workedOutAt) &&
+      entry.createdAt < workoutsHaveTimesSince;
+    const date = isTimeless ? getTimelessWorkoutDate(entry) : entry.workedOutAt;
 
-    // If the workout is exactly at midnight and the workout's principal date would be the previous day, we want to consider it as part of the next day instead, since that's likely what the user intends
-    if (
-      getMilliseconds(workout.workedOutAt) === 0 &&
-      getSeconds(workout.workedOutAt) === 0 &&
-      getMinutes(workout.workedOutAt) === 0
-    ) {
-      return getWorkoutPrincipalDate(workout);
-    }
-
-    return {
-      start: workout.workedOutAt,
-      end: workout.workedOutAt,
-    };
+    return { start: date, end: date };
   }
 
   if (entry.__typename === "Meal") {
