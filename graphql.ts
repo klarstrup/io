@@ -1423,7 +1423,8 @@ export const resolvers: GQResolvers<
 
       const updateResult = await Workouts.updateOne(
         { _id: new ObjectId(workoutId), userId: user.id },
-        { $set: { workedOutAt } },
+        // WorkoutForm starts over from the saved workout when updatedAt changes
+        { $set: { workedOutAt, updatedAt: new Date() } },
       );
 
       if (updateResult.matchedCount === 0) {
