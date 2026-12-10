@@ -146,12 +146,12 @@ export function DiaryAgendaDayTodoMarkdown({
                             // toggle this line
                             if (checked) {
                               return line.replace(
-                                /^\s*([-*+]\s+)\[ \]/,
+                                /^(\s*[-*+]\s+)\[ \]/,
                                 "$1[x]",
                               );
                             } else {
                               return line.replace(
-                                /^\s*([-*+]\s+)\[x\]/,
+                                /^(\s*[-*+]\s+)\[x\]/,
                                 "$1[ ]",
                               );
                             }
