@@ -1,12 +1,5 @@
-import { tz, TZDate } from "@date-fns/tz";
-import {
-  add,
-  addMilliseconds,
-  endOfDay,
-  isAfter,
-  isBefore,
-  type Duration as DateFnsDuration,
-} from "date-fns";
+import type { TZDate } from "@date-fns/tz";
+import { add, isAfter, type Duration as DateFnsDuration } from "date-fns";
 import type { WithId } from "mongodb";
 import Grade from "../grades";
 import type {
@@ -16,11 +9,7 @@ import type {
   GQWorkoutSet,
 } from "../graphql.generated/graphql";
 import type { Duration } from "../sources/fitocracy";
-import {
-  DEFAULT_TIMEZONE,
-  endOfDayButItRespectsDayStartHour,
-  startOfDayButItRespectsDayStartHour,
-} from "../utils";
+import { endOfDayButItRespectsDayStartHour } from "../utils";
 import {
   InputType,
   SendType,
@@ -200,27 +189,9 @@ export const formatDurationAsTimer = (duration: Duration) => {
 export const isDurationGreaterOrEqual = (a: Duration, b: Duration) =>
   durationToMs(a) >= durationToMs(b);
 
-export const isNextSetDue = (tzDate: Date | TZDate, nextSet: GQNextSet) => {
-  const timeZone =
-    ("timeZone" in tzDate && tzDate.timeZone) || DEFAULT_TIMEZONE;
-  const inn = tz(timeZone);
-  const dayStart = startOfDayButItRespectsDayStartHour(tzDate);
-  const dayEnd = endOfDayButItRespectsDayStartHour(tzDate);
-
-  const effectiveDueDate =
-    nextSet.exerciseSchedule.snoozedUntil &&
-    !isAfter(
-      dayEnd,
-      endOfDay(nextSet.exerciseSchedule.snoozedUntil, { in: inn }),
-    )
-      ? nextSet.exerciseSchedule.snoozedUntil
-      : nextSet.dueOn;
-
-  return (
-    isBefore(effectiveDueDate, addMilliseconds(dayEnd, 1)) &&
-    isAfter(addMilliseconds(dayStart, -1), effectiveDueDate)
-  );
-};
+/** Whether the next set is due by the end of the day. An overdue set's dueOn is now. */
+export const isNextSetDue = (tzDate: Date | TZDate, nextSet: GQNextSet) =>
+  !isAfter(nextSet.dueOn, endOfDayButItRespectsDayStartHour(tzDate));
 
 // Copy of the exercise 2001 inputs for climbing exercises, to avoid loading all exercises when we just need climbing inputs
 export const climbingExerciseInputs = [

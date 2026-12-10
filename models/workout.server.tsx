@@ -1,6 +1,5 @@
 import {
   addHours,
-  addQuarters,
   type Interval,
   isBefore,
   isFuture,
@@ -314,12 +313,10 @@ export async function* getNextSets(
   const mostRecentDocs = MaterializedWorkoutsView.aggregate<GetNextSetsDoc>([
     {
       $match: {
-        workedOutAt: {
-          $gte: addQuarters(new Date(), -1),
-          $lte: asOf ?? new Date(),
-        },
+        workedOutAt: { $lte: asOf ?? new Date() },
         userId,
         "exercises.exerciseId": { $in: enabledExerciseIds },
+        deletedAt: { $exists: false },
       },
     },
     { $sort: { workedOutAt: -1 } },
