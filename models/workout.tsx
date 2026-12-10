@@ -153,7 +153,17 @@ export const coerceGQDurationToDuration = (
 export const addDurationToDate = (
   date: Date,
   duration: Duration | GQDuration | DateFnsDuration,
-) => add(date, coerceGQDurationToDuration(duration));
+) => {
+  const { days = 0, hours = 0, ...rest } = coerceGQDurationToDuration(duration);
+  const wholeDays = Math.trunc(days);
+
+  // add() drops fractions of days, such as a workout every 3.5 days has
+  return add(date, {
+    ...rest,
+    days: wholeDays,
+    hours: hours + (days - wholeDays) * 24,
+  });
+};
 
 export const formatShortDuration = (
   duration: Duration,

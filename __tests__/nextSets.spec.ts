@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Unit } from "../models/exercises.types";
 import type { ITodoSchedule } from "../models/user";
+import { addDurationToDate } from "../models/workout";
 import { computeNextSetFromWorkout } from "../models/workout.server";
 
 const pullUp = 288;
@@ -157,5 +158,13 @@ describe("next set", () => {
       { workedOutAt, loggedAt: new Date(now) },
     );
     expect(+dueOn - now).toBeLessThan(3 * 24 * 60 * 60 * 1000);
+  });
+
+  test("is due after the fraction of a day in its frequency as well", () => {
+    const due = (days: number) =>
+      addDurationToDate(new Date("2026-01-01T12:00:00Z"), { days });
+    expect(due(7)).toEqual(new Date("2026-01-08T12:00:00Z"));
+    expect(due(3.5)).toEqual(new Date("2026-01-05T00:00:00Z"));
+    expect(due(0.5)).toEqual(new Date("2026-01-02T00:00:00Z"));
   });
 });
