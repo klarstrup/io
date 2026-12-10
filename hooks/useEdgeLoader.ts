@@ -19,10 +19,12 @@ const USER_INPUT_EVENTS = [
  * only costs the initial range.
  *
  * @param load Starts a load and returns its promise, or null when it can't
- * start right now, in which case it's tried again shortly.
+ * start right now, in which case it's tried again shortly. Its signal aborts when
+ * the list is left, as Next keeps the page around, hidden, where adding content
+ * would lose its scroll position.
  */
 export function useEdgeLoader(
-  load: () => Promise<unknown> | null,
+  load: (signal: AbortSignal) => Promise<unknown> | null,
   {
     enabled = true,
     margin = "150%",
@@ -42,6 +44,7 @@ export function useEdgeLoader(
     let isLoading = false;
     let hasUserInteracted = false;
     let retryTimeout: ReturnType<typeof setTimeout> | undefined;
+    const abortController = new AbortController();
 
     const retryIn = (ms: number) => {
       clearTimeout(retryTimeout);
@@ -62,7 +65,7 @@ export function useEdgeLoader(
       ) {
         return;
       }
-      const promise = startLoad();
+      const promise = startLoad(abortController.signal);
       if (!promise) {
         retryIn(250);
         return;
@@ -71,10 +74,12 @@ export function useEdgeLoader(
       isLoading = true;
       promise.then(
         () => {
+          if (abortController.signal.aborted) return;
           isLoading = false;
           checkAgain();
         },
         () => {
+          if (abortController.signal.aborted) return;
           isLoading = false;
           retryIn(2000);
         },
@@ -103,6 +108,7 @@ export function useEdgeLoader(
     document.addEventListener("visibilitychange", maybeLoad);
 
     return () => {
+      abortController.abort();
       observer.disconnect();
       clearTimeout(retryTimeout);
       for (const type of USER_INPUT_EVENTS) {

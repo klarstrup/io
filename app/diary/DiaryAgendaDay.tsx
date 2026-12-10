@@ -1132,6 +1132,7 @@ export function DiaryAgendaDay({
       previousData: JournalEntriesData,
       page: JournalEntriesData,
     ) => JournalEntriesData,
+    signal: AbortSignal,
   ) => {
     const { data: page } = await client.query({
       query: UserJournalEntriesDocument,
@@ -1143,7 +1144,7 @@ export function DiaryAgendaDay({
       },
       fetchPolicy: "no-cache",
     });
-    if (!page?.user?.journalEntries) return;
+    if (signal.aborted || !page?.user?.journalEntries) return;
 
     client.cache.updateQuery(
       { query: UserJournalEntriesDocument, variables },
@@ -1153,7 +1154,7 @@ export function DiaryAgendaDay({
 
   // Pages continue from the range already asked for, which the data covers a
   // moment later
-  const loadEarlierDays = () => {
+  const loadEarlierDays = (signal: AbortSignal) => {
     if (loading) return null;
     if (!daysJournalEntriesIncludingLocationChanges2[0]) return null;
 
@@ -1211,9 +1212,10 @@ export function DiaryAgendaDay({
           },
         };
       },
+      signal,
     );
   };
-  const loadLaterDays = () => {
+  const loadLaterDays = (signal: AbortSignal) => {
     if (loading) return null;
     if (!daysJournalEntriesIncludingLocationChanges2.slice(-1)[0]) return null;
 
@@ -1269,6 +1271,7 @@ export function DiaryAgendaDay({
           },
         };
       },
+      signal,
     );
   };
   // Only on the current day view, not when looking at a specific day
