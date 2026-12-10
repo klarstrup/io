@@ -148,6 +148,16 @@ export default function WorkoutEntry({
       >
         {workout.exercises.map((workoutExercise, exerciseIndex) => {
           const exercise = exercisesById.get(workoutExercise.exerciseId)!;
+          const isClimbing = isClimbingExercise(exercise.id);
+          const setsWithLocations = workoutExercise.sets
+            .map((set) => [set, location?.boulderCircuits, workout] as const)
+            .filter(
+              (_, setIndex) =>
+                // Other exercises' sets are once the repeated ones are grouped
+                !isClimbing ||
+                !onlyPRs ||
+                exerciseSetPRs?.[exerciseIndex]?.[setIndex]?.[onlyPRs],
+            );
 
           return (
             // eslint-disable-next-line @eslint-react/no-array-index-key
@@ -165,14 +175,8 @@ export default function WorkoutEntry({
                     )}
                   </Link>
                 ) : null}
-                {isClimbingExercise(exercise.id) ? (
-                  <ClimbingStats
-                    setAndLocationPairs={workoutExercise.sets.map((set) => [
-                      set,
-                      location?.boulderCircuits,
-                      workout,
-                    ])}
-                  />
+                {isClimbing ? (
+                  <ClimbingStats setAndLocationPairs={setsWithLocations} />
                 ) : null}
               </div>
               {workoutExercise.comment ? (
@@ -182,11 +186,7 @@ export default function WorkoutEntry({
               ) : null}
               <WorkoutEntryExercise
                 exercise={exercise}
-                setsWithLocations={workoutExercise.sets.map((set) => [
-                  set,
-                  location?.boulderCircuits,
-                  workout,
-                ])}
+                setsWithLocations={setsWithLocations}
                 exerciseIndex={exerciseIndex}
                 exerciseSetPRs={exerciseSetPRs}
                 onlyPRs={onlyPRs}

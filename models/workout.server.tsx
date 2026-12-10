@@ -450,7 +450,7 @@ function getSetScores(
     const grade = getSetGrade(set, boulderCircuits);
     if (!grade || sendType === SendType.Zone || sendType === SendType.Attempt) {
       return null;
-    } 
+    }
 
     return [grade, sendType === SendType.Flash ? 1 : 0];
   }
@@ -836,16 +836,14 @@ export function mergeWorkoutsOfExercise(
 
         let reversedSets = [...exercise.sets].reverse();
 
-        if (exercise.exerciseId === 2001) {
+        if (isClimbingExercise(exercise.exerciseId)) {
           reversedSets = reversedSets.map((set) => ({
             ...set,
             inputs: set.inputs.map((input, index) =>
               index === 0
                 ? {
                     ...input,
-                    value:
-                      input.value ??
-                      getSetGrade(set, location?.boulderCircuits),
+                    value: getSetGrade(set, location?.boulderCircuits) ?? NaN,
                   }
                 : input,
             ),
