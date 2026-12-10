@@ -204,13 +204,12 @@ export function DiaryAgendaDayDueSet({
   const frequency = dueSet.exerciseSchedule.frequency;
   const cyclesOverdue =
     frequency &&
+    dueSet.lastWorkedOutAt &&
     (max([
       endOfDayButItRespectsDayStartHour(dayRange.start),
       dueSet.dueOn,
     ]).getTime() -
-      (dueSet?.lastWorkedOutAt
-        ? new Date(dueSet.lastWorkedOutAt).getTime()
-        : 0)) /
+      new Date(dueSet.lastWorkedOutAt).getTime()) /
       ((frequency.years ?? 0) * 365 * 24 * 60 * 60 * 1000 +
         (frequency.months ?? 0) * 30 * 24 * 60 * 60 * 1000 +
         (frequency.weeks ?? 0) * 7 * 24 * 60 * 60 * 1000 +
