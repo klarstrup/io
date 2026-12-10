@@ -19,7 +19,7 @@ import { RunDoubleRuns } from "../../../sources/rundouble.server";
 import { SportstimingFavorites } from "../../../sources/sportstiming.server";
 import { TopLoggerGraphQL } from "../../../sources/toplogger.server";
 import { DataSource, UserDataSource } from "../../../sources/utils";
-import { epoch } from "../../../utils";
+import { dayStartHour, DEFAULT_TIMEZONE, epoch } from "../../../utils";
 
 // $createObjectId only exists from MongoDB 8.3, so build a random 24-char hex
 // string (ObjectId-shaped, 96 bits) from $rand. Every $rand is evaluated
@@ -41,6 +41,21 @@ export async function* materializeToploggerWorkouts(
   const t = new Date();
 
   const topLoggerGraphQLId = dataSource.config.graphQLId;
+
+  // TopLogger only has the date, but the first climb logged that day was when or
+  // not long after the workout started
+  const workedOutAt = {
+    $ifNull: [
+      { $min: "$climbLogs.loggedAt" },
+      {
+        $dateAdd: {
+          startDate: { $first: "$climbLogs.climbedAtDate" },
+          unit: "hour",
+          amount: 17,
+        },
+      },
+    ],
+  };
 
   yield* TopLoggerGraphQL.aggregate([
     {
@@ -146,6 +161,58 @@ export async function* materializeToploggerWorkouts(
     },
     { $set: { gym: { $first: "$gym" } } },
     {
+      $lookup: {
+        from: "toplogger_graphql",
+        localField: "climbId",
+        foreignField: "climbId",
+        pipeline: [
+          { $match: { __typename: "ClimbUser", userId: topLoggerGraphQLId } },
+        ],
+        as: "climbUser",
+      },
+    },
+    {
+      $set: {
+        loggedAt: {
+          $min: {
+            $filter: {
+              input: [
+                // When we first scraped it
+                { $toDate: "$_id" },
+                // When the climb was last logged
+                { $first: "$climbUser.updatedAt" },
+              ],
+              as: "date",
+              // Not when it was scraped or logged again on another day
+              cond: {
+                $eq: [
+                  {
+                    $dateToString: {
+                      format: "%Y-%m-%d",
+                      date: {
+                        $dateSubtract: {
+                          startDate: "$$date",
+                          unit: "hour",
+                          amount: dayStartHour,
+                        },
+                      },
+                      timezone: user.timeZone ?? DEFAULT_TIMEZONE,
+                    },
+                  },
+                  {
+                    $dateToString: {
+                      format: "%Y-%m-%d",
+                      date: "$climbedAtDate",
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+    {
       $group: {
         _id: {
           climbedAtDate: {
@@ -176,28 +243,9 @@ export async function* materializeToploggerWorkouts(
         },
         _id: 0,
         userId: { $literal: user.id },
-        // TODO: Get these times right, toplogger mostly only returns dates but we have to be able to get times somehow...
-        createdAt: {
-          $dateAdd: {
-            startDate: { $first: "$climbLogs.climbedAtDate" },
-            unit: "hour",
-            amount: 17,
-          },
-        },
-        updatedAt: {
-          $dateAdd: {
-            startDate: { $first: "$climbLogs.climbedAtDate" },
-            unit: "hour",
-            amount: 17,
-          },
-        },
-        workedOutAt: {
-          $dateAdd: {
-            startDate: { $first: "$climbLogs.climbedAtDate" },
-            unit: "hour",
-            amount: 17,
-          },
-        },
+        createdAt: workedOutAt,
+        updatedAt: workedOutAt,
+        workedOutAt,
         materializedAt: "$$NOW",
         source: { $literal: WorkoutSource.TopLogger },
         location: { $first: "$climbLogs.gym.name" },
