@@ -20,15 +20,19 @@ export const IcalEvents = proxyCollection<MongoVEvent | MongoVTodo>(
   "ical_events",
 );
 
-export const getURLsFromString = (str: string) => {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  return (
-    str
-      .match(urlRegex)
-      ?.slice(1)
-      .map((url) => url.replace(/<\/a>$/, "")) || []
-  );
-};
+const meetingURLRegex =
+  /^https:\/\/(teams\.microsoft\.com|meet\.google\.com)\//;
+const googleRedirectURLRegex = /^https?:\/\/www\.google\.com\/url\?/;
+const defunctURLRegex = /^https?:\/\/(hangouts|plus)\.google\.com(\/|$)/;
+const getURLRank = (url: string) =>
+  meetingURLRegex.test(url) ? 0 : googleRedirectURLRegex.test(url) ? 2 : 1;
+
+/** The URLs in a text or HTML, the most relevant first */
+export const getURLsFromString = (str: string) =>
+  (str.match(/https?:\/\/[^\s"<>]+/g) ?? [])
+    .filter((url) => !defunctURLRegex.test(url))
+    .sort((a, b) => getURLRank(a) - getURLRank(b));
+
 export interface IcalBetweenOptions {
   /**
    * Include entries that span the entire interval: events that start before
