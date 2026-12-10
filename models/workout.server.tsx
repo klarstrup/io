@@ -463,22 +463,40 @@ function getSetScores(
       ({ name, type }) => name === "Calisthenics" && type === TagType.Type,
     );
 
-  return exercise.inputs.map(({ type, allowed_units }, index) => {
-    if (type === InputType.Options) return 0;
-
+  const values = exercise.inputs.map(({ allowed_units }, index) => {
     const input = set.inputs[index];
     const unit = allowed_units?.find(({ name }) => name === input?.unit);
     // Rounded, so that 45 min is the same as 0.75 hr
-    const value =
+    return (
       Math.round(
         ((Number(input?.value) || 0) / (unit?.conversion_factor ?? 1)) * 1e6,
-      ) / 1e6;
+      ) / 1e6
+    );
+  });
+  const distance =
+    values[
+      exercise.inputs.findIndex(({ type }) => type === InputType.Distance)
+    ];
 
-    if (isForSpeed && (type === InputType.Pace || type === InputType.Time)) {
-      return value ? -value : -Infinity;
+  return values.map((value, index) => {
+    switch (exercise.inputs[index]!.type) {
+      case InputType.Options:
+      case InputType.Heartrate:
+      // Only sometimes logged, and time and distance tell the same
+      case InputType.Pace:
+      case InputType.Rate:
+        return 0;
+      case InputType.Time:
+        if (!isForSpeed) break;
+        // Rounded, so that 5 km in 25 min is as fast as 10 km in 50 min
+        return value && distance
+          ? Number((distance / value).toPrecision(5))
+          : 0;
     }
 
-    return input?.assistType === AssistType.Assisted ? -value : value;
+    return set.inputs[index]?.assistType === AssistType.Assisted
+      ? -value
+      : value;
   });
 }
 

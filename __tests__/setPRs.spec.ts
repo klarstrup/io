@@ -126,6 +126,32 @@ describe("set PRs", () => {
     expect(times(running)).toEqual([["all-time"], [null], ["all-time"]]);
   });
 
+  test("are for going faster or further, for what has a distance", () => {
+    expect(
+      getPRs(running, {
+        "2026-01-01": [[30, 5]],
+        // Shorter, and no faster
+        "2026-01-02": [[25, 4]],
+        // Slower, but longer
+        "2026-01-03": [[70, 10]],
+        // Faster, but shorter
+        "2026-01-04": [[10, 2]],
+        // Shorter at the same pace
+        "2026-01-05": [[49, 7]],
+      }),
+    ).toEqual([["all-time"], [null], ["all-time"], ["all-time"], [null]]);
+  });
+
+  test("disregard pace and heart rate", () => {
+    expect(
+      getPRs(running, {
+        "2026-01-01": [[30, 5]],
+        "2026-01-02": [[30, 5, 6, 140]],
+        "2026-01-03": [[30, 5, 5, 180]],
+      }),
+    ).toEqual([["all-time"], [null], [null]]);
+  });
+
   test("compare sets logged in different units", () => {
     expect(
       getPRs(drumming, {
