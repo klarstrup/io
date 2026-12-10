@@ -593,11 +593,10 @@ export default function UserStuffWorkoutSchedulesForm({
             ) => {
               if (!selected) return;
 
-              const schedule =
-                exerciseSchedules.find(
-                  (s) => s.exerciseProgram.exerciseId === selected.value,
-                ) ??
-                (await createUserExerciseSchedule(user.id, selected.value));
+              const schedule = await createUserExerciseSchedule(
+                user.id,
+                selected.value,
+              );
 
               setExerciseScheduleBeingEditedId(schedule.id);
               router.refresh();
