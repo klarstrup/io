@@ -172,6 +172,7 @@ function WeatherBadge({
                 prettyPrintWeatherCode(extendedWeatherCode) + " " + memoDate
               }
               width={20}
+              height={20}
               className="-my-1 align-middle"
             />
           ) : (

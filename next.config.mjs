@@ -30,6 +30,13 @@ const nextConfig = {
     },
   ],
   redirects: () => [{ source: "/", destination: "/diary", permanent: false }],
+  turbopack: {
+    rules: {
+      // Imported as just their URLs. As images they'd each come with a blurred
+      // placeholder, which there's no use for, in the diary's JavaScript
+      "**/components/weather-icons/*.png": { type: "asset" },
+    },
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "shared.fastly.steamstatic.com" },
