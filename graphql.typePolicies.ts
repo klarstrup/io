@@ -71,6 +71,12 @@ const getRefetchableEntryInterval = (node: object, readField: ReadField) => {
     case "Achievement":
       start = end = readTime("unlockedAt");
       break;
+    case "NextSet": {
+      // An overdue one is due now, the server never has it due earlier
+      const dueOn = readTime("dueOn");
+      start = end = dueOn && max([dueOn, new Date()]);
+      break;
+    }
   }
   return start && end ? { start, end } : null;
 };

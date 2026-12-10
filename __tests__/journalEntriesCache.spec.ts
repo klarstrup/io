@@ -1,5 +1,5 @@
 import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import { Observable } from "rxjs";
 import { UserJournalEntriesDocument } from "../graphql.generated/graphql";
 import {
@@ -61,7 +61,50 @@ const makeOtherEntries = (day: number) => {
   ];
 };
 
+const makeNextSet = (id: string, dueOn: Date) => ({
+  __typename: "NextSet" as const,
+  id,
+  lastWorkedOutAt: null,
+  dueOn: dueOn.toISOString(),
+  exerciseId: 2010,
+  successful: null,
+  nextWorkingSets: null,
+  nextWorkingSetInputs: null,
+  exerciseSchedule: {
+    __typename: "ExerciseSchedule" as const,
+    id: `schedule-${id}`,
+    exerciseId: 2010,
+    exerciseInfo: {
+      __typename: "ExerciseInfo" as const,
+      id: 2010,
+      aliases: [],
+      name: "Knuckle Plank",
+      isHidden: false,
+      inputs: [],
+      tags: [],
+    },
+    enabled: true,
+    frequency: {
+      __typename: "Duration" as const,
+      years: null,
+      months: null,
+      weeks: null,
+      days: 3.5,
+      hours: null,
+      minutes: null,
+      seconds: null,
+    },
+    increment: null,
+    workingSets: null,
+    workingReps: null,
+    deloadFactor: null,
+    baseWeight: null,
+    snoozedUntil: null,
+  },
+});
+
 type Entry =
+  | ReturnType<typeof makeNextSet>
   | ReturnType<typeof makeEvents>[number]
   | ReturnType<typeof makeOtherEntries>[number];
 
@@ -76,6 +119,8 @@ const entryTime = (entry: Entry) => {
       return new Date(entry.timestamp);
     case "Achievement":
       return new Date(entry.unlockedAt);
+    case "NextSet":
+      return new Date(entry.dueOn);
   }
 };
 
@@ -177,6 +222,10 @@ const cachedEntryIds = (client: ReturnType<typeof makeClient>) =>
     .sort();
 
 describe("journalEntries cache", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
   it("keeps the days loaded while scrolling when a scrape refetches the diary", async () => {
     const client = makeClient(makeEvents());
     const subscription = await openAndLoadEarlierDays(client);
@@ -233,6 +282,66 @@ describe("journalEntries cache", () => {
       ].sort(),
     );
     subscription.unsubscribe();
+  });
+
+  it("drops a due set once it's been done", async () => {
+    const entries: Entry[] = [
+      makeNextSet("next-done", new Date("2026-12-09T09:00:00Z")),
+      makeNextSet("next-remaining", new Date("2026-12-09T09:00:00Z")),
+    ];
+    const client = makeClient(entries);
+    setSystemTime(new Date("2026-12-09T09:00:00Z"));
+    const subscription = client
+      .watchQuery({
+        query: UserJournalEntriesDocument,
+        variables: openingDays,
+      })
+      .subscribe(() => {});
+    await client.refetchObservableQueries();
+    expect(cachedEntryIds(client)).toEqual(["next-done", "next-remaining"]);
+
+    // Loading days in the past doesn't return due sets, but they're still due
+    await client.query({
+      query: UserJournalEntriesDocument,
+      variables: { after: "2026-12-1", before: "2026-12-8" },
+      fetchPolicy: "network-only",
+    });
+    expect(cachedEntryIds(client)).toEqual(["next-done", "next-remaining"]);
+
+    // The done one is next due after the refetched days
+    setSystemTime(new Date("2026-12-10T09:00:00Z"));
+    entries.splice(
+      0,
+      entries.length,
+      makeNextSet("next-done", new Date("2026-12-13T21:00:00Z")),
+      makeNextSet("next-remaining", new Date("2026-12-10T09:00:00Z")),
+    );
+    await client.refetchObservableQueries();
+
+    expect(cachedEntryIds(client)).toEqual(["next-remaining"]);
+    subscription.unsubscribe();
+  });
+
+  it("drops a due set from before the refetched days", async () => {
+    const entries: Entry[] = [
+      makeNextSet("next-done", new Date("2026-12-05T09:00:00Z")),
+    ];
+    const client = makeClient(entries);
+    await client.query({
+      query: UserJournalEntriesDocument,
+      variables: { after: "2026-12-4", before: "2026-12-7" },
+    });
+    expect(cachedEntryIds(client)).toEqual(["next-done"]);
+
+    setSystemTime(new Date("2026-12-09T09:00:00Z"));
+    entries.splice(0, entries.length);
+    await client.query({
+      query: UserJournalEntriesDocument,
+      variables: openingDays,
+      fetchPolicy: "network-only",
+    });
+
+    expect(cachedEntryIds(client)).toEqual([]);
   });
 
   it("loses the days loaded while scrolling without the merging refetch", async () => {
