@@ -246,4 +246,67 @@ describe("journalEntries cache", () => {
     );
     subscription.unsubscribe();
   });
+
+  it("reads dates although workouts saved by an earlier version lack PRs", async () => {
+    const client = makeClient(makeOtherEntries(9));
+    client.cache.restore({
+      ROOT_QUERY: { __typename: "Query", user: { __ref: "User:user" } },
+      "User:user": {
+        __typename: "User",
+        id: "user",
+        "journalEntries:{}": {
+          __typename: "JournalEntriesConnection",
+          pageInfo: {
+            __typename: "PageInfo",
+            hasNextPage: true,
+            hasPreviousPage: true,
+            startCursor: "2026-12-1",
+            endCursor: "2026-12-2",
+          },
+          nodes: [{ __ref: "Workout:workout" }],
+        },
+      },
+      "Workout:workout": {
+        __typename: "Workout",
+        id: "workout",
+        createdAt: "2026-12-01T12:00:00.000Z",
+        updatedAt: "2026-12-01T12:00:00.000Z",
+        workedOutAt: "2026-12-01T12:00:00.000Z",
+        materializedAt: null,
+        locationId: null,
+        source: "self",
+        exercises: [{ __ref: "WorkoutExercise:exercise" }],
+      },
+      "WorkoutExercise:exercise": {
+        __typename: "WorkoutExercise",
+        id: "exercise",
+        exerciseId: 2,
+        displayName: null,
+        comment: null,
+        exerciseInfo: {
+          __typename: "ExerciseInfo",
+          id: 2,
+          aliases: [],
+          name: "Squat",
+          isHidden: false,
+          inputs: [],
+          instructions: [],
+          tags: [],
+        },
+        sets: [],
+      },
+    });
+
+    const { data } = await client.query({
+      query: UserJournalEntriesDocument,
+      variables: openingDays,
+      fetchPolicy: "network-only",
+    });
+
+    const nodes = data?.user?.journalEntries.nodes;
+    expect(nodes?.map((node) => node.__typename)).toContain("Workout");
+    expect(
+      nodes?.find((node) => node.__typename === "Meal")?.datetime,
+    ).toBeInstanceOf(Date);
+  });
 });

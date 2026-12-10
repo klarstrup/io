@@ -131,6 +131,9 @@ export const typePolicies: TypePolicies = {
   WorkoutExercise: {
     fields: {
       id: { read: (v: unknown) => (typeof v === "string" ? v : null) },
+      // Caches from before it was added lack it, and the diary's dates are only
+      // parsed if the cache has everything
+      setPRs: { read: (v: unknown) => v ?? null },
     },
   },
   WorkoutSet: {
