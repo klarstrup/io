@@ -379,6 +379,19 @@ export function WorkoutForm<R extends string>({
     watch,
   } = useForm<WorkoutDataFormData>({ mode: "onChange", defaultValues });
 
+  // Next keeps the form around after it's left, and reruns its effects when it's
+  // opened again. Unless it has an unsaved workout, the new one starts then.
+  const startNewWorkoutNow = useEvent(() => {
+    if (workout || getValues("exercises")?.length) return;
+    const now = new Date();
+    if (!isSameDayButItRespectsDayStartHour(tzDate, now)) return;
+    setValue(
+      "workedOutAt",
+      dateToInputDate(now, user?.timeZone ?? DEFAULT_TIMEZONE)!,
+    );
+  });
+  useEffect(() => startNewWorkoutNow(), [startNewWorkoutNow]);
+
   const { fields, append, update, remove } = useFieldArray({
     control,
     name: "exercises",
