@@ -13,7 +13,7 @@ import {
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useEvent } from "../../hooks";
 import { omitUndefined } from "../../utils";
-import { useCreateTodo } from "./DiaryAgendaDayCreateTodo";
+import { addTodoToCache, useCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayTodoMarkdown } from "./DiaryAgendaDayTodoMarkdown";
 import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
@@ -56,6 +56,12 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         }
       }
     ` as unknown as TypedDocumentNode<UpdateTodoMutation>,
+    {
+      update(cache, { data }) {
+        const updatedTodo = data?.updateTodo?.todo;
+        if (updatedTodo) addTodoToCache(cache, updatedTodo);
+      },
+    },
   );
   const [deleteTodo] = useMutation(
     gql`

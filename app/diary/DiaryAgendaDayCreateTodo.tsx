@@ -36,16 +36,17 @@ const CachedUserIdQuery = graphql(`
   }
 `);
 
-type CreatedTodo = NonNullable<
+export type CachedTodo = NonNullable<
   NonNullable<CreateTodoMutation["createTodo"]>["todo"]
 >;
 
 /**
- * Adds a created todo to the cached todos and diary entries. The diary places
+ * Adds a created or updated todo to the cached todos and diary entries, unless
+ * it's already there, like it isn't when it was in the backlog. The diary places
  * entries by their dates, so it goes in every range of entries, and shows in
  * whichever day it falls on.
  */
-function addCreatedTodo(cache: ApolloCache, todo: CreatedTodo) {
+export function addTodoToCache(cache: ApolloCache, todo: CachedTodo) {
   cache.updateQuery({ query: ListPageUserDocument }, (existing) => {
     if (!existing?.user?.todos) return;
     if (existing.user.todos.some(({ id }) => id === todo.id)) return;
@@ -79,7 +80,7 @@ export function useCreateTodo() {
   return useMutation(CreateTodoDocument, {
     update(cache, { data }) {
       const todo = data?.createTodo?.todo;
-      if (todo) addCreatedTodo(cache, todo);
+      if (todo) addTodoToCache(cache, todo);
     },
   });
 }
