@@ -9,6 +9,7 @@ import {
   isValid,
   max,
   startOfDay,
+  subDays,
 } from "date-fns";
 import {
   type DocumentNode,
@@ -1308,10 +1309,11 @@ export const resolvers: GQResolvers<
         throw new Error("Workout not found after update");
       }
 
-      // Unsnooze any exercise schedule that includes any of the exercises in the updated workout, since the user just did a workout that includes those exercises so they probably want to see the next sets for those exercises in their schedule again
-      const exerciseIdsInWorkout = updatedWorkout.exercises.map(
-        (exercise) => exercise.exerciseId,
-      );
+      // Unsnooze any exercise schedule that includes any of the exercises in the updated workout, since the user just did a workout that includes those exercises so they probably want to see the next sets for those exercises in their schedule again. Unless it's an older workout, which they didn't just do
+      const exerciseIdsInWorkout =
+        updatedWorkout.workedOutAt > subDays(new Date(), 1)
+          ? updatedWorkout.exercises.map((exercise) => exercise.exerciseId)
+          : [];
       const userDoc = await Users.findOne({ _id: new ObjectId(user.id) });
       let actuallyUnsnoozedAnySchedules = false;
       const updatedTodoSchedules = userDoc?.todoSchedules?.map((schedule) => {
