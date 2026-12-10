@@ -111,6 +111,8 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
   const handleDragEnd = useEvent((event: DragEndEvent) => {
     const { active, over } = event;
     if (!active.data.current || !over?.data.current) return;
+    // Held or nudged, but not moved anywhere
+    if (active.id === over.id) return;
 
     const overCurrent = over.data.current as Record<string, unknown>;
     const activeCurrent = active.data.current as Record<string, unknown>;
