@@ -1,7 +1,7 @@
 "use client";
 import type { TypedDocumentNode } from "@apollo/client";
 import { useMutation, useQuery } from "@apollo/client/react";
-import { TZDate } from "@date-fns/tz";
+import { tz, TZDate } from "@date-fns/tz";
 import { ObjectId } from "bson";
 import {
   addDays,
@@ -11,6 +11,7 @@ import {
   formatDistanceToNowStrict,
   isPast,
   isValid,
+  parseISO,
   subMilliseconds,
 } from "date-fns";
 import gql from "graphql-tag";
@@ -85,9 +86,13 @@ function dateToInputDate(
 ): Date | undefined {
   if (!date || !isValid(date)) return undefined;
 
-  return new TZDate(date, timeZone)
-    .toISOString()
-    .split(".")[0] as unknown as Date;
+  return (
+    new TZDate(date, timeZone)
+      .toISOString()
+      .split(".")[0]!
+      // The browser drops them too, which would make the form start out dirty
+      .replace(/:00$/, "") as unknown as Date
+  );
 }
 
 const setValueAs = (v: unknown) =>
@@ -490,10 +495,10 @@ export function WorkoutForm<R extends string>({
 
           const newWorkout = {
             // Shit that will change
-            workedOutAt: new TZDate(
-              data.workedOutAt,
-              user.timeZone ?? DEFAULT_TIMEZONE,
-            ),
+            // Shown in the user's time zone, which might not be the browser's
+            workedOutAt: parseISO(String(data.workedOutAt), {
+              in: tz(user.timeZone ?? DEFAULT_TIMEZONE),
+            }),
             exercises: data.exercises?.map((exercise) => ({
               ...exercise,
               sets: exercise.sets.map((set) => ({
@@ -520,6 +525,8 @@ export function WorkoutForm<R extends string>({
             await updateWorkout({
               variables: { input: { id: workout.id, data: newWorkout } },
             });
+            // It's saved, so it's no longer dirty
+            reset(data, { keepValues: true });
             // Invalidate user workout schedules so that next sets are recalculated based on the updated workout
             client.cache.evict({
               id: client.cache.identify({ __typename: "User", id: user.id }),
@@ -732,7 +739,10 @@ export function WorkoutForm<R extends string>({
                     {field.comment != undefined ? (
                       <StealthButton
                         onClick={() =>
-                          update(index, { ...field, comment: null })
+                          update(index, {
+                            ...getValues(`exercises.${index}`),
+                            comment: null,
+                          })
                         }
                         className="mx-0.5"
                       >
@@ -740,7 +750,12 @@ export function WorkoutForm<R extends string>({
                       </StealthButton>
                     ) : (
                       <StealthButton
-                        onClick={() => update(index, { ...field, comment: "" })}
+                        onClick={() =>
+                          update(index, {
+                            ...getValues(`exercises.${index}`),
+                            comment: "",
+                          })
+                        }
                         className="mx-0.5"
                       >
                         ✍️
