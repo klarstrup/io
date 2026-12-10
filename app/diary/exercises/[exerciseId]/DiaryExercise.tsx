@@ -9,7 +9,7 @@ import { Locations } from "../../../../models/location.server";
 import { isClimbingExercise } from "../../../../models/workout";
 import {
   getAllWorkoutExercises,
-  getIsSetPR,
+  getSetPRs,
   MaterializedWorkoutsView,
   mergeWorkoutsOfExercise,
 } from "../../../../models/workout.server";
@@ -139,6 +139,8 @@ async function DiaryExerciseList({
     timeframe satisfies never;
   }
 
+  const showsPRs = !isClimbingExercise(exerciseId) || Boolean(prType);
+
   let allWorkoutsOfExercise = userId
     ? (
         await MaterializedWorkoutsView.find(
@@ -146,7 +148,8 @@ async function DiaryExerciseList({
             userId,
             "exercises.exerciseId": exerciseId,
             deletedAt: { $exists: false },
-            ...(workedOutAtFilter
+            // Whether a set is a PR depends on the workouts before it
+            ...(workedOutAtFilter && !showsPRs
               ? { workedOutAt: { $gte: workedOutAtFilter } }
               : undefined),
           },
@@ -161,35 +164,39 @@ async function DiaryExerciseList({
     ? await Locations.find({ userId }, { sort: { name: 1 } }).toArray()
     : [];
 
-  if (userId && mergeWorkouts) {
-    allWorkoutsOfExercise = [
-      mergeWorkoutsOfExercise(allWorkoutsOfExercise, userId, locations),
-    ];
+  const setPRs = showsPRs ? getSetPRs(exerciseId, allWorkoutsOfExercise) : null;
+
+  if (workedOutAtFilter) {
+    allWorkoutsOfExercise = allWorkoutsOfExercise.filter(
+      ({ workedOutAt }) => workedOutAt >= workedOutAtFilter,
+    );
   }
 
   const workoutsExerciseSetPRs: Record<string, Record<PRType, boolean>[][]> =
     {};
-
-  if (!isClimbingExercise(exerciseId) || prType) {
+  if (setPRs) {
     for (const workout of allWorkoutsOfExercise) {
-      if (!workoutsExerciseSetPRs[workout.id]) {
-        workoutsExerciseSetPRs[workout.id] = [];
-      }
-
-      const precedingWorkouts = allWorkoutsOfExercise.filter(
-        (w) => w.workedOutAt < workout.workedOutAt,
+      workoutsExerciseSetPRs[workout.id] = workout.exercises.map(({ sets }) =>
+        sets.map((set) => setPRs.get(set)!),
       );
-
-      const exerciseSetsPRs: Record<PRType, boolean>[] = [];
-      for (const set of workout.exercises.find(
-        (e) => e.exerciseId === exerciseId,
-      )?.sets ?? []) {
-        exerciseSetsPRs.push(
-          getIsSetPR(workout, precedingWorkouts, exerciseId, set),
-        );
-      }
-      workoutsExerciseSetPRs[workout.id]!.push(exerciseSetsPRs);
     }
+  }
+
+  if (userId && mergeWorkouts) {
+    const mergedWorkout = mergeWorkoutsOfExercise(
+      allWorkoutsOfExercise,
+      userId,
+      locations,
+    );
+    if (setPRs) {
+      // In the order that the sets are merged
+      workoutsExerciseSetPRs[mergedWorkout.id] = [
+        allWorkoutsOfExercise.flatMap(({ id }) =>
+          workoutsExerciseSetPRs[id]!.flatMap((PRs) => PRs.toReversed()),
+        ),
+      ];
+    }
+    allWorkoutsOfExercise = [mergedWorkout];
   }
 
   const filteredWorkoutsOfExercise = allWorkoutsOfExercise.filter((workout) => {

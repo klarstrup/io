@@ -1,0 +1,119 @@
+import { describe, expect, test } from "bun:test";
+import { getSetPRs } from "../models/workout.server";
+
+const bulgarianSplitSquat = 474;
+const pullUp = 288;
+const running = 518;
+const deadHang = 1434;
+
+/** Every set's PR, given workouts' sets' values by date */
+const getPRs = (
+  exerciseId: number,
+  workouts: Record<string, (number | undefined)[][]>,
+) => {
+  const workoutsWithSets = Object.entries(workouts).map(([date, sets]) => ({
+    workedOutAt: new Date(date),
+    exercises: [
+      {
+        id: date,
+        exerciseId,
+        sets: sets.map((values, i) => ({
+          id: String(i),
+          inputs: values.map((value) => ({ value: value! })),
+        })),
+      },
+    ],
+  }));
+  const setPRs = getSetPRs(exerciseId, workoutsWithSets);
+
+  return workoutsWithSets.map(({ exercises }) =>
+    exercises[0]!.sets.map((set) => {
+      const { allTimePR, oneYearPR, threeMonthPR } = setPRs.get(set)!;
+      return allTimePR
+        ? "all-time"
+        : oneYearPR
+          ? "year"
+          : threeMonthPR
+            ? "3 months"
+            : null;
+    }),
+  );
+};
+
+describe("set PRs", () => {
+  test("go by how long ago a set was last as good", () => {
+    expect(
+      getPRs(bulgarianSplitSquat, {
+        "2024-01-01": [[60, 5]],
+        "2025-06-01": [[50, 5]],
+        "2025-12-01": [[50, 5]],
+        "2026-01-01": [[50, 5]],
+        "2026-02-01": [[60, 5]],
+        "2026-03-01": [[60, 6]],
+      }),
+    ).toEqual([
+      ["all-time"],
+      ["year"],
+      ["3 months"],
+      [null],
+      ["year"],
+      ["all-time"],
+    ]);
+  });
+
+  test("take more weight or more reps, but not one for the other", () => {
+    expect(
+      getPRs(bulgarianSplitSquat, {
+        "2026-01-01": [
+          [50, 8],
+          [60, 5],
+          [50, 8],
+          [55, 5],
+          [55, 6],
+        ],
+      }),
+    ).toEqual([["all-time", "all-time", null, null, "all-time"]]);
+  });
+
+  test("don't depend on the order of the workouts", () => {
+    expect(
+      getPRs(bulgarianSplitSquat, {
+        "2026-01-02": [[50, 5]],
+        "2026-01-01": [[60, 5]],
+      }),
+    ).toEqual([[null], ["all-time"]]);
+  });
+
+  test("aren't kept by sets that weren't filled in", () => {
+    expect(
+      getPRs(bulgarianSplitSquat, {
+        "2026-01-01": [[60, NaN]],
+        "2026-01-02": [[50, 5]],
+      }),
+    ).toEqual([["all-time"], ["all-time"]]);
+  });
+
+  test("count no added weight as none", () => {
+    expect(
+      getPRs(pullUp, {
+        "2026-01-01": [[5]],
+        "2026-01-02": [[5, 0]],
+        "2026-01-03": [[5, 1]],
+      }),
+    ).toEqual([["all-time"], [null], ["all-time"]]);
+  });
+
+  test("are for less time when running and more when hanging", () => {
+    const times = (exerciseId: number) => {
+      const set = (time: number) =>
+        exerciseId === running ? [time, 5] : [time];
+      return getPRs(exerciseId, {
+        "2026-01-01": [set(60)],
+        "2026-01-02": [set(70)],
+        "2026-01-03": [set(50)],
+      });
+    };
+    expect(times(deadHang)).toEqual([["all-time"], ["all-time"], [null]]);
+    expect(times(running)).toEqual([["all-time"], [null], ["all-time"]]);
+  });
+});

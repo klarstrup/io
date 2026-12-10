@@ -109,12 +109,12 @@ export function WorkoutEntryExercise({
             }
           }
 
-          // PRs are only reported for the first set of a repeated set
+          // Only one of a repeated set's is a PR: the last if workouts are merged
           const setPR =
             typeof exerciseIndex === "number" &&
-            exerciseSetPRs?.[exerciseIndex]?.[
-              setIndex - (repeatCount ? repeatCount - 1 : 0)
-            ];
+            exerciseSetPRs?.[exerciseIndex]
+              ?.slice(setIndex + 1 - (repeatCount ?? 1), setIndex + 1)
+              .find(({ threeMonthPR }) => threeMonthPR);
           if (onlyPRs && !setPR?.[onlyPRs]) return memo;
 
           memo.push(

@@ -1,5 +1,6 @@
 import {
   addHours,
+  compareAsc,
   type Interval,
   isBefore,
   isFuture,
@@ -17,6 +18,7 @@ import { proxyCollection } from "../utils.server";
 import { exercisesById } from "./exercises";
 import {
   AssistType,
+  type ExerciseData,
   InputType,
   SendType,
   TagType,
@@ -433,82 +435,78 @@ export async function* getNextSets(
   }
 }
 
-export const noPR = {
-  allTimePR: false,
-  oneYearPR: false,
-  threeMonthPR: false,
-} satisfies Record<PRType, boolean>;
-
-export function getIsSetPR(
-  workout: WorkoutData,
-  precedingWorkouts: WithId<WorkoutData>[],
-  exerciseId: WorkoutData["exercises"][number]["exerciseId"],
-  set: WorkoutExerciseSet,
-) {
-  const exercise = exercisesById.get(exerciseId);
-  if (!exercise) return noPR;
-
-  const inputValues = set.inputs.map(
-    ({ assistType, value }) =>
-      (assistType === AssistType.Assisted ? -value : value) || 0,
+/** A set's inputs as numbers of which higher ones are always better */
+function getSetScores(set: WorkoutExerciseSet, exercise: ExerciseData) {
+  // Calisthenics are typically done for time, not for speed
+  const isForSpeed = !exercise.tags?.some(
+    ({ name, type }) => name === "Calisthenics" && type === TagType.Type,
   );
-  const now1YearAgo = subYears(workout.workedOutAt, 1);
-  const now3MonthsAgo = subMonths(workout.workedOutAt, 3);
-  let allTimePR = true;
-  let oneYearPR = true;
-  let threeMonthPR = true;
-  for (const precedingWorkout of [...precedingWorkouts, workout]) {
-    for (const workoutExercise of precedingWorkout.exercises) {
+
+  return exercise.inputs.map(({ type }, index) => {
+    const input = set.inputs[index];
+    const value = Number(input?.value) || 0;
+
+    if (isForSpeed && (type === InputType.Pace || type === InputType.Time)) {
+      return value ? -value : -Infinity;
+    }
+
+    return input?.assistType === AssistType.Assisted ? -value : value;
+  });
+}
+
+/**
+ * Which PRs every set of an exercise was when it was done. A set isn't one if
+ * an earlier set was at least as good in every way.
+ */
+export function getSetPRs(
+  exerciseId: WorkoutExercise["exerciseId"],
+  /** All of them, or a set could pass for a PR that it wasn't */
+  workouts: Pick<WorkoutData, "workedOutAt" | "exercises">[],
+) {
+  const setPRs = new Map<WorkoutExerciseSet, Record<PRType, boolean>>();
+  const exercise = exercisesById.get(exerciseId);
+  if (!exercise) return setPRs;
+
+  type ScoredSet = { scores: number[]; workedOutAt: Date };
+  const isAsGoodAs = (a: ScoredSet, b: ScoredSet) =>
+    a.scores.every((score, index) => score >= b.scores[index]!);
+
+  // Most recent first, without those that a later set was as good as: whatever
+  // they'd keep from being a PR, that one does as well, and for longer
+  let standingSets: ScoredSet[] = [];
+
+  for (const { workedOutAt, exercises } of workouts.toSorted((a, b) =>
+    compareAsc(a.workedOutAt, b.workedOutAt),
+  )) {
+    const yearAgo = subYears(workedOutAt, 1);
+    const threeMonthsAgo = subMonths(workedOutAt, 3);
+
+    for (const workoutExercise of exercises) {
       if (workoutExercise.exerciseId !== exerciseId) continue;
 
-      setLoop: for (const exerciseSet of workoutExercise.sets) {
-        // Optimistic identity check
-        if (exerciseSet === set) break;
-        const inputs = exerciseSet.inputs;
+      for (const set of workoutExercise.sets) {
+        const scoredSet = { scores: getSetScores(set, exercise), workedOutAt };
+        const matchedAt = standingSets.find((standingSet) =>
+          isAsGoodAs(standingSet, scoredSet),
+        )?.workedOutAt;
 
-        for (const [index, { type: inputType }] of exercise.inputs.entries()) {
-          const input = inputs[index];
-          let value = input?.value;
-          if (value === undefined) {
-            if (inputType !== InputType.Weightassist) continue;
+        setPRs.set(set, {
+          allTimePR: !matchedAt,
+          oneYearPR: !matchedAt || matchedAt <= yearAgo,
+          threeMonthPR: !matchedAt || matchedAt <= threeMonthsAgo,
+        });
 
-            value = 0;
-          }
-          value = input?.assistType === AssistType.Assisted ? -value : value;
-          const inputValue = inputValues[index]!;
-
-          if (
-            (inputType === InputType.Pace || inputType === InputType.Time) &&
-            // Calisthenics are typically done for time, not for speed
-            !exercise.tags?.some(
-              ({ name, type }) =>
-                name === "Calisthenics" && type === TagType.Type,
-            )
-              ? value > inputValue
-              : value < inputValue
-          ) {
-            continue setLoop;
-          }
-        }
-
-        allTimePR = false;
-
-        if (precedingWorkout.workedOutAt > now1YearAgo) {
-          oneYearPR = false;
-        }
-
-        if (precedingWorkout.workedOutAt > now3MonthsAgo) {
-          threeMonthPR = false;
-        }
+        standingSets = [
+          scoredSet,
+          ...standingSets.filter(
+            (standingSet) => !isAsGoodAs(scoredSet, standingSet),
+          ),
+        ];
       }
     }
   }
 
-  return {
-    allTimePR,
-    oneYearPR,
-    threeMonthPR,
-  };
+  return setPRs;
 }
 
 export const updateLocationCounts = async (userId: string) =>
@@ -652,7 +650,9 @@ export const calculate60dayTop10AverageSendGrade = (
 
   if (!grades.length) return null;
 
-  return grades.slice(0, 10).reduce((sum, grade) => sum + grade, 0) / 10;
+  const top10 = grades.slice(0, 10);
+
+  return top10.reduce((sum, grade) => sum + grade, 0) / top10.length;
 };
 
 export const calculate60dayTop10AverageFlashGrade = (
@@ -680,7 +680,9 @@ export const calculate60dayTop10AverageFlashGrade = (
 
   if (!grades.length) return null;
 
-  return grades.slice(0, 10).reduce((sum, grade) => sum + grade, 0) / 10;
+  const top10 = grades.slice(0, 10);
+
+  return top10.reduce((sum, grade) => sum + grade, 0) / top10.length;
 };
 
 export const calculate60dayTop10AverageAttemptGrade = (
@@ -710,7 +712,9 @@ export const calculate60dayTop10AverageAttemptGrade = (
 
   if (!grades.length) return null;
 
-  return grades.slice(0, 10).reduce((sum, grade) => sum + grade, 0) / 10;
+  const top10 = grades.slice(0, 10);
+
+  return top10.reduce((sum, grade) => sum + grade, 0) / top10.length;
 };
 
 export function mergeWorkoutsOfExercise(
