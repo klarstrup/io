@@ -60,11 +60,16 @@ export function DiaryAgendaDayDayAllDayEvents({
         const startOfEventDay = startOfDayButItRespectsDayStartHour(
           event.start,
         );
-        const dayNo = differenceInDays(dayRange.start, startOfEventDay);
-        const numDays = differenceInDays(
-          endOfDayButItRespectsDayStartHour(event.end),
-          startOfEventDay,
-        );
+        // All-day events start at midnight UTC, which is in the day before the
+        // first one they show on
+        const firstDayNo = event.datetype === "date" ? 0 : 1;
+        const dayNo =
+          differenceInDays(dayRange.start, startOfEventDay) + firstDayNo;
+        const numDays =
+          differenceInDays(
+            endOfDayButItRespectsDayStartHour(event.end),
+            startOfEventDay,
+          ) + firstDayNo;
         const isFirstDay = dayNo === 1;
         const isLastDay = dayNo === numDays;
 
