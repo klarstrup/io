@@ -645,6 +645,10 @@ export const updateExerciseCounts = async (userId: string) => {
   ]).toArray();
 };
 
+/** Updates what's shown about the user's exercises and locations, from their materialized workouts */
+export const updateWorkoutCounts = (userId: string) =>
+  Promise.all([updateExerciseCounts(userId), updateLocationCounts(userId)]);
+
 export interface IWorkoutExercisesView {
   userId: string;
   exerciseId: number;

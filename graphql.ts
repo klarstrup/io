@@ -64,6 +64,7 @@ import {
   getExerciseSetPRs,
   getNextSets,
   MaterializedWorkoutsView,
+  updateWorkoutCounts,
   WorkoutExercisesView,
   WorkoutLocationsView,
   Workouts,
@@ -111,6 +112,14 @@ const emitGraphQLUpdate = (
 
   waitUntil(publishToUser(userId, { data: message }));
 };
+
+/** Counts the saved workout before open pages refresh, without keeping the mutation waiting for it */
+const updateCountsAndNotify = (userId: string) =>
+  waitUntil(
+    updateWorkoutCounts(userId).finally(() =>
+      notifyUserDataChanged(userId, "io"),
+    ),
+  );
 
 const dateScalar = new GraphQLScalarType({
   name: "Date",
@@ -1193,10 +1202,11 @@ export const resolvers: GQResolvers<
         throw new Error("Workout not found after creation");
       }
 
-      // Unsnooze any exercise schedule that includes any of the exercises in the updated workout, since the user just did a workout that includes those exercises so they probably want to see the next sets for those exercises in their schedule again
-      const exerciseIdsInWorkout = createdWorkout.exercises.map(
-        (exercise) => exercise.exerciseId,
-      );
+      // Unsnooze any exercise schedule that includes any of the exercises in the updated workout, since the user just did a workout that includes those exercises so they probably want to see the next sets for those exercises in their schedule again. Unless it's an older workout, which they didn't just do
+      const exerciseIdsInWorkout =
+        createdWorkout.workedOutAt > subDays(new Date(), 1)
+          ? createdWorkout.exercises.map((exercise) => exercise.exerciseId)
+          : [];
       const userDoc = await Users.findOne({ _id: new ObjectId(user.id) });
       let actuallyUnsnoozedAnySchedules = false;
       const updatedTodoSchedules = userDoc?.todoSchedules?.map((schedule) => {
@@ -1216,7 +1226,7 @@ export const resolvers: GQResolvers<
         );
       }
 
-      waitUntil(notifyUserDataChanged(user.id, "io"));
+      updateCountsAndNotify(user.id);
 
       return {
         __typename: "UpdateWorkoutPayload",
@@ -1355,7 +1365,7 @@ export const resolvers: GQResolvers<
         );
       }
 
-      waitUntil(notifyUserDataChanged(user.id, "io"));
+      updateCountsAndNotify(user.id);
 
       return {
         __typename: "UpdateWorkoutPayload",
@@ -1432,7 +1442,7 @@ export const resolvers: GQResolvers<
         throw new Error("Workout not found after update");
       }
 
-      waitUntil(notifyUserDataChanged(user.id, "io"));
+      updateCountsAndNotify(user.id);
 
       return {
         __typename: "UpdateWorkoutPayload",

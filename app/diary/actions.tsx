@@ -11,8 +11,8 @@ import { Locations } from "../../models/location.server";
 import type { ITodoScheduleWithExerciseProgram } from "../../models/user";
 import { Users } from "../../models/user.server";
 import {
-  updateExerciseCounts,
   updateLocationCounts,
+  updateWorkoutCounts,
   Workouts,
 } from "../../models/workout.server";
 import type { DataSource, UserDataSource } from "../../sources/utils";
@@ -32,14 +32,15 @@ export async function deleteWorkout(workoutId: string) {
     { $set: { deletedAt: new Date() } },
   );
 
-  waitUntil(updateLocationCounts(user.id));
-  waitUntil(updateExerciseCounts(user.id));
-
   await arrayFromAsyncIterable(materializeIoWorkouts(user));
 
   revalidatePath("/diary");
 
-  emitIoUpdate(user.id);
+  waitUntil(
+    updateWorkoutCounts(user.id).finally(() =>
+      notifyUserDataChanged(user.id, "io"),
+    ),
+  );
 
   return result.modifiedCount;
 }
