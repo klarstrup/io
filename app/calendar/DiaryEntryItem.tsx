@@ -1,4 +1,3 @@
-"use client";
 import { TZDate } from "@date-fns/tz";
 import Link from "next/link";
 import type { JSX } from "react";
