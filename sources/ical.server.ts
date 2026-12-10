@@ -145,7 +145,9 @@ export async function* getUserIcalEventsBetween(
               recurrence.end &&
               recurrence.end < sourceStartDate) ||
             (sourceEndDate && recurrence.start > sourceEndDate) ||
-            recurrence.start.toJSON() === event.start.toJSON()
+            // It's the same as the event itself, unless it replaces it
+            (recurrence.start.toJSON() === event.start.toJSON() &&
+              recurrence.recurrenceid?.toJSON() !== event.start.toJSON())
           ) {
             continue;
           }
