@@ -1,7 +1,11 @@
 import { TZDate } from "@date-fns/tz";
 import { authUser } from "../../../../../auth";
 import { Modal } from "../../../../../components/Modal";
-import { dateToString, DEFAULT_TIMEZONE } from "../../../../../utils";
+import {
+  dateToString,
+  DEFAULT_TIMEZONE,
+  startOfDayButItRespectsDayStartHour,
+} from "../../../../../utils";
 import DiaryWorkout from "./DiaryWorkout";
 
 export default async function DiaryWorkoutModal(props: {
@@ -14,7 +18,9 @@ export default async function DiaryWorkoutModal(props: {
   const user = await authUser();
 
   const timeZone = user?.timeZone || DEFAULT_TIMEZONE;
-  const isToday = date === dateToString(TZDate.tz(timeZone));
+  const isToday =
+    date ===
+    dateToString(startOfDayButItRespectsDayStartHour(TZDate.tz(timeZone)));
   const dismissTo = isToday ? "/diary" : (`/diary/${date}` as const);
 
   if (!user) return null;

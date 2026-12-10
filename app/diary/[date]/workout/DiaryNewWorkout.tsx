@@ -4,7 +4,11 @@ import { TZDate } from "@date-fns/tz";
 import { gql } from "graphql-tag";
 import { authUser } from "../../../../auth";
 import { GetUserLocationsDocument } from "../../../../graphql.generated/graphql";
-import { dateToString, DEFAULT_TIMEZONE } from "../../../../utils";
+import {
+  dateToString,
+  DEFAULT_TIMEZONE,
+  startOfDayButItRespectsDayStartHour,
+} from "../../../../utils";
 import { WorkoutForm } from "../../WorkoutForm";
 
 export default function DiaryNewWorkout(props: {
@@ -14,7 +18,9 @@ export default function DiaryNewWorkout(props: {
   const { date, user } = props;
 
   const timeZone = user?.timeZone || DEFAULT_TIMEZONE;
-  const isToday = date === dateToString(TZDate.tz(timeZone));
+  const isToday =
+    date ===
+    dateToString(startOfDayButItRespectsDayStartHour(TZDate.tz(timeZone)));
 
   const dismissTo = isToday ? "/diary" : (`/diary/${date}` as const);
 

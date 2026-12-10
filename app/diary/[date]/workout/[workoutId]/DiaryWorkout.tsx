@@ -8,7 +8,11 @@ import {
   GetUserLocationsDocument,
   GetWorkoutDocument,
 } from "../../../../../graphql.generated/graphql";
-import { dateToString, DEFAULT_TIMEZONE } from "../../../../../utils";
+import {
+  dateToString,
+  DEFAULT_TIMEZONE,
+  startOfDayButItRespectsDayStartHour,
+} from "../../../../../utils";
 import { WorkoutForm } from "../../../WorkoutForm";
 
 export default function DiaryWorkout(props: {
@@ -19,7 +23,9 @@ export default function DiaryWorkout(props: {
   const { date, workoutId, user } = props;
 
   const timeZone = user.timeZone || DEFAULT_TIMEZONE;
-  const isToday = date === dateToString(TZDate.tz(timeZone));
+  const isToday =
+    date ===
+    dateToString(startOfDayButItRespectsDayStartHour(TZDate.tz(timeZone)));
 
   const { data } = useQuery(
     gql`
