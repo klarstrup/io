@@ -70,7 +70,7 @@ export default function DiaryAgendaDayDayBacklog({
             backlog
           />
         ))}
-        {backlogTodos.length > 3 ? (
+        {backlogTodos.length > 4 ? (
           <button
             className="flex w-full max-w-md cursor-pointer items-center justify-center rounded-t-md bg-amber-800/20 p-1 text-xs font-bold text-[#edab00] hover:bg-amber-800/30"
             onClick={() => setIsExpanded(!isExpanded)}
