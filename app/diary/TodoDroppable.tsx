@@ -56,7 +56,7 @@ export function TodoDroppable(props: { children: ReactNode; date: Date }) {
     <div
       ref={setNodeRef}
       className={
-        "flex flex-col items-center lg:h-full lg:w-[40vw] lg:max-w-xl lg:items-stretch " +
+        "flex flex-col items-center lg:h-full lg:w-[30vw] lg:max-w-xl lg:items-stretch " +
         (isOver
           ? "rounded-lg outline-4 outline-offset-4 outline-purple-500"
           : "")
