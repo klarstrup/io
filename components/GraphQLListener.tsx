@@ -3,10 +3,12 @@
 import { StoreObject } from "@apollo/client";
 import { useApolloClient } from "@apollo/client/react";
 import { parse } from "graphql";
-import { ListPageUserDocument } from "../graphql.generated/graphql";
+import {
+  addTodoToCache,
+  type CachedTodo,
+} from "../app/diary/DiaryAgendaDayCreateTodo";
 import { useChannel } from "../hooks/useChannel";
 import { useSession } from "../lib/auth-client";
-import { uniqueBy } from "../utils";
 
 function messageToGraphQLUpdate(
   client: ReturnType<typeof useApolloClient>,
@@ -58,33 +60,16 @@ function messageToGraphQLUpdate(
               firstFieldOfMutationQuery?.name
             ) {
               const mutationName = firstFieldOfMutationQuery.name.value;
-              if (mutationName === "createTodo") {
-                client.cache.updateQuery(
-                  { query: ListPageUserDocument },
-                  (data) => {
-                    if (
-                      !data ||
-                      typeof data !== "object" ||
-                      !("user" in data) ||
-                      !data.user
-                    ) {
-                      return data;
-                    }
-                    return {
-                      ...data,
-                      user: {
-                        ...data.user,
-                        todos: data.user.todos
-                          ? (uniqueBy(
-                              [data2.data, ...data.user.todos],
-                              (todo: (typeof data.user.todos)[number]) =>
-                                todo.id,
-                            ) as typeof data.user.todos)
-                          : null,
-                      },
-                    };
-                  },
-                );
+              if (
+                mutationName === "createTodo" ||
+                mutationName === "updateTodo"
+              ) {
+                addTodoToCache(client.cache, {
+                  // The message leaves these out if they were never set
+                  due: null,
+                  completed: null,
+                  ...(data2.data as Omit<CachedTodo, "due" | "completed">),
+                });
               }
             }
 
