@@ -1,6 +1,7 @@
 "use client";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
+import { addSeconds } from "date-fns";
 import { FieldSetY } from "../../components/FieldSet";
 import { ListPageUserDocument } from "../../graphql.generated/graphql";
 import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
@@ -64,7 +65,8 @@ export default function ListPage() {
             <span className="font-bold text-shadow-md text-shadow-white">
               Todos
             </span>{" "}
-            <DiaryAgendaDayCreateTodo date={now} />
+            {/* With a date that's already past, it'd be created as done */}
+            <DiaryAgendaDayCreateTodo date={addSeconds(now, 69)} />
           </div>
         }
       >
