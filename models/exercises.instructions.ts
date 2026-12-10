@@ -1333,4 +1333,6 @@ export const exerciseInstructions: Record<number, string> = {
   2006: "Do as Grippy says.",
   2007: "Do as Crimpd says.",
   2008: "An activity that involves climbing up a short wall of plastic. Arms only.",
+  2009: "A push-up on your fists. Curl your fingers in tight with your thumb across the outside, and put the weight on the big knuckles of your index and middle fingers, wrists straight and palms facing each other or, harder, your feet. Lower your chest to just above the floor with your body straight and elbows close, then press back up. Toughens the knuckles and wrists for punching in karate and other martial arts, and can be easier on wrists that don't like bending back. Start on a mat, and from your knees if your wrists wobble.",
+  2010: "A straight-arm plank on your fists. Curl your fingers in tight with your thumb across the outside, and put the weight on the big knuckles of your index and middle fingers, right below your shoulders with your wrists straight. Hold your body straight from head to heels. Toughens the knuckles and wrists for punching in karate and other martial arts, builds up to knuckle push-ups, and can be easier on wrists that don't like bending back. Start on a mat, and from your knees if your wrists wobble.",
 };

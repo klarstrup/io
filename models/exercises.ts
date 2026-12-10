@@ -10436,6 +10436,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Boxing",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -12892,6 +12893,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Kickboxing",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -12931,6 +12933,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Wing Chun",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -12970,6 +12973,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Capoeira",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13009,6 +13013,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Savate",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13048,6 +13053,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Taekwondo",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13087,6 +13093,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Karate",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13126,6 +13133,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Muay Thai",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13165,6 +13173,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Judo",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13204,6 +13213,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Aikido",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13243,6 +13253,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Brazilian Jiu-Jitsu",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13282,6 +13293,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Chin Na",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13321,6 +13333,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Jiu-Jitsu",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13360,6 +13373,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Hapkido",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13399,6 +13413,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Shuai Jiao",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13438,6 +13453,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Wrestling",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13477,6 +13493,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Fencing",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13516,6 +13533,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Kendo",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -13564,6 +13582,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Tai Chi",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -17254,6 +17273,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Heavy Bag",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -18130,6 +18150,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Krav Maga",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -19136,6 +19157,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Kung Fu",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -20411,6 +20433,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Kempo",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -21580,6 +21603,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Eskrima",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -21897,6 +21921,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Viet Vo Dao",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -22081,6 +22106,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Iaido",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -22293,6 +22319,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Speed Bag",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -22946,6 +22973,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Ninjutsu",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -23530,6 +23558,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "SCA Heavy Combat",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -37762,6 +37791,7 @@ export const exercises = [
     is_hidden: false,
     is_popular: false,
     name: "Mixed Martial Arts",
+    tags: [{ name: "Martial Arts", type: TagType.Discipline }],
   },
   {
     aliases: [],
@@ -45555,6 +45585,97 @@ export const exercises = [
       { name: "Climbing", type: TagType.Type },
       { name: "Calisthenics", type: TagType.Type },
       { name: "Body Weight", type: TagType.Equipment },
+    ],
+  },
+  {
+    aliases: ["Closed-Fist Push-Up"],
+    id: 2009,
+    inputs: [
+      {
+        allowed_units: [{ conversion_factor: 1.0, name: Unit.Reps }],
+        bounds: { maximum: 500.0, minimum: 1.0 },
+        display_name: Unit.Reps,
+        hidden_by_default: false,
+        id: 0,
+        imperial_unit: Unit.Reps,
+        input_ordinal: 1,
+        metric_unit: Unit.Reps,
+        type: InputType.Reps,
+      },
+      {
+        allowed_units: [
+          { conversion_factor: 1.0, name: Unit.LB },
+          { conversion_factor: 0.4535923703803783, name: Unit.Kg },
+        ],
+        bounds: { maximum: 200.0, minimum: 0.0 },
+        display_name: "Type",
+        hidden_by_default: true,
+        id: 1,
+        imperial_unit: Unit.LB,
+        input_ordinal: 2,
+        metric_unit: Unit.Kg,
+        options: [{ value: "weighted" }, { value: "assisted" }],
+        type: InputType.Weightassist,
+      },
+    ],
+    is_hidden: false,
+    is_popular: false,
+    name: "Knuckle Push-Up",
+    tags: [
+      { name: "Martial Arts", type: TagType.Discipline },
+      { name: "Calisthenics", type: TagType.Type },
+      { name: "Body Weight", type: TagType.Equipment },
+      { name: "Advanced", type: TagType.ExperienceLevel },
+      { name: "Chest", type: TagType.MuscleGroup },
+      { name: "Shoulders", type: TagType.MuscleGroup },
+      { name: "Triceps", type: TagType.MuscleGroup },
+      { name: "Forearms", type: TagType.MuscleGroup },
+    ],
+  },
+  {
+    aliases: ["Closed-Fist Plank"],
+    id: 2010,
+    inputs: [
+      {
+        allowed_units: [{ conversion_factor: 1.0, name: Unit.SEC }],
+        bounds: { maximum: 1800.0, minimum: 0.0 },
+        display_name: "Time",
+        hidden_by_default: false,
+        id: 0,
+        imperial_unit: Unit.SEC,
+        input_ordinal: 0,
+        metric_unit: Unit.SEC,
+        type: InputType.Time,
+      },
+      {
+        allowed_units: [
+          { conversion_factor: 1.0, name: Unit.LB },
+          { conversion_factor: 0.4535923703803783, name: Unit.Kg },
+        ],
+        bounds: { maximum: 200.0, minimum: 0.0 },
+        display_name: "Type",
+        hidden_by_default: true,
+        id: 1,
+        imperial_unit: Unit.LB,
+        input_ordinal: 2,
+        metric_unit: Unit.Kg,
+        options: [{ value: "weighted" }, { value: "assisted" }],
+        type: InputType.Weightassist,
+      },
+    ],
+    is_hidden: false,
+    is_popular: false,
+    name: "Knuckle Plank",
+    tags: [
+      { name: "Martial Arts", type: TagType.Discipline },
+      { name: "Calisthenics", type: TagType.Type },
+      { name: "Body Weight", type: TagType.Equipment },
+      { name: "Intermediate", type: TagType.ExperienceLevel },
+      { name: "Abdominals", type: TagType.MuscleGroup },
+      { name: "abs", type: TagType.MuscleGroup },
+      { name: "Upper Abdominals", type: TagType.MuscleGroup },
+      { name: "Lower Abdominals", type: TagType.MuscleGroup },
+      { name: "Forearms", type: TagType.MuscleGroup },
     ],
   },
 ] as unknown as ExerciseData[];
