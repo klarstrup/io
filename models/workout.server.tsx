@@ -45,11 +45,80 @@ export type NextSetResult = {
   lastWorkedOutAt: Date | null;
   dueOn: Date;
   exerciseId: number;
-  successful: boolean;
+  /** Null if there's nothing to tell it by, or too few sets were done */
+  successful: boolean | null;
   nextWorkingSets: number | null;
   nextWorkingSetInputs: WorkoutExerciseSetInput[] | null;
   exerciseSchedule: ITodoScheduleWithExerciseProgram;
 };
+
+interface AttemptedSet {
+  effort: number;
+  reps?: number;
+}
+interface Attempt extends AttemptedSet {
+  /** Null if cut short: nothing was failed, but there were too few sets */
+  successful: boolean | null;
+}
+
+/**
+ * Works out what was attempted in a workout from all of its sets, so also from
+ * its warm-ups, extra sets and lighter ones done after failing a heavier one
+ */
+function getAttempt(
+  sets: AttemptedSet[],
+  {
+    workingSets,
+    workingReps,
+  }: Pick<
+    ITodoScheduleWithExerciseProgram["exerciseProgram"],
+    "workingSets" | "workingReps"
+  >,
+  isWeight: boolean,
+): Attempt | null {
+  const goalSets = workingSets || 1;
+  const reachesReps = ({ reps }: AttemptedSet) =>
+    !workingReps || (reps ?? 0) >= workingReps;
+  // Unlike weights, times and reps that were meant to be the same rarely are
+  const getSetsAt = (goal: number) =>
+    sets.filter(({ effort }) =>
+      isWeight ? effort === goal : effort <= goal && effort >= goal * 0.9,
+    );
+
+  const heaviestFirst = sets.toSorted((a, b) => b.effort - a.effort);
+  const heaviest = heaviestFirst[0];
+  if (!heaviest) return null;
+
+  for (const { effort } of heaviestFirst) {
+    const reached = getSetsAt(effort).filter(reachesReps);
+    if (reached.length < goalSets) continue;
+
+    return {
+      successful: true,
+      effort: reached.toSorted((a, b) => b.effort - a.effort)[goalSets - 1]!
+        .effort,
+      reps: reached[reached.length - 1]!.reps,
+    };
+  }
+
+  const wasCutShort = isWeight
+    ? getSetsAt(heaviest.effort).every(reachesReps)
+    : sets.length < goalSets;
+
+  return { ...heaviest, successful: wasCutShort ? null : false };
+}
+
+/** For exercises that are only about doing more reps, over however many sets */
+function getTotalRepsAttempt(
+  sets: AttemptedSet[],
+  workingReps?: number | null,
+): Attempt | null {
+  if (!sets.length) return null;
+
+  const total = sets.reduce((sum, { effort }) => sum + effort, 0);
+
+  return { successful: !workingReps || total >= workingReps, effort: total };
+}
 
 /** Pure computation: given a workout (or null) and schedule, returns the next set result. Caller must pass the correct workout (e.g. first successful for climbing). */
 export function computeNextSetFromWorkout(
@@ -64,27 +133,16 @@ export function computeNextSetFromWorkout(
       ? addHours(workout.workedOutAt, dayStartHour)
       : workout.workedOutAt);
 
-  const lastSetEndedAt =
-    workout &&
-    max(
-      [
-        ...workout.exercise.sets.flatMap((set) => [
-          set.createdAt,
-          set.updatedAt,
-        ]),
-        adjustedWorkedOutAt,
-      ].filter(Boolean),
-    );
-
   let dueOn = addDurationToDate(
-    lastSetEndedAt || epoch,
+    adjustedWorkedOutAt || epoch,
     exerciseSchedule.frequency,
   );
 
   if (
     exerciseSchedule.snoozedUntil &&
     isFuture(exerciseSchedule.snoozedUntil) &&
-    (!lastSetEndedAt || lastSetEndedAt < exerciseSchedule.snoozedUntil)
+    (!adjustedWorkedOutAt ||
+      adjustedWorkedOutAt < exerciseSchedule.snoozedUntil)
   ) {
     dueOn = exerciseSchedule.snoozedUntil;
   }
@@ -150,89 +208,48 @@ export function computeNextSetFromWorkout(
   const repsInputIndex = exerciseDefinition.inputs.findIndex(
     ({ type }) => type === InputType.Reps,
   );
-  const heaviestSet = (exercise?.sets ?? []).reduce((acc, set) => {
-    const setReps = set.inputs[repsInputIndex]?.value;
-    const setWeight = set.inputs[effortInputIndex]?.value;
-    const accWeight = acc?.inputs[effortInputIndex]?.value;
-    return setWeight &&
-      setReps &&
-      (!accWeight || setWeight > accWeight) &&
-      (exerciseSchedule.exerciseProgram.workingReps
-        ? setReps >= exerciseSchedule.exerciseProgram.workingReps
-        : true)
-      ? set
-      : acc;
-  }, exercise?.sets?.[0]);
+  const { workingSets, workingReps, increment, deloadFactor, baseWeight } =
+    exerciseSchedule.exerciseProgram;
+  const effortType = exerciseDefinition.inputs[effortInputIndex]?.type;
 
-  let heaviestSetEffort =
-    heaviestSet?.inputs[effortInputIndex]?.value ??
-    exerciseSchedule.exerciseProgram.baseWeight;
+  const sets = (exercise?.sets ?? [])
+    .map(({ inputs }) => ({
+      effort:
+        inputs[effortInputIndex]?.value ||
+        // Without any weight added
+        (effortType === InputType.Weightassist ? 0 : NaN),
+      reps: inputs[repsInputIndex]?.value,
+    }))
+    .filter(
+      ({ effort, reps }) =>
+        !Number.isNaN(effort) && (repsInputIndex === -1 || (reps && reps > 0)),
+    );
 
-  const workingSets =
-    (heaviestSetEffort !== undefined &&
-      exercise?.sets.filter(
-        ({ inputs }) => inputs[effortInputIndex]?.value === heaviestSetEffort,
-      )) ||
-    null;
-  const successful =
-    workingSets &&
-    (exerciseSchedule.exerciseProgram.workingSets
-      ? workingSets.length >= exerciseSchedule.exerciseProgram.workingSets
-      : true) &&
-    (exerciseSchedule.exerciseProgram.workingReps
-      ? !exerciseSchedule.exerciseProgram.workingSets &&
-        workingSets.every(
-          ({ inputs }) =>
-            inputs.length === 1 &&
-            inputs.every(({ unit }) => unit === Unit.Reps),
-        )
-        ? workingSets.reduce((m, s) => m + s.inputs[0]!.value, 0) >=
-          exerciseSchedule.exerciseProgram.workingReps
-        : workingSets.every(
-            ({ inputs }) =>
-              inputs[repsInputIndex] &&
-              inputs[repsInputIndex].value >=
-                exerciseSchedule.exerciseProgram.workingReps!,
-          )
-      : true);
+  const attempt =
+    effortInputIndex === repsInputIndex && !workingSets
+      ? getTotalRepsAttempt(sets, workingReps)
+      : getAttempt(
+          sets,
+          { workingSets, workingReps },
+          effortType === InputType.Weight ||
+            effortType === InputType.Weightassist,
+        );
 
-  if (
-    !exerciseSchedule.exerciseProgram.workingSets &&
-    workingSets?.every(
-      ({ inputs }) =>
-        inputs.length === 1 && inputs.every(({ unit }) => unit === Unit.Reps),
-    )
-  ) {
-    heaviestSetEffort = workingSets.reduce((m, s) => m + s.inputs[0]!.value, 0);
-  }
-
-  const finalWorkingSetReps =
-    workingSets?.[workingSets.length - 1]?.inputs[repsInputIndex]?.value;
-
-  const totalReps = exercise?.sets?.reduce(
-    (m, s) => m + (s.inputs[repsInputIndex]?.value || 0),
-    0,
-  );
-
-  const goalEffort = exerciseSchedule.exerciseProgram.increment
-    ? heaviestSetEffort !== undefined && heaviestSetEffort !== null
-      ? successful
-        ? !exerciseSchedule.exerciseProgram.workingSets &&
-          !exerciseSchedule.exerciseProgram.workingReps &&
-          effortInputIndex === repsInputIndex &&
-          totalReps
-          ? totalReps + exerciseSchedule.exerciseProgram.increment
-          : finalWorkingSetReps &&
-              exerciseSchedule.exerciseProgram.workingReps &&
-              finalWorkingSetReps >=
-                exerciseSchedule.exerciseProgram.workingReps * 2
-            ? exerciseSchedule.exerciseProgram.increment * 2 + heaviestSetEffort
-            : exerciseSchedule.exerciseProgram.increment + heaviestSetEffort
-        : exerciseSchedule.exerciseProgram.deloadFactor
-          ? exerciseSchedule.exerciseProgram.deloadFactor * heaviestSetEffort
-          : exerciseSchedule.exerciseProgram.baseWeight
-      : exerciseSchedule.exerciseProgram.baseWeight
-    : null;
+  const goalEffort = !attempt
+    ? baseWeight
+    : !increment
+      ? null
+      : attempt.successful
+        ? attempt.effort +
+          increment *
+            (workingReps && attempt.reps && attempt.reps >= workingReps * 2
+              ? 2
+              : 1)
+        : attempt.successful === null
+          ? attempt.effort
+          : deloadFactor
+            ? attempt.effort * deloadFactor
+            : baseWeight;
 
   const nextWorkingSetsEffort = goalEffort
     ? exerciseDefinition.tags?.find(
@@ -275,7 +292,7 @@ export function computeNextSetFromWorkout(
     lastWorkedOutAt: workout?.workedOutAt ?? null,
     dueOn,
     exerciseId: exerciseSchedule.exerciseProgram.exerciseId,
-    successful: successful ?? false,
+    successful: attempt?.successful ?? null,
     nextWorkingSetInputs,
     nextWorkingSets,
     exerciseSchedule,
@@ -335,7 +352,9 @@ export async function* getNextSets(
 
   const firstSuccessfulByScheduleId = new Map<string, GetNextSetsDoc>();
   const mostRecentByExerciseId = new Map<number, GetNextSetsDoc>();
+  const unloggedExerciseIds = new Set(enabledExerciseIds);
   for await (const doc of mostRecentDocs) {
+    unloggedExerciseIds.delete(doc.exerciseId);
     for (const schedule of enabled.filter(
       (s) => s.exerciseProgram.exerciseId === doc.exerciseId,
     )) {
@@ -402,6 +421,15 @@ export async function* getNextSets(
 
       yield nextSet;
     }
+  }
+
+  for (const schedule of enabled) {
+    if (!unloggedExerciseIds.has(schedule.exerciseProgram.exerciseId)) continue;
+
+    const nextSet = computeNextSetFromWorkout(null, schedule);
+    if (interval && !isWithinInterval(nextSet.dueOn, interval)) continue;
+
+    yield nextSet;
   }
 }
 

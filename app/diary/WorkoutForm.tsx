@@ -95,6 +95,9 @@ function dateToInputDate(
   );
 }
 
+const isWeightInput = ({ type }: ExerciseData["inputs"][number]) =>
+  type === InputType.Weight || type === InputType.Weightassist;
+
 const setValueAs = (v: unknown) =>
   v === "" || Number.isNaN(Number(v)) ? null : Number(v);
 const getValueAs = (v: unknown) =>
@@ -408,8 +411,14 @@ export function WorkoutForm<R extends string>({
         )
         .sort((a, b) =>
           compareAsc(
-            addDurationToDate(a.lastWorkedOutAt!, a.exerciseSchedule.frequency),
-            addDurationToDate(b.lastWorkedOutAt!, b.exerciseSchedule.frequency),
+            addDurationToDate(
+              a.lastWorkedOutAt ?? epoch,
+              a.exerciseSchedule.frequency,
+            ),
+            addDurationToDate(
+              b.lastWorkedOutAt ?? epoch,
+              b.exerciseSchedule.frequency,
+            ),
           ),
         ),
     [nextSets, tzDate, getValues],
@@ -420,38 +429,33 @@ export function WorkoutForm<R extends string>({
 
     const exerciseDefinition = exercisesById.get(dueSet.exerciseId)!;
 
-    let effortInputIndex = exerciseDefinition.inputs.findIndex(
-      ({ type }) =>
-        type === InputType.Weight ||
-        type === InputType.Weightassist ||
-        type === InputType.Time,
-    );
-    if (effortInputIndex === -1) {
-      effortInputIndex = exerciseDefinition.inputs.findIndex(
-        ({ type }) => type === InputType.Reps,
-      );
-    }
+    const weightInputIndex = exerciseDefinition.inputs.findIndex(isWeightInput);
+    const goalWeight =
+      dueSet.nextWorkingSetInputs?.[weightInputIndex]?.value ?? NaN;
+    const warmupIncrement = (goalWeight - 20) / 10 >= 2 ? 20 : 10;
 
-    const goalEffort = dueSet.nextWorkingSetInputs?.[effortInputIndex]?.value;
-    const warmupIncrement = ((goalEffort ?? NaN) - 20) / 10 >= 2 ? 20 : 10;
-
-    const setEfforts: number[] = [goalEffort ?? NaN];
+    const setWeights = new Array<number>(
+      // Climbing goals are for problems, of which there can be many
+      (!isClimbingExercise(dueSet.exerciseId) &&
+        exerciseSchedule.workingSets) ||
+        1,
+    ).fill(goalWeight);
 
     // Schedule entries without a working set goal don't get warmup sets
     if (exerciseSchedule.workingSets) {
-      while (setEfforts[setEfforts.length - 1]! > 20 + warmupIncrement) {
-        setEfforts.push(setEfforts[setEfforts.length - 1]! - warmupIncrement);
+      while (setWeights[0]! > 20 + warmupIncrement) {
+        setWeights.unshift(setWeights[0]! - warmupIncrement);
       }
     }
 
-    const sets = setEfforts.reverse().map((setEffort): WorkoutExerciseSet => ({
+    const sets = setWeights.map((setWeight): WorkoutExerciseSet => ({
       id: new ObjectId().toString(),
       createdAt: new Date(),
       updatedAt: new Date(),
       inputs: exerciseDefinition.inputs.map(
         (input, i): WorkoutExerciseSetInput => ({
           value:
-            i === effortInputIndex ? setEffort : (input.default_value ?? NaN),
+            i === weightInputIndex ? setWeight : (input.default_value ?? NaN),
           unit: input.metric_unit,
         }),
       ),
