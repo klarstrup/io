@@ -29,6 +29,7 @@
     "tailwind.config.js",
     "postcss.config.js",
     "next.config.mjs",
+    "codegen.dateFields.mjs",
     ".next/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules", "graphql.generated/index.ts"]

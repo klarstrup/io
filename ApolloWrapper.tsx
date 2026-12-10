@@ -11,6 +11,7 @@ import { SchemaLink } from "@apollo/client/link/schema";
 import { type PropsWithChildren } from "react";
 import { createNetworkStatusNotifier } from "react-apollo-network-status";
 import ApolloFucker from "./ApolloFucker";
+import { UserJournalEntriesDocument } from "./graphql.generated/graphql";
 import {
   defaultOptions,
   possibleTypes,
@@ -26,18 +27,31 @@ export const { link, useApolloNetworkStatus } = createNetworkStatusNotifier();
 
 const graphqlUri = "/api/graphql";
 
+/**
+ * Changes with the journal's query, to not restore a cache from before it did.
+ * New entries merge with the cached ones, and if those lack a field that the
+ * query now has, Apollo returns the response as is, with dates as strings.
+ */
+const persistKey = `apollo-cache-persist-${Array.from(
+  JSON.stringify(UserJournalEntriesDocument),
+).reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) | 0, 0)}`;
+
 // you need to create a component to wrap your app in
 export function ApolloWrapper({ children }: PropsWithChildren) {
   const makeApolloClient = () => {
     const cache = new InMemoryCache({ typePolicies, possibleTypes });
 
     if (typeof window !== "undefined") {
-      // Had data sources' tokens in it
-      window.localStorage.removeItem("apollo-cache-persist");
+      // Others are from when the journal's query was different, see persistKey
+      for (const key of Object.keys(window.localStorage)) {
+        if (key.startsWith("apollo-cache-persist") && key !== persistKey) {
+          window.localStorage.removeItem(key);
+        }
+      }
       // await before instantiating ApolloClient, else queries might run before the cache is persisted
       persistCacheSync({
         cache,
-        key: "apollo-cache-persist-2",
+        key: persistKey,
         storage: new LocalStorageWrapper(window.localStorage),
       });
 

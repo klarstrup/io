@@ -1,0 +1,81 @@
+export const dateFields: Record<string, string[]> = {
+  "Achievement": [
+    "unlockedAt"
+  ],
+  "BoulderCircuit": [
+    "createdAt",
+    "deletedAt",
+    "updatedAt"
+  ],
+  "Delivery": [
+    "timestamp"
+  ],
+  "Event": [
+    "created",
+    "due",
+    "end",
+    "start"
+  ],
+  "ExerciseSchedule": [
+    "snoozedUntil"
+  ],
+  "ExerciseStat": [
+    "workedOutAt"
+  ],
+  "FloatTimeSeriesEntry": [
+    "timestamp"
+  ],
+  "FoodEntry": [
+    "datetime"
+  ],
+  "Location": [
+    "createdAt",
+    "mostRecentVisit",
+    "updatedAt"
+  ],
+  "Meal": [
+    "datetime"
+  ],
+  "NextSet": [
+    "dueOn",
+    "lastWorkedOutAt"
+  ],
+  "Sleep": [
+    "endedAt",
+    "startedAt"
+  ],
+  "Todo": [
+    "completed",
+    "created",
+    "due"
+  ],
+  "Trip": [
+    "end",
+    "start"
+  ],
+  "TripLeg": [
+    "end",
+    "start"
+  ],
+  "UserDataSource": [
+    "createdAt",
+    "lastAttemptedAt",
+    "lastFailedAt",
+    "lastSuccessfulAt",
+    "lastSyncedAt",
+    "updatedAt"
+  ],
+  "Weather": [
+    "startTime"
+  ],
+  "Workout": [
+    "createdAt",
+    "materializedAt",
+    "updatedAt",
+    "workedOutAt"
+  ],
+  "WorkoutSet": [
+    "createdAt",
+    "updatedAt"
+  ]
+};

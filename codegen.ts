@@ -38,6 +38,9 @@ const config: CodegenConfig = {
         },
       },
     },
+    "./graphql.generated/dateFields.ts": {
+      plugins: ["./codegen.dateFields.mjs"],
+    },
   },
 };
 export default config;

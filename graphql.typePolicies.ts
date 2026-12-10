@@ -4,6 +4,7 @@ import type {
   TypePolicies,
 } from "@apollo/client";
 import { addDays, isDate, max, min } from "date-fns";
+import { dateFields } from "./graphql.generated/dateFields";
 import type { GQJournalEntriesConnection } from "./graphql.generated/graphql";
 import { dateToString, stringToDate, uniqueBy } from "./utils";
 import { journalEntryTypes } from "./app/diary/diaryUtils";
@@ -87,115 +88,8 @@ const getCertainlyFetchedInterval = (args: Record<string, unknown> | null) =>
       }
     : null;
 
+/** The schema's date fields get theirs below */
 export const typePolicies: TypePolicies = {
-  Todo: {
-    fields: {
-      created: { read: readDate },
-      due: { read: readDate },
-      completed: { read: readDate },
-    },
-  },
-  Trip: {
-    fields: {
-      start: { read: readDate },
-      end: { read: readDate },
-    },
-  },
-  TripLeg: {
-    fields: {
-      start: { read: readDate },
-      end: { read: readDate },
-      badgeColor: { read: (v: unknown) => (typeof v === "string" ? v : null) },
-      badgeTextColor: {
-        read: (v: unknown) => (typeof v === "string" ? v : null),
-      },
-      badgeText: { read: (v: unknown) => (typeof v === "string" ? v : null) },
-    },
-  },
-  Event: {
-    fields: {
-      created: { read: readDate },
-      start: { read: readDate },
-      end: { read: readDate },
-      due: { read: readDate },
-    },
-  },
-  Workout: {
-    fields: {
-      workedOutAt: { read: readDate },
-      createdAt: { read: readDate },
-      updatedAt: { read: readDate },
-      materializedAt: { read: readDate },
-    },
-  },
-  WorkoutExercise: {
-    fields: {
-      id: { read: (v: unknown) => (typeof v === "string" ? v : null) },
-      // Caches from before it was added lack it, and the diary's dates are only
-      // parsed if the cache has everything
-      setPRs: { read: (v: unknown) => v ?? null },
-    },
-  },
-  WorkoutSet: {
-    fields: {
-      id: { read: (v: unknown) => (typeof v === "string" ? v : null) },
-      createdAt: { read: readDate },
-      updatedAt: { read: readDate },
-    },
-  },
-  Location: {
-    fields: {
-      createdAt: { read: readDate },
-      updatedAt: { read: readDate },
-    },
-  },
-  BoulderCircuit: {
-    fields: {
-      createdAt: { read: readDate },
-      updatedAt: { read: readDate },
-    },
-  },
-  ExerciseSchedule: {
-    fields: {
-      snoozedUntil: { read: readDate },
-    },
-  },
-  NextSet: {
-    fields: {
-      lastWorkedOutAt: { read: readDate },
-      dueOn: { read: readDate },
-    },
-  },
-  Sleep: {
-    fields: {
-      startedAt: { read: readDate },
-      endedAt: { read: readDate },
-    },
-  },
-  Meal: {
-    fields: {
-      datetime: { read: readDate },
-      location: { read: (v: unknown) => (typeof v === "string" ? v : null) },
-    },
-  },
-  Delivery: {
-    fields: {
-      timestamp: { read: readDate },
-    },
-  },
-  Achievement: {
-    fields: {
-      unlockedAt: { read: readDate },
-    },
-  },
-  FoodEntry: {
-    fields: {
-      datetime: { read: readDate },
-    },
-  },
-  FloatTimeSeriesEntry: {
-    fields: { timestamp: { read: readDate } },
-  },
   UserDataSource: {
     fields: {
       config: {
@@ -287,3 +181,15 @@ export const typePolicies: TypePolicies = {
     },
   },
 };
+
+for (const [typename, fieldNames] of Object.entries(dateFields)) {
+  typePolicies[typename] = {
+    ...typePolicies[typename],
+    fields: {
+      ...Object.fromEntries(
+        fieldNames.map((name) => [name, { read: readDate }]),
+      ),
+      ...typePolicies[typename]?.fields,
+    },
+  };
+}
