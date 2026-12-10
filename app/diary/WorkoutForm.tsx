@@ -847,6 +847,8 @@ export function WorkoutForm<R extends string>({
             instanceId={useId()}
             isDisabled={isSubmitting}
             placeholder="Add exercise..."
+            // Adds the selected exercise, and doesn't keep it selected
+            value={null}
             className="text-2xl"
             options={exercises
               .filter((exercise) => !exercise.is_hidden)
