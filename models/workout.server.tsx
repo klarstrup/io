@@ -437,14 +437,26 @@ export async function* getNextSets(
 
 /** A set's inputs as numbers of which higher ones are always better */
 function getSetScores(set: WorkoutExerciseSet, exercise: ExerciseData) {
-  // Calisthenics are typically done for time, not for speed
-  const isForSpeed = !exercise.tags?.some(
-    ({ name, type }) => name === "Calisthenics" && type === TagType.Type,
-  );
+  // Time without a distance is how long it was kept up for, not how fast it was,
+  // and so it typically is for calisthenics
+  const isForSpeed =
+    exercise.inputs.some(({ type }) => type === InputType.Distance) &&
+    !exercise.tags?.some(
+      ({ name, type }) => name === "Calisthenics" && type === TagType.Type,
+    );
 
-  return exercise.inputs.map(({ type }, index) => {
+  return exercise.inputs.map(({ type, allowed_units }, index) => {
+    if (type === InputType.Options && !isClimbingExercise(exercise.id)) {
+      return 0;
+    }
+
     const input = set.inputs[index];
-    const value = Number(input?.value) || 0;
+    const unit = allowed_units?.find(({ name }) => name === input?.unit);
+    // Rounded, so that 45 min is the same as 0.75 hr
+    const value =
+      Math.round(
+        ((Number(input?.value) || 0) / (unit?.conversion_factor ?? 1)) * 1e6,
+      ) / 1e6;
 
     if (isForSpeed && (type === InputType.Pace || type === InputType.Time)) {
       return value ? -value : -Infinity;

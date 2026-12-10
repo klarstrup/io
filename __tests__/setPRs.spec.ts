@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
+import { Unit } from "../models/exercises.types";
 import { getSetPRs } from "../models/workout.server";
 
 const bulgarianSplitSquat = 474;
 const pullUp = 288;
 const running = 518;
 const deadHang = 1434;
+const drumming = 592;
 
 /** Every set's PR, given workouts' sets' values by date */
 const getPRs = (
   exerciseId: number,
-  workouts: Record<string, (number | undefined)[][]>,
+  workouts: Record<string, (number | [number, Unit] | undefined)[][]>,
 ) => {
   const workoutsWithSets = Object.entries(workouts).map(([date, sets]) => ({
     workedOutAt: new Date(date),
@@ -19,7 +21,11 @@ const getPRs = (
         exerciseId,
         sets: sets.map((values, i) => ({
           id: String(i),
-          inputs: values.map((value) => ({ value: value! })),
+          inputs: values.map((value) =>
+            Array.isArray(value)
+              ? { value: value[0], unit: value[1] }
+              : { value: value! },
+          ),
         })),
       },
     ],
@@ -114,6 +120,30 @@ describe("set PRs", () => {
       });
     };
     expect(times(deadHang)).toEqual([["all-time"], ["all-time"], [null]]);
+    expect(times(drumming)).toEqual([["all-time"], ["all-time"], [null]]);
     expect(times(running)).toEqual([["all-time"], [null], ["all-time"]]);
+  });
+
+  test("compare sets logged in different units", () => {
+    expect(
+      getPRs(drumming, {
+        "2026-01-01": [[[45, Unit.Min]]],
+        "2026-01-02": [[[0.75, Unit.Hr]]],
+        "2026-01-03": [[[1.5, Unit.Hr]]],
+        "2026-01-04": [[[60, Unit.Min]]],
+      }),
+    ).toEqual([["all-time"], [null], ["all-time"], [null]]);
+    expect(
+      getPRs(bulgarianSplitSquat, {
+        "2026-01-01": [[[60, Unit.Kg], 5]],
+        "2026-01-02": [[[120, Unit.LB], 5]],
+      }),
+    ).toEqual([["all-time"], [null]]);
+  });
+
+  test("don't go by which option was chosen", () => {
+    expect(
+      getPRs(drumming, { "2026-01-01": [[60, 0]], "2026-01-02": [[60, 3]] }),
+    ).toEqual([["all-time"], [null]]);
   });
 });
