@@ -224,6 +224,15 @@ export async function* materializeToploggerWorkouts(
       },
     },
     {
+      $lookup: {
+        from: "locations",
+        localField: "climbLogs.gym.name",
+        foreignField: "name",
+        pipeline: [{ $match: { userId: user.id } }],
+        as: "location",
+      },
+    },
+    {
       $project: {
         id: {
           $concat: [
@@ -249,6 +258,7 @@ export async function* materializeToploggerWorkouts(
         materializedAt: "$$NOW",
         source: { $literal: WorkoutSource.TopLogger },
         location: { $first: "$climbLogs.gym.name" },
+        locationId: { $toString: { $first: "$location._id" } },
         exercises: [
           {
             id: {
