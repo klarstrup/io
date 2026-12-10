@@ -176,6 +176,7 @@ async function DiaryExerciseList({
     }
   }
 
+  const unmergedWorkoutsOfExercise = allWorkoutsOfExercise;
   if (userId && mergeWorkouts) {
     const mergedWorkout = mergeWorkoutsOfExercise(
       allWorkoutsOfExercise,
@@ -207,7 +208,7 @@ async function DiaryExerciseList({
       {userId && exerciseId === 2001 ? (
         <Suspense fallback={<DiaryExerciseGraph data={[]} />}>
           <BoulderingGraph
-            allWorkoutsOfExercise={allWorkoutsOfExercise}
+            allWorkoutsOfExercise={unmergedWorkoutsOfExercise}
             userId={userId}
           />
         </Suspense>
