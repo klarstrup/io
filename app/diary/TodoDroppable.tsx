@@ -192,6 +192,8 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
           object[key] = fieldPolicy.read(value);
         }
       }
+      // They're only references in the cache, without the sets that would be read
+      if (object.__typename === "Workout") object.exercises = [];
 
       return object;
     };
