@@ -71,14 +71,19 @@ export function DiaryAgendaDayTodoMarkdown({
                               const newTaskSummary =
                                 e.currentTarget.value.trim();
                               if (newTaskSummary) {
+                                // The input itself is replaced by the update
+                                const markdownContainer =
+                                  e.currentTarget.closest(
+                                    "div[data-markdown-wrapper]",
+                                  );
                                 void onUpdateTodo?.({
                                   summary: `${todo.summary || ""}\n- [ ] ${newTaskSummary}`,
                                 }).then(async () => {
                                   await new Promise(
                                     (resolve) => setTimeout(resolve, 250), // lol
                                   );
-                                  document
-                                    .querySelector<HTMLInputElement>(
+                                  markdownContainer
+                                    ?.querySelector<HTMLInputElement>(
                                       "[name=new-todo-task-list-item]",
                                     )
                                     ?.focus();
