@@ -2,7 +2,7 @@
 import type { TypedDocumentNode } from "@apollo/client";
 import { useMutation } from "@apollo/client/react";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
-import { addDays, subSeconds } from "date-fns";
+import { addDays, max, subSeconds } from "date-fns";
 import gql from "graphql-tag";
 import { useCallback, useRef, useState } from "react";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
@@ -296,7 +296,12 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                 <button
                   type="button"
                   onClick={() => {
-                    const snoozedStart = addDays(todo.due ?? new Date(), 1);
+                    // An overdue todo is shown today, so it's snoozed from now
+                    const now = new Date();
+                    const snoozedStart = addDays(
+                      max([todo.due ?? now, now]),
+                      1,
+                    );
 
                     void updateTodo({
                       variables: {
