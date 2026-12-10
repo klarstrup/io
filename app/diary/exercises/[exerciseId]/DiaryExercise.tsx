@@ -158,7 +158,9 @@ async function DiaryExerciseList({
     ? await Locations.find({ userId }, { sort: { name: 1 } }).toArray()
     : [];
 
-  const setPRs = showsPRs ? getSetPRs(exerciseId, allWorkoutsOfExercise) : null;
+  const setPRs = showsPRs
+    ? getSetPRs(exerciseId, allWorkoutsOfExercise, locations)
+    : null;
 
   if (workedOutAtFilter) {
     allWorkoutsOfExercise = allWorkoutsOfExercise.filter(

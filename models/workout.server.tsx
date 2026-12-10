@@ -25,6 +25,7 @@ import {
   Unit,
 } from "./exercises.types";
 import type { LocationData } from "./location";
+import { Locations } from "./location.server";
 import type { ITodoScheduleWithExerciseProgram } from "./user";
 import {
   addDurationToDate,
@@ -435,8 +436,25 @@ export async function* getNextSets(
   }
 }
 
-/** A set's inputs as numbers of which higher ones are always better */
-function getSetScores(set: WorkoutExerciseSet, exercise: ExerciseData) {
+/**
+ * A set as numbers of which higher ones are always better, or null if it can't
+ * be a PR
+ */
+function getSetScores(
+  set: WorkoutExerciseSet,
+  exercise: ExerciseData,
+  boulderCircuits?: LocationData["boulderCircuits"],
+) {
+  if (isClimbingExercise(exercise.id)) {
+    const sendType = set.inputs[2]?.value as SendType;
+    const grade = getSetGrade(set, boulderCircuits);
+    if (!grade || sendType === SendType.Zone || sendType === SendType.Attempt) {
+      return null;
+    } 
+
+    return [grade, sendType === SendType.Flash ? 1 : 0];
+  }
+
   // Time without a distance is how long it was kept up for, not how fast it was,
   // and so it typically is for calisthenics
   const isForSpeed =
@@ -446,9 +464,7 @@ function getSetScores(set: WorkoutExerciseSet, exercise: ExerciseData) {
     );
 
   return exercise.inputs.map(({ type, allowed_units }, index) => {
-    if (type === InputType.Options && !isClimbingExercise(exercise.id)) {
-      return 0;
-    }
+    if (type === InputType.Options) return 0;
 
     const input = set.inputs[index];
     const unit = allowed_units?.find(({ name }) => name === input?.unit);
@@ -473,7 +489,9 @@ function getSetScores(set: WorkoutExerciseSet, exercise: ExerciseData) {
 export function getSetPRs(
   exerciseId: WorkoutExercise["exerciseId"],
   /** All of them, or a set could pass for a PR that it wasn't */
-  workouts: Pick<WorkoutData, "workedOutAt" | "exercises">[],
+  workouts: Pick<WorkoutData, "workedOutAt" | "exercises" | "locationId">[],
+  /** For the grades of climbs, which often only their gym's circuits tell */
+  locations: WithId<Pick<LocationData, "boulderCircuits">>[],
 ) {
   const setPRs = new Map<WorkoutExerciseSet, Record<PRType, boolean>>();
   const exercise = exercisesById.get(exerciseId);
@@ -487,9 +505,10 @@ export function getSetPRs(
   // they'd keep from being a PR, that one does as well, and for longer
   let standingSets: ScoredSet[] = [];
 
-  for (const { workedOutAt, exercises } of workouts.toSorted((a, b) =>
-    compareAsc(a.workedOutAt, b.workedOutAt),
+  for (const { workedOutAt, exercises, locationId } of workouts.toSorted(
+    (a, b) => compareAsc(a.workedOutAt, b.workedOutAt),
   )) {
+    const location = locations.find((l) => l._id.toString() === locationId);
     const yearAgo = subYears(workedOutAt, 1);
     const threeMonthsAgo = subMonths(workedOutAt, 3);
 
@@ -497,7 +516,17 @@ export function getSetPRs(
       if (workoutExercise.exerciseId !== exerciseId) continue;
 
       for (const set of workoutExercise.sets) {
-        const scoredSet = { scores: getSetScores(set, exercise), workedOutAt };
+        const scores = getSetScores(set, exercise, location?.boulderCircuits);
+        if (!scores) {
+          setPRs.set(set, {
+            allTimePR: false,
+            oneYearPR: false,
+            threeMonthPR: false,
+          });
+          continue;
+        }
+
+        const scoredSet = { scores, workedOutAt };
         const matchedAt = standingSets.find((standingSet) =>
           isAsGoodAs(standingSet, scoredSet),
         )?.workedOutAt;
@@ -545,12 +574,20 @@ export function getExerciseSetPRs(
     exerciseSetPRs.set(
       exerciseId,
       (promise = (async () => {
-        const workouts = await MaterializedWorkoutsView.find({
-          userId: user.id,
-          "exercises.exerciseId": exerciseId,
-          deletedAt: { $exists: false },
-        }).toArray();
-        const setPRs = getSetPRs(exerciseId, workouts);
+        const [workouts, locations] = await Promise.all([
+          MaterializedWorkoutsView.find({
+            userId: user.id,
+            "exercises.exerciseId": exerciseId,
+            deletedAt: { $exists: false },
+          }).toArray(),
+          isClimbingExercise(exerciseId)
+            ? Locations.find(
+                { userId: user.id },
+                { projection: { boulderCircuits: 1 } },
+              ).toArray()
+            : [],
+        ]);
+        const setPRs = getSetPRs(exerciseId, workouts, locations);
 
         return new Map(
           workouts

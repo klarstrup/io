@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { Unit } from "../models/exercises.types";
+import { ObjectId } from "mongodb";
+import { SendType, Unit } from "../models/exercises.types";
 import { getSetPRs } from "../models/workout.server";
 
 const bulgarianSplitSquat = 474;
@@ -7,6 +8,7 @@ const pullUp = 288;
 const running = 518;
 const deadHang = 1434;
 const drumming = 592;
+const bouldering = 2001;
 
 /** Every set's PR, given workouts' sets' values by date */
 const getPRs = (
@@ -30,7 +32,7 @@ const getPRs = (
       },
     ],
   }));
-  const setPRs = getSetPRs(exerciseId, workoutsWithSets);
+  const setPRs = getSetPRs(exerciseId, workoutsWithSets, []);
 
   return workoutsWithSets.map(({ exercises }) =>
     exercises[0]!.sets.map((set) => {
@@ -145,5 +147,72 @@ describe("set PRs", () => {
     expect(
       getPRs(drumming, { "2026-01-01": [[60, 0]], "2026-01-02": [[60, 3]] }),
     ).toEqual([["all-time"], [null]]);
+  });
+
+  test("are for harder climbs and flashes when climbing", () => {
+    const { Flash, Top, Zone, Attempt, Repeat } = SendType;
+    expect(
+      getPRs(bouldering, {
+        "2026-01-01": [[7, 9, Attempt]],
+        "2026-01-02": [
+          [6, 0, Top],
+          [6, 9, Repeat],
+          [6, 0, Flash],
+        ],
+        "2026-01-03": [
+          [6.5, 0, Zone],
+          [6.5, 0, Top],
+          [6.33, 0, Flash],
+          [6.17, 9, Flash],
+        ],
+        // Ungraded or failed isn't a PR, however long it's been
+        "2027-06-01": [
+          [NaN, 9, Flash],
+          [7, 9, Attempt],
+          [6, 0, Flash],
+        ],
+      }),
+    ).toEqual([
+      [null],
+      ["all-time", null, "all-time"],
+      [null, "all-time", "all-time", null],
+      [null, null, "year"],
+    ]);
+  });
+
+  test("go by the grades of the gym's circuits for climbs without one", () => {
+    const [green, yellow] = [1, 2];
+    const circuit = { name: "", createdAt: new Date(), updatedAt: new Date() };
+    const gym = {
+      _id: new ObjectId(),
+      boulderCircuits: [
+        { ...circuit, id: "a", holdColor: "green", gradeEstimate: 6 },
+        { ...circuit, id: "b", holdColor: "yellow", gradeEstimate: 5 },
+        { ...circuit, id: "c", gradeEstimate: 7 },
+      ],
+    };
+    const sets = [
+      { inputs: [NaN, yellow, SendType.Flash] },
+      { inputs: [NaN, green, SendType.Flash] },
+      { inputs: [5.5, green, SendType.Flash] },
+      { inputs: [NaN, NaN, SendType.Flash], meta: { boulderCircuitId: "c" } },
+    ].map(({ inputs, ...set }, i) => ({
+      ...set,
+      id: String(i),
+      inputs: inputs.map((value) => ({ value })),
+    }));
+    const workedOutAt = new Date("2026-01-01");
+    const exercises = [{ id: "", exerciseId: bouldering, sets }];
+    const getAllTimePRs = (locationId: string) => {
+      const setPRs = getSetPRs(
+        bouldering,
+        [{ workedOutAt, exercises, locationId }],
+        [gym],
+      );
+      return sets.map((set) => setPRs.get(set)!.allTimePR);
+    };
+
+    expect(getAllTimePRs(String(gym._id))).toEqual([true, true, false, true]);
+    expect(getAllTimePRs("elsewhere")).toEqual([false, false, true, false]);
   });
 });
