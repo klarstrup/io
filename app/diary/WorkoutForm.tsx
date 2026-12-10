@@ -1062,7 +1062,11 @@ function SetsForm({
                       className="flex-1 [font-size:inherit]"
                       onChange={(event) => {
                         const unit = event.target.value as Unit;
-                        sets.forEach((set, setIndex) => {
+                        // Unlike in `sets`, these include what's been typed
+                        const currentSets = getValues(
+                          `exercises.${parentIndex}.sets`,
+                        );
+                        currentSets.forEach((set, setIndex) => {
                           update(setIndex, {
                             ...set,
                             updatedAt: new Date(),
