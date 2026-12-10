@@ -245,3 +245,32 @@ export async function updateLocation(
 
   return { ...omit(newLocation, "_id"), id: newLocation._id.toString() };
 }
+
+/** Makes events at the address show as at the location, which is created if it's new */
+export async function addAddressToLocation(
+  userId: string,
+  locationName: string,
+  address: string,
+) {
+  const user = await authUser();
+  if (!user || user.id !== userId) throw new Error("Unauthorized");
+
+  const name = locationName.trim();
+  // Known addresses are edited as one per line
+  const knownAddress = address.trim().split("\n")[0]!.trim();
+  if (!name || !knownAddress) throw new Error("Missing name or address");
+
+  const now = new Date();
+  await Locations.updateOne(
+    { userId, name },
+    {
+      $addToSet: { knownAddresses: knownAddress },
+      $set: { updatedAt: now },
+      $setOnInsert: { createdAt: now },
+    },
+    // Ignores case, so that "home" doesn't become a second "Home"
+    { upsert: true, collation: { locale: "en", strength: 2 } },
+  );
+
+  emitIoUpdate(user.id);
+}

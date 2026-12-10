@@ -1,9 +1,82 @@
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import Link from "next/link";
+import { useId, useRef, useState } from "react";
+import { UserLocationsDocumentDocument } from "../../graphql.generated/graphql";
+import { useClickOutside } from "../../hooks";
 import type { cotemporality } from "../../utils";
+import { addAddressToLocation } from "./actions";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayLocationChangeWeather } from "./DiaryAgendaDayLocationChangeWeather";
 import type { LocationChange } from "./diaryUtils";
 import { getJournalEntryPrincipalDate } from "./diaryUtils";
+
+/** Names an address, as a new location or as another address of an existing one */
+function AddLocationForm({
+  address,
+  onDismiss,
+}: {
+  address: string;
+  onDismiss: () => void;
+}) {
+  const client = useApolloClient();
+  const user = useQuery(UserLocationsDocumentDocument).data?.user;
+  const [status, setStatus] = useState<"saving" | "failed" | null>(null);
+  const ref = useRef<HTMLFormElement>(null);
+  const datalistId = useId();
+  useClickOutside(ref, () => status !== "saving" && onDismiss());
+
+  return (
+    <form
+      ref={ref}
+      className="flex gap-1 [font-variant:normal]"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const name = new FormData(e.currentTarget).get("name");
+        if (!user || typeof name !== "string") return;
+        setStatus("saving");
+        try {
+          await addAddressToLocation(user.id, name, address);
+          await client.refetchQueries({
+            include: [UserLocationsDocumentDocument],
+          });
+          onDismiss();
+        } catch (error) {
+          console.error("Failed to add location:", error);
+          setStatus("failed");
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onDismiss();
+      }}
+    >
+      <input
+        name="name"
+        aria-label="Location name"
+        placeholder="Location name"
+        autoFocus
+        required
+        autoComplete="off"
+        list={datalistId}
+        defaultValue={address.split(/[,(\n]/)[0]!.trim()}
+        onFocus={(e) => e.currentTarget.select()}
+        readOnly={status === "saving"}
+        className="rounded border border-black/20 bg-white px-1 py-0.5"
+      />
+      <datalist id={datalistId}>
+        {user?.locations?.map(({ id, name }) => (
+          <option key={id} value={name} />
+        ))}
+      </datalist>
+      <button
+        type="submit"
+        disabled={status === "saving"}
+        className="cursor-pointer rounded bg-[#ff0] px-1 disabled:opacity-50"
+      >
+        {status === "failed" ? "Failed, try again" : "Add"}
+      </button>
+    </form>
+  );
+}
 
 export function DiaryAgendaDayLocationChange({
   locationChange,
@@ -18,6 +91,8 @@ export function DiaryAgendaDayLocationChange({
   timeZone: string;
   now: Date;
 }) {
+  const [isAdding, setIsAdding] = useState(false);
+
   return (
     <DiaryAgendaDayEntry
       date={getJournalEntryPrincipalDate(locationChange).start}
@@ -41,10 +116,10 @@ export function DiaryAgendaDayLocationChange({
         ) : (
           <button
             type="button"
+            title="Add location"
+            className="cursor-pointer"
             style={{ letterSpacing: 0, wordSpacing: 0 }}
-            onClick={() => {
-              // Handle the click event for adding a new location or an address as an alias for an existing location
-            }}
+            onClick={() => setIsAdding(!isAdding)}
           >
             <span
               style={{
@@ -57,9 +132,16 @@ export function DiaryAgendaDayLocationChange({
             <span style={{ marginLeft: "-1em" }}>📍</span>
           </button>
         )}
-        {locationChange.location
-          .replace(/\d\d\d\d (.+), Denmark/g, "$1")
-          .replace(/(.+)\(.+\)/, "$1")}
+        {isAdding ? (
+          <AddLocationForm
+            address={locationChange.location}
+            onDismiss={() => setIsAdding(false)}
+          />
+        ) : (
+          locationChange.location
+            .replace(/\d\d\d\d (.+), Denmark/g, "$1")
+            .replace(/(.+)\(.+\)/, "$1")
+        )}
         <DiaryAgendaDayLocationChangeWeather
           date={locationChange.end}
           now={now}
