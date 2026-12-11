@@ -1,10 +1,17 @@
 import { TZDate } from "@date-fns/tz";
+import { addHours } from "date-fns";
 import { gql } from "graphql-tag";
 import { query } from "../../ApolloClient";
 import { authUser } from "../../auth";
 import { CalendarUserWorkoutsDocument } from "../../graphql.generated/graphql";
 import type { DiaryEntry } from "../../lib";
-import { dateToString, DEFAULT_TIMEZONE } from "../../utils";
+import {
+  dateToString,
+  dayStartHour,
+  DEFAULT_TIMEZONE,
+  startOfDayButItRespectsDayStartHour,
+} from "../../utils";
+import { getJournalEntryPrincipalDate } from "../diary/diaryUtils";
 
 type DayStr = `${number}-${number}-${number}`;
 
@@ -142,14 +149,20 @@ export async function getDiaryEntriesShallow({
 
   const queryResult = await query({
     query: CalendarUserWorkoutsDocument,
-    variables: { interval: { start: from, end: to! } },
+    // The last day goes on past midnight
+    variables: { interval: { start: from, end: addHours(to!, dayStartHour) } },
   });
 
   for (const foodEntry of queryResult.data?.user?.foodEntries || []) {
     addDiaryEntry(foodEntry.datetime, "food", foodEntry);
   }
   for (const workout of queryResult.data?.user?.workouts || []) {
-    addDiaryEntry(workout.workedOutAt, "workouts", workout);
+    const { start } = getJournalEntryPrincipalDate(workout);
+    addDiaryEntry(
+      startOfDayButItRespectsDayStartHour(new TZDate(start, timeZone)),
+      "workouts",
+      workout,
+    );
   }
 
   const diaryEntries = Object.entries(diary).sort(
