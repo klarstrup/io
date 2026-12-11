@@ -703,6 +703,7 @@ export function WorkoutForm<R extends string>({
               type="datetime-local"
               // By default, only times whole minutes from the first one are valid
               step="any"
+              required
               {...register("workedOutAt")}
               defaultValue={String(
                 dateToInputDate(
