@@ -1,4 +1,5 @@
 import { startOfYear, subMonths, subYears } from "date-fns";
+import Form from "next/form";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
 import UserStuffWorkoutSchedulesForm from "../../../../components/UserStuffWorkoutScheduleForm";
@@ -49,7 +50,11 @@ export default async function DiaryExercise({
       ) : null}
       <div className="mt-4 flex items-center gap-2">
         <h2 className="text-xl font-semibold">Workouts</h2>
-        <form method="GET" className="flex flex-wrap gap-2">
+        <Form
+          action={`/diary/exercises/${exerciseId}`}
+          replace
+          className="flex flex-wrap gap-2"
+        >
           <select
             className="rounded-md bg-gray-100 p-1"
             name="prType"
@@ -83,7 +88,7 @@ export default async function DiaryExercise({
           <button type="submit" className="rounded-md bg-gray-100 px-2">
             Filter
           </button>
-        </form>
+        </Form>
       </div>
       {user ? (
         <Suspense>
