@@ -38,6 +38,7 @@ import {
   type GQWorkout,
 } from "../../graphql.generated/graphql";
 import { useEvent, useNow } from "../../hooks";
+import { useDismiss } from "../../hooks/useDismiss";
 import { exercises, exercisesById } from "../../models/exercises";
 import {
   AssistType,
@@ -135,6 +136,7 @@ export function WorkoutForm<R extends string>({
   exercisesStats?: GQExerciseStat[];
 }) {
   const router = useRouter();
+  const dismiss = useDismiss(dismissTo);
   const tzDate = useMemo(
     () =>
       addHours(
@@ -543,6 +545,8 @@ export function WorkoutForm<R extends string>({
             await updateWorkout({
               variables: { input: { id: workout.id, data: newWorkout } },
             });
+            // The exercise page it may have been opened from still has the old sets
+            router.refresh();
             // It's saved, so it's no longer dirty
             reset(data, { keepValues: true });
             // Invalidate user workout schedules so that next sets are recalculated based on the updated workout
@@ -592,7 +596,8 @@ export function WorkoutForm<R extends string>({
               createWorkoutPayload?.createWorkout?.workout?.id;
 
             if (newWorkoutId) {
-              router.push(`/diary/${date}/workout/${newWorkoutId}`);
+              // Not push, as closing the workout would go back to the empty form
+              router.replace(`/diary/${date}/workout/${newWorkoutId}`);
             }
 
             reset();
@@ -602,7 +607,7 @@ export function WorkoutForm<R extends string>({
         className="flex flex-col gap-1"
       >
         <div className="inset-x sticky -top-4 z-20 -mt-2 flex items-center justify-evenly border-b bg-white pt-2 pb-2">
-          <button type="button" onClick={() => router.push(dismissTo)}>
+          <button type="button" onClick={dismiss}>
             ❌
           </button>
           <button
@@ -622,7 +627,7 @@ export function WorkoutForm<R extends string>({
                 if (window.confirm("Are you sure you want to delete this?")) {
                   await deleteWorkout(workout.id);
                   client.cache.evict({ id: client.cache.identify(workout) });
-                  router.push(dismissTo);
+                  dismiss();
                   return;
                 }
               }}

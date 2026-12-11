@@ -1,5 +1,4 @@
 import type { Route } from "next";
-import Link from "next/link";
 import { BackButton } from "./BackButton";
 
 export function Modal<R extends string>({
@@ -20,11 +19,10 @@ export function Modal<R extends string>({
       >
         {children}
       </div>
-      {dismissTo ? (
-        <Link href={dismissTo} className="absolute inset-0 bg-black/50" />
-      ) : (
-        <BackButton className="absolute inset-0 bg-black/50" />
-      )}
+      <BackButton
+        dismissTo={dismissTo}
+        className="absolute inset-0 bg-black/50"
+      />
     </div>
   );
 }
