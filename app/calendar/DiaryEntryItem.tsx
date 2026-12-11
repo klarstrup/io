@@ -171,6 +171,14 @@ function WorkoutsSummary({ workouts }: { workouts: GQWorkout[] }) {
               )
             ) {
               icon = "🤸‍♀️";
+            } else if (
+              exercise.tags?.some(
+                (tag) =>
+                  tag.type === TagType.Discipline &&
+                  tag.name === "Martial Arts",
+              )
+            ) {
+              icon = "🥋";
             }
 
             return { id: exercise.id, name: exercise.name, icon };
