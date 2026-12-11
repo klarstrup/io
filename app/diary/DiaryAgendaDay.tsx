@@ -776,8 +776,8 @@ export function DiaryAgendaDay({
   // loaded in earlier visits (it's persisted to localStorage), so its cursors
   // would make us render all of those on open.
   const [loadedRange, setLoadedRange] = useState<{
-    after?: string;
-    before?: string;
+    after: Cursor;
+    before: Cursor;
   }>(() => ({ after: variables.after, before: variables.before }));
   const dataPageInfo = data?.user?.journalEntries?.pageInfo;
   // The loaded range is set as more days are merged, but Apollo hands over the
@@ -1118,38 +1118,39 @@ export function DiaryAgendaDay({
     if (rect) window.scrollBy(rect.left - anchor.left, rect.top - anchor.top);
   }, [firstDate]);
 
-  type JournalEntriesData = NonNullable<typeof data>;
   /**
-   * Loads one more page of days and merges it into the query's data.
+   * Loads one more page of days, which the cache merges into the ones it has.
    *
    * Not with fetchMore: an ObservableQuery skips delivering cache updates while
    * it has a fetchMore in flight, and forgets them, so with the two ends
    * loading at once new days often weren't delivered until loading stopped.
    */
   const loadDays = async (
-    pageVariables: { after: string; before?: string },
-    merge: (
-      previousData: JournalEntriesData,
-      page: JournalEntriesData,
-    ) => JournalEntriesData,
+    range: { after: string; before: string },
     signal: AbortSignal,
+    beforeAdding?: () => void,
   ) => {
-    const { data: page } = await client.query({
+    const pageQuery = {
       query: UserJournalEntriesDocument,
       variables: {
-        ...variables,
-        ...pageVariables,
+        ...range,
         // The already-loaded range covers anything spanning this one
         includeSpanning: false,
       },
+    };
+    const { data: page } = await client.query({
+      ...pageQuery,
       fetchPolicy: "no-cache",
     });
     if (signal.aborted || !page?.user?.journalEntries) return;
 
-    client.cache.updateQuery(
-      { query: UserJournalEntriesDocument, variables },
-      (previousData) => previousData && merge(previousData, page),
-    );
+    beforeAdding?.();
+    setLoadedRange((loadedRange) => ({
+      after: earlierCursor(loadedRange.after, range.after),
+      before: laterCursor(loadedRange.before, range.before),
+    }));
+    // Written as the days it's of, so entries that are gone from them are dropped
+    client.cache.writeQuery({ ...pageQuery, data: page });
   };
 
   // Pages continue from the range already asked for, which the data covers a
@@ -1158,118 +1159,27 @@ export function DiaryAgendaDay({
     if (loading) return null;
     if (!daysJournalEntriesIncludingLocationChanges2[0]) return null;
 
-    const before = loadedRange.after;
+    const before = loadedRange.after || dateToString(new Date());
     return loadDays(
       {
-        after: dateToString(
-          startOfDay(
-            subDays(stringToDate(before || dateToString(new Date())), 4),
-          ),
-        ),
+        after: dateToString(startOfDay(subDays(stringToDate(before), 4))),
         before,
       },
-      (previousData, page) => {
-        captureScrollAnchor();
-
-        const previousPageInfo = previousData.user?.journalEntries.pageInfo;
-        const pagePageInfo = page.user!.journalEntries.pageInfo;
-        const loadedAfter = pagePageInfo.startCursor;
-        if (loadedAfter) {
-          setLoadedRange((range) =>
-            !range.after ||
-            stringToDate(loadedAfter) < stringToDate(range.after)
-              ? { ...range, after: loadedAfter }
-              : range,
-          );
-        }
-
-        return {
-          user: {
-            ...previousData.user!,
-            journalEntries: {
-              __typename: "JournalEntriesConnection",
-              pageInfo: {
-                __typename: "PageInfo",
-                hasNextPage: previousPageInfo
-                  ? previousPageInfo.hasNextPage && pagePageInfo.hasNextPage
-                  : pagePageInfo.hasNextPage,
-                hasPreviousPage: previousPageInfo
-                  ? previousPageInfo.hasPreviousPage &&
-                    pagePageInfo.hasPreviousPage
-                  : pagePageInfo.hasPreviousPage,
-                startCursor:
-                  pagePageInfo.startCursor ||
-                  previousPageInfo?.startCursor ||
-                  null,
-                endCursor:
-                  previousPageInfo?.endCursor || pagePageInfo.endCursor || null,
-              },
-              nodes: [
-                ...page.user!.journalEntries.nodes,
-                ...(previousData.user?.journalEntries.nodes || []),
-              ],
-            },
-          },
-        };
-      },
       signal,
+      captureScrollAnchor,
     );
   };
   const loadLaterDays = (signal: AbortSignal) => {
     if (loading) return null;
     if (!daysJournalEntriesIncludingLocationChanges2.slice(-1)[0]) return null;
 
-    const after = loadedRange.before;
+    const after = loadedRange.before || dateToString(new Date());
     return loadDays(
       {
-        after: dateToString(new Date(after ? stringToDate(after) : new Date())),
+        after,
         before: dateToString(
-          endOfDayButItRespectsDayStartHour(
-            addDays(after ? stringToDate(after) : new Date(), 4),
-          ),
+          endOfDayButItRespectsDayStartHour(addDays(stringToDate(after), 4)),
         ),
-      },
-      (previousData, page) => {
-        const previousPageInfo = previousData.user?.journalEntries.pageInfo;
-        const pagePageInfo = page.user!.journalEntries.pageInfo;
-        const loadedBefore = pagePageInfo.endCursor;
-        if (loadedBefore) {
-          setLoadedRange((range) =>
-            !range.before ||
-            stringToDate(loadedBefore) > stringToDate(range.before)
-              ? { ...range, before: loadedBefore }
-              : range,
-          );
-        }
-
-        return {
-          user: {
-            ...previousData.user!,
-            journalEntries: {
-              __typename: "JournalEntriesConnection",
-              pageInfo: {
-                __typename: "PageInfo",
-                hasNextPage: previousPageInfo
-                  ? previousPageInfo.hasNextPage && pagePageInfo.hasNextPage
-                  : pagePageInfo.hasNextPage,
-                hasPreviousPage: previousPageInfo
-                  ? previousPageInfo.hasPreviousPage &&
-                    pagePageInfo.hasPreviousPage
-                  : pagePageInfo.hasPreviousPage,
-                startCursor:
-                  previousPageInfo?.startCursor ||
-                  pagePageInfo.startCursor ||
-                  null,
-                endCursor:
-                  pagePageInfo.endCursor || previousPageInfo?.endCursor || null,
-              },
-              nodes: [
-                ...(previousData.user?.journalEntries.nodes || []),
-                ...page.user!.journalEntries.nodes,
-              ],
-            },
-          },
-        };
       },
       signal,
     );

@@ -168,7 +168,23 @@ const makeClient = (
 
 const openingDays = { after: "2026-12-8", before: "2026-12-11" };
 
-/** Opens the diary's days, then loads the 4 days before them like scrolling up does */
+/** Loads 4 days before the opening ones, like scrolling up in the diary does */
+const loadEarlierDays = async (client: ReturnType<typeof makeClient>) => {
+  const pageQuery = {
+    query: UserJournalEntriesDocument,
+    variables: {
+      after: "2026-12-4",
+      before: "2026-12-8",
+      includeSpanning: false,
+    },
+  };
+  const { data: page } = await client.query({
+    ...pageQuery,
+    fetchPolicy: "no-cache",
+  });
+  client.cache.writeQuery({ ...pageQuery, data: page! });
+};
+
 const openAndLoadEarlierDays = async (
   client: ReturnType<typeof makeClient>,
 ) => {
@@ -178,38 +194,7 @@ const openAndLoadEarlierDays = async (
   });
   const subscription = observable.subscribe(() => {});
   await observable.refetch();
-
-  const { data: page } = await client.query({
-    query: UserJournalEntriesDocument,
-    variables: {
-      after: "2026-12-4",
-      before: "2026-12-8",
-      includeSpanning: false,
-    },
-    fetchPolicy: "no-cache",
-  });
-  client.cache.updateQuery(
-    { query: UserJournalEntriesDocument, variables: openingDays },
-    (previous) =>
-      previous?.user && page?.user
-        ? {
-            user: {
-              ...previous.user,
-              journalEntries: {
-                ...previous.user.journalEntries,
-                pageInfo: {
-                  ...previous.user.journalEntries.pageInfo,
-                  startCursor: page.user.journalEntries.pageInfo.startCursor,
-                },
-                nodes: [
-                  ...page.user.journalEntries.nodes,
-                  ...previous.user.journalEntries.nodes,
-                ],
-              },
-            },
-          }
-        : previous,
-  );
+  await loadEarlierDays(client);
   return subscription;
 };
 
@@ -251,6 +236,25 @@ describe("journalEntries cache", () => {
 
     expect(cachedEntryIds(client)).toEqual(
       [4, 5, 6, 7, 8, 10].map((day) => `event-12-${day}`).sort(),
+    );
+    subscription.unsubscribe();
+  });
+
+  it("drops entries that are gone from the days loaded while scrolling", async () => {
+    const entries: Entry[] = [
+      ...makeEvents(),
+      ...[4, 7].flatMap(makeOtherEntries),
+    ];
+    const client = makeClient(entries);
+    const subscription = await openAndLoadEarlierDays(client);
+    expect(cachedEntryIds(client)).toHaveLength(7 + 6);
+
+    // Its first and last days included, but not the ones after it
+    entries.splice(0, entries.length);
+    await loadEarlierDays(client);
+
+    expect(cachedEntryIds(client)).toEqual(
+      [8, 9, 10].map((day) => `event-12-${day}`).sort(),
     );
     subscription.unsubscribe();
   });

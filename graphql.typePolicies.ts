@@ -3,10 +3,10 @@ import type {
   FieldFunctionOptions,
   TypePolicies,
 } from "@apollo/client";
-import { addDays, isDate, max, min } from "date-fns";
+import { addHours, isDate, max, min } from "date-fns";
 import { dateFields } from "./graphql.generated/dateFields";
 import type { GQJournalEntriesConnection } from "./graphql.generated/graphql";
-import { dateToString, stringToDate, uniqueBy } from "./utils";
+import { dateToString, dayStartHour, stringToDate, uniqueBy } from "./utils";
 import { journalEntryTypes } from "./app/diary/diaryUtils";
 
 /**
@@ -81,16 +81,26 @@ const getRefetchableEntryInterval = (node: object, readField: ReadField) => {
   return start && end ? { start, end } : null;
 };
 
+const stringToUTCDate = (date: string) => {
+  const local = stringToDate(date);
+  return new Date(
+    Date.UTC(local.getFullYear(), local.getMonth(), local.getDate()),
+  );
+};
+
 /**
  * The part of a fetched range whose entries the response certainly has all of.
- * The server makes the range from the day strings in its own time zone and
- * pads it, so a day in from each end it's covered in any time zone.
+ * The server's range goes from midnight on `after` until the diary's day starts
+ * on `before`, in its time zone: UTC in production, the browser's in development.
  */
 const getCertainlyFetchedInterval = (args: Record<string, unknown> | null) =>
   typeof args?.after === "string" && typeof args.before === "string"
     ? {
-        start: addDays(stringToDate(args.after), 1),
-        end: stringToDate(args.before),
+        start: max([stringToDate(args.after), stringToUTCDate(args.after)]),
+        end: addHours(
+          min([stringToDate(args.before), stringToUTCDate(args.before)]),
+          dayStartHour,
+        ),
       }
     : null;
 
@@ -133,7 +143,7 @@ export const typePolicies: TypePolicies = {
                 return !(
                   interval &&
                   interval.start >= fetchedInterval.start &&
-                  interval.end <= fetchedInterval.end
+                  interval.end < fetchedInterval.end
                 );
               })
             : existing.nodes;
