@@ -757,12 +757,16 @@ export function DiaryAgendaDay({
   const timeZone = sessionData?.user?.timeZone || DEFAULT_TIMEZONE;
   const now = useNow(60 * 1000, timeZone);
 
+  const { after, before } = getDaysAroundToday(now);
+  // These stay the days the page was opened with. Changing them while the query
+  // is being refetched, as it is when the page becomes visible, makes Apollo
+  // ignore the response, and drop cache updates until then.
   const variables = useMemo(
     (): { on?: string; after?: string; before?: string } =>
       selectedDayStart
         ? { on: dateToString(startOfDay(selectedDayStart)) }
         : getDaysAroundToday(now),
-    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- don't want the query to reset every minute
+    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- see above
     [selectedDayStart],
   );
 
@@ -791,7 +795,7 @@ export function DiaryAgendaDay({
   const endCursor = selectedDayStart
     ? dataPageInfo?.endCursor
     : earlierCursor(
-        laterCursor(getDaysAroundToday(now).before, loadedRange.before),
+        laterCursor(before, loadedRange.before),
         dataPageInfo?.endCursor,
       );
 
@@ -799,18 +803,37 @@ export function DiaryAgendaDay({
   // Refreshing all the days loaded while scrolling writes all of them to the
   // cache at once, and refetch would also make them the query's variables,
   // which DiaryPoller refetches on every scrape.
-  useInterval(() => {
-    if (!loading) {
-      client
-        .query({
-          query: UserJournalEntriesDocument,
-          variables: selectedDayStart ? variables : getDaysAroundToday(now),
-          fetchPolicy: "network-only",
-        })
-        .catch(() => {});
-    }
-    void noop();
-  }, pollInterval);
+  //
+  // Once the date has changed, that's done right away, and from where the
+  // loaded days end, as the page can have been hidden for days.
+  const isMissingDays =
+    !selectedDayStart &&
+    laterCursor(loadedRange.before, before) !== loadedRange.before;
+  const refreshDays = () => {
+    client
+      .query({
+        query: UserJournalEntriesDocument,
+        variables: selectedDayStart
+          ? variables
+          : { after: earlierCursor(after, loadedRange.before), before },
+        fetchPolicy: "network-only",
+      })
+      .then(() => {
+        setLoadedRange((loadedRange) => ({
+          ...loadedRange,
+          before: laterCursor(loadedRange.before, before),
+        }));
+      })
+      .catch(() => {});
+  };
+  useInterval(
+    () => {
+      refreshDays();
+      void noop();
+    },
+    pollInterval,
+    isMissingDays,
+  );
 
   const fetchingInterval = useMemo(
     () => ({
@@ -1341,7 +1364,10 @@ export function DiaryAgendaDay({
         </TodoSortableContext>
         <div ref={laterDaysEdgeRef} />
         {sessionData?.user ? (
-          <DiaryPoller userId={sessionData.user.id} />
+          <DiaryPoller
+            userId={sessionData.user.id}
+            onDataChanged={refreshDays}
+          />
         ) : null}
       </div>
     </NowContext>
