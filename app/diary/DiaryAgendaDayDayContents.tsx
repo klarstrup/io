@@ -75,6 +75,7 @@ export function DiaryAgendaDayDayContents({
   userTimeZone,
   dayLocations,
   dayJournalEntries,
+  isLoading,
 }: {
   now: Date;
   date?: `${number}-${number}-${number}`;
@@ -83,6 +84,8 @@ export function DiaryAgendaDayDayContents({
   dayLocations: GQLocation[];
   dayJournalEntries: JournalEntry[];
   isSelectedDay?: boolean;
+  /** Nothing's been fetched yet, so the day may not be as empty as it looks */
+  isLoading?: boolean;
 }) {
   use(browser());
   const router = useRouter();
@@ -781,7 +784,7 @@ export function DiaryAgendaDayDayContents({
 
   return dayJournalItems.length ? (
     dayJournalItems
-  ) : (
+  ) : isLoading ? null : (
     <div className={"pl-10 text-gray-400/50 italic"}>
       {dayRange.end < now ? "Nothing logged" : "Nothing planned"}
     </div>

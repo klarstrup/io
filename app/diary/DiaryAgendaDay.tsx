@@ -15,7 +15,14 @@ import {
   subDays,
   subHours,
 } from "date-fns";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { noop } from "../../actions";
 import { FieldSetY } from "../../components/FieldSet";
 import { graphql } from "../../graphql.generated/gql";
@@ -826,6 +833,15 @@ export function DiaryAgendaDay({
       })
       .catch(() => {});
   };
+  // Next keeps the diary around, hidden, while another page is open, and its
+  // DiaryPoller doesn't hear of the changes made there, such as the workout
+  // logged from a due set, so the days are refreshed when it's shown again
+  const refreshShownDays = useEffectEvent(refreshDays);
+  const hasBeenShownRef = useRef(false);
+  useEffect(() => {
+    if (hasBeenShownRef.current) refreshShownDays();
+    hasBeenShownRef.current = true;
+  }, []);
   useInterval(
     () => {
       refreshDays();
@@ -1358,6 +1374,7 @@ export function DiaryAgendaDay({
                 dayLocations={userLocations}
                 dayJournalEntries={dayJournalEntries}
                 isSelectedDay={Boolean(selectedDayStart)}
+                isLoading={!data}
               />
             ),
           )}

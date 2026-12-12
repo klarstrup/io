@@ -34,6 +34,7 @@ function DiaryAgendaDayDayImpl({
   dayLocations,
   dayJournalEntries,
   isSelectedDay,
+  isLoading,
 }: {
   now: Date;
   date: `${number}-${number}-${number}`;
@@ -42,6 +43,8 @@ function DiaryAgendaDayDayImpl({
   dayLocations: GQLocation[];
   dayJournalEntries: JournalEntry[];
   isSelectedDay?: boolean;
+  /** Nothing's been fetched yet, so the day may not be as empty as it looks */
+  isLoading?: boolean;
 }) {
   const timeZone = userTimeZone || DEFAULT_TIMEZONE;
   const todayStr = useMemo(
@@ -164,6 +167,7 @@ function DiaryAgendaDayDayImpl({
         >
           <DiaryAgendaDayDayContents
             now={now}
+            isLoading={isLoading}
             date={date}
             dayRange={dayRange}
             dayLocations={dayLocations}
