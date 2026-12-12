@@ -1,6 +1,6 @@
 "use client";
 import { LineCustomSvgLayer, LineSeries, ResponsiveLine } from "@nivo/line";
-import { differenceInDays, getWeek, min } from "date-fns";
+import { differenceInDays, getISOWeek, min } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Grade, { frenchRounded } from "../../../../grades";
 import { getSchemeCategory10Color } from "../../../../utils";
@@ -25,8 +25,13 @@ const DashedSolidLine: LineCustomSvgLayer<LineSeries & { trend?: boolean }> = ({
     />
   ));
 
-const formatWeek = (v: Date) => "W" + getWeek(v).toString();
 // The ticks fall on midnight UTC
+// Weeks are numbered like the calendar's, starting on Mondays
+const formatWeek = (v: Date) =>
+  "W" +
+  getISOWeek(
+    new Date(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate()),
+  ).toString();
 const formatMonth = (v: Date) =>
   v.getUTCMonth() === 0
     ? String(v.getUTCFullYear())
@@ -34,8 +39,8 @@ const formatMonth = (v: Date) =>
 const formatYear = (v: Date) => String(v.getUTCFullYear());
 
 const tickIntervals = [
-  { tickValues: "every 1 week", days: 7, format: formatWeek },
-  { tickValues: "every 2 weeks", days: 14, format: formatWeek },
+  { tickValues: "every 1 monday", days: 7, format: formatWeek },
+  { tickValues: "every 2 mondays", days: 14, format: formatWeek },
   { tickValues: "every 1 month", days: 31, format: formatMonth },
   { tickValues: "every 2 months", days: 61, format: formatMonth },
   { tickValues: "every 3 months", days: 92, format: formatMonth },
