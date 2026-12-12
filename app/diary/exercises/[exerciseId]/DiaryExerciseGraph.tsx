@@ -56,67 +56,73 @@ export default function DiaryExerciseGraph({
     min(data.flatMap((serie) => serie.data.map((d) => d.x))),
   );
 
+  const colors = data.map((d, i) => d.color || getSchemeCategory10Color(i));
+
   return (
-    <div className="aspect-video w-full">
-      <ResponsiveLine
-        data={data}
-        margin={{ top: 50, right: 50, bottom: 50, left: 25 }}
-        xScale={{ type: "time", max: now }}
-        axisBottom={
-          spanInMonths >= 6
-            ? {
-                format: (v: Date) =>
-                  v.toLocaleDateString(undefined, {
-                    month: "short",
-                  }),
-                tickValues: "every 1 month",
-              }
-            : {
-                format: (v: Date) => "W" + getWeek(v).toString(),
-                tickValues: "every 1 week",
-              }
-        }
-        yScale={{ type: "linear", min: minY }}
-        gridYValues={yValues}
-        colors={data.map((d, i) => d.color || getSchemeCategory10Color(i))}
-        axisLeft={null}
-        axisRight={{
-          legend: "Grade",
-          legendOffset: 40,
-          tickSize: 0,
-          format: (v) => new Grade(Number(v)).name,
-          tickValues: yValues,
-        }}
-        enableGridY
-        animate
-        enableArea
-        areaBlendMode="normal"
-        areaBaselineValue={minY}
-        areaOpacity={0.6}
-        curve="catmullRom"
-        layers={[
-          "grid",
-          "markers",
-          "areas",
-          "slices",
-          "points",
-          "axes",
-          "legends",
-          DashedSolidLine,
-        ]}
-        legends={[
-          {
-            data: data
-              .map((d) => ({ ...d, label: d.id }))
-              .filter((d) => !d.trend),
-            anchor: "top",
-            direction: "row",
-            itemWidth: 140,
-            itemHeight: 22,
-          },
-        ]}
-        pointSize={4}
-      />
+    <div className="w-full">
+      {/* Nivo's legend doesn't wrap, so on phones it ran off both sides of the chart */}
+      <ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-2 text-[11px]">
+        {data.map((d, i) =>
+          d.trend ? null : (
+            <li key={d.id} className="flex items-center gap-1.5">
+              <span
+                className="inline-block size-3"
+                style={{ backgroundColor: colors[i] }}
+              />
+              {d.id}
+            </li>
+          ),
+        )}
+      </ul>
+      <div className="aspect-video w-full">
+        <ResponsiveLine
+          data={data}
+          margin={{ top: 10, right: 50, bottom: 50, left: 25 }}
+          xScale={{ type: "time", max: now }}
+          axisBottom={
+            spanInMonths >= 6
+              ? {
+                  format: (v: Date) =>
+                    v.toLocaleDateString(undefined, {
+                      month: "short",
+                    }),
+                  tickValues: "every 1 month",
+                }
+              : {
+                  format: (v: Date) => "W" + getWeek(v).toString(),
+                  tickValues: "every 1 week",
+                }
+          }
+          yScale={{ type: "linear", min: minY }}
+          gridYValues={yValues}
+          colors={colors}
+          axisLeft={null}
+          axisRight={{
+            legend: "Grade",
+            legendOffset: 40,
+            tickSize: 0,
+            format: (v) => new Grade(Number(v)).name,
+            tickValues: yValues,
+          }}
+          enableGridY
+          animate
+          enableArea
+          areaBlendMode="normal"
+          areaBaselineValue={minY}
+          areaOpacity={0.6}
+          curve="catmullRom"
+          layers={[
+            "grid",
+            "markers",
+            "areas",
+            "slices",
+            "points",
+            "axes",
+            DashedSolidLine,
+          ]}
+          pointSize={4}
+        />
+      </div>
     </div>
   );
 }
