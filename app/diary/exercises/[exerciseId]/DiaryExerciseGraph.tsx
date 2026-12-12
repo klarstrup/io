@@ -1,7 +1,7 @@
 "use client";
 import { LineCustomSvgLayer, LineSeries, ResponsiveLine } from "@nivo/line";
-import { differenceInMonths, getWeek, max, min } from "date-fns";
-import { useMemo } from "react";
+import { differenceInDays, getWeek, min } from "date-fns";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Grade, { frenchRounded } from "../../../../grades";
 import { getSchemeCategory10Color } from "../../../../utils";
 
@@ -24,6 +24,28 @@ const DashedSolidLine: LineCustomSvgLayer<LineSeries & { trend?: boolean }> = ({
       }
     />
   ));
+
+const formatWeek = (v: Date) => "W" + getWeek(v).toString();
+// The ticks fall on midnight UTC
+const formatMonth = (v: Date) =>
+  v.getUTCMonth() === 0
+    ? String(v.getUTCFullYear())
+    : v.toLocaleDateString(undefined, { month: "short", timeZone: "UTC" });
+const formatYear = (v: Date) => String(v.getUTCFullYear());
+
+const tickIntervals = [
+  { tickValues: "every 1 week", days: 7, format: formatWeek },
+  { tickValues: "every 2 weeks", days: 14, format: formatWeek },
+  { tickValues: "every 1 month", days: 31, format: formatMonth },
+  { tickValues: "every 2 months", days: 61, format: formatMonth },
+  { tickValues: "every 3 months", days: 92, format: formatMonth },
+  { tickValues: "every 6 months", days: 183, format: formatMonth },
+  { tickValues: "every 1 year", days: 366, format: formatYear },
+  { tickValues: "every 2 years", days: 731, format: formatYear },
+  { tickValues: "every 5 years", days: 1827, format: formatYear },
+];
+const minTickSpacing = 32; // px, enough for "2025" or "W48" and a gap
+const margin = { top: 10, right: 50, bottom: 50, left: 25 };
 
 export default function DiaryExerciseGraph({
   data,
@@ -51,10 +73,26 @@ export default function DiaryExerciseGraph({
     .map((v) => v.value)
     .filter((v) => v >= minY && v <= maxY);
 
-  const spanInMonths = differenceInMonths(
-    max(data.flatMap((serie) => serie.data.map((d) => d.x))),
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (!chartRef.current) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(entry!.contentRect.width),
+    );
+    observer.observe(chartRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // As frequent as the chart's width allows, so the labels don't overlap
+  const maxTicks = (width - margin.left - margin.right) / minTickSpacing;
+  const spanInDays = differenceInDays(
+    now,
     min(data.flatMap((serie) => serie.data.map((d) => d.x))),
   );
+  const tickInterval =
+    tickIntervals.find(({ days }) => spanInDays / days + 1 <= maxTicks) ??
+    tickIntervals[tickIntervals.length - 1]!;
 
   const colors = data.map((d, i) => d.color || getSchemeCategory10Color(i));
 
@@ -74,25 +112,15 @@ export default function DiaryExerciseGraph({
           ),
         )}
       </ul>
-      <div className="aspect-video w-full">
+      <div className="aspect-video w-full" ref={chartRef}>
         <ResponsiveLine
           data={data}
-          margin={{ top: 10, right: 50, bottom: 50, left: 25 }}
+          margin={margin}
           xScale={{ type: "time", max: now }}
-          axisBottom={
-            spanInMonths >= 6
-              ? {
-                  format: (v: Date) =>
-                    v.toLocaleDateString(undefined, {
-                      month: "short",
-                    }),
-                  tickValues: "every 1 month",
-                }
-              : {
-                  format: (v: Date) => "W" + getWeek(v).toString(),
-                  tickValues: "every 1 week",
-                }
-          }
+          axisBottom={{
+            tickValues: tickInterval.tickValues,
+            format: tickInterval.format,
+          }}
           yScale={{ type: "linear", min: minY }}
           gridYValues={yValues}
           colors={colors}
