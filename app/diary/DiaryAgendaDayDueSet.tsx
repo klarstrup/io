@@ -1,7 +1,7 @@
 "use client";
 import { useMutation } from "@apollo/client/react";
 import { faDumbbell } from "@fortawesome/free-solid-svg-icons";
-import { addDays, addHours, max } from "date-fns";
+import { addDays, addHours, max, min } from "date-fns";
 import { gql } from "graphql-tag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -192,8 +192,10 @@ export function DiaryAgendaDayDueSet({
       // Hidden exercises cannot be manually logged
       if (exerciseInfo.isHidden) return;
 
+      // Done now, even if it's due later: a workout dated later doesn't count
+      // until then, so the due set would stay
       const dateStr = dateToString(
-        startOfDayButItRespectsDayStartHour(dayRange.start),
+        startOfDayButItRespectsDayStartHour(min([dayRange.start, new Date()])),
       );
       const searchStr = `exerciseScheduleId=${dueSet.exerciseSchedule.id}`;
       router.push(`/diary/${dateStr}/workout?${searchStr}`);
