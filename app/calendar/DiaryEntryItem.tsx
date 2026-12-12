@@ -1,19 +1,22 @@
 import { TZDate } from "@date-fns/tz";
+import { addHours } from "date-fns";
 import Link from "next/link";
 import type { JSX } from "react";
 import type { GQWorkout } from "../../graphql.generated/graphql";
 import type { DiaryEntry } from "../../lib";
 import { exercisesById } from "../../models/exercises";
 import { TagType } from "../../models/exercises.types";
+import { IUser } from "../../models/user";
 import { isClimbingExercise } from "../../models/workout";
 import {
   dateToString,
+  dayStartHour,
   DEFAULT_TIMEZONE,
   getSchemeCategory10Color,
   isNonEmptyArray,
+  startOfDayButItRespectsDayStartHour,
   uniqueBy,
 } from "../../utils";
-import { IUser } from "../../models/user";
 
 export function DiaryEntryItem({
   user,
@@ -36,12 +39,17 @@ export function DiaryEntryItem({
     0,
   );
 
-  const now = TZDate.tz(user?.timeZone || DEFAULT_TIMEZONE);
-  const tzDate = new TZDate(date).withTimeZone(
-    user?.timeZone || DEFAULT_TIMEZONE,
+  const timeZone = user?.timeZone || DEFAULT_TIMEZONE;
+  const now = TZDate.tz(timeZone);
+  // The diary's days start at dayStartHour, not midnight
+  const [year, month, day] = date.split("-").map(Number);
+  const dayStart = addHours(
+    new TZDate(year!, month! - 1, day!, timeZone),
+    dayStartHour,
   );
-  const isToday = date === dateToString(now);
-  const isFuture = now < tzDate;
+  const isToday =
+    date === dateToString(startOfDayButItRespectsDayStartHour(now));
+  const isFuture = now < dayStart;
 
   if (isFuture && !isToday) return null;
 
