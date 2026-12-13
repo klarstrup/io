@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { UserLocationsDocumentDocument } from "../../graphql.generated/graphql";
 import { useClickOutside } from "../../hooks";
-import type { cotemporality } from "../../utils";
+import { type cotemporality, encodeGeohash } from "../../utils";
 import { addAddressToLocation } from "./actions";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayLocationChangeWeather } from "./DiaryAgendaDayLocationChangeWeather";
@@ -92,6 +92,9 @@ export function DiaryAgendaDayLocationChange({
   now: Date;
 }) {
   const [isAdding, setIsAdding] = useState(false);
+  const location = useQuery(
+    UserLocationsDocumentDocument,
+  ).data?.user?.locations?.find(({ id }) => id === locationChange.locationId);
 
   return (
     <DiaryAgendaDayEntry
@@ -144,6 +147,11 @@ export function DiaryAgendaDayLocationChange({
         )}
         <DiaryAgendaDayLocationChangeWeather
           date={locationChange.end}
+          geohash={
+            location?.latitude != null && location.longitude != null
+              ? encodeGeohash(location.latitude, location.longitude, 6)
+              : undefined
+          }
           now={now}
         />
       </center>

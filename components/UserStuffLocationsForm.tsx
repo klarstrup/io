@@ -6,13 +6,29 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { v4 } from "uuid";
-import { updateLocation } from "../app/diary/actions";
+import { lookUpLocation, updateLocation } from "../app/diary/actions";
 import { frenchRounded } from "../grades";
-import { LocationData } from "../models/location";
+import {
+  formatCoordinates,
+  LocationData,
+  parseCoordinates,
+  toPoint,
+} from "../models/location";
 import type { IUser } from "../models/user";
 import { omit } from "../utils";
 import { FieldSetX, FieldSetY } from "./FieldSet";
 import { TextAreaThatGrows } from "./TextAreaThatGrows";
+
+const toFormValues = (location: LocationData) => ({
+  ...omit(location as LocationData & { id?: string }, "id"),
+  knownAddresses: location.knownAddresses?.join("\n") ?? "",
+  coordinates: location.point
+    ? formatCoordinates({
+        latitude: location.point.coordinates[1],
+        longitude: location.point.coordinates[0],
+      })
+    : "",
+});
 
 function UserStuffLocationForm({
   user,
@@ -25,13 +41,7 @@ function UserStuffLocationForm({
 }) {
   const router = useRouter();
   const client = useApolloClient();
-  const defaultValues = useMemo(
-    () => ({
-      ...omit(location, "id"),
-      knownAddresses: location.knownAddresses?.join("\n") ?? "",
-    }),
-    [location],
-  );
+  const defaultValues = useMemo(() => toFormValues(location), [location]);
   const {
     handleSubmit,
     register,
@@ -39,7 +49,8 @@ function UserStuffLocationForm({
     reset,
     control,
     setValue,
-    formState: { isDirty, isSubmitting },
+    getValues,
+    formState: { isDirty, isSubmitting, errors },
   } = useForm({ defaultValues });
   useEffect(() => {
     reset(defaultValues);
@@ -52,8 +63,12 @@ function UserStuffLocationForm({
   });
 
   const [isEditingName, setIsEditingName] = useState(false);
+  const [lookup, setLookup] = useState<
+    "looking" | "failed" | "not found" | { label: string } | null
+  >(null);
 
   const isDisabled = isSubmitting;
+  const coordinates = parseCoordinates(watch("coordinates"));
 
   return (
     <form
@@ -65,23 +80,18 @@ function UserStuffLocationForm({
 
         console.log({ data });
 
+        const coordinates = parseCoordinates(data.coordinates);
         const newLocation = await updateLocation(user.id, location.id, {
-          ...data,
+          ...omit(data, "coordinates"),
           knownAddresses: data.knownAddresses
             ?.split("\n")
             .map((s) => s.trim())
             .filter((s) => s.length > 0),
+          point: coordinates ? toPoint(coordinates) : null,
         });
         router.refresh();
         await client.refetchQueries({ include: "all" });
-        reset(
-          newLocation
-            ? {
-                ...newLocation,
-                knownAddresses: newLocation.knownAddresses?.join("\n") ?? "",
-              }
-            : defaultValues,
-        );
+        reset(newLocation ? toFormValues(newLocation) : defaultValues);
         onDismiss();
       })}
       className="flex min-w-[50%] flex-1 flex-col gap-1"
@@ -135,6 +145,96 @@ function UserStuffLocationForm({
             placeholder={`123 Main St\n456 Elm St`}
             className="-mt-px -mb-px w-full bg-transparent p-0.5 font-mono text-sm"
           />
+        </label>
+        <label>
+          Coordinates (latitude, longitude):
+          <div className="flex items-center gap-1">
+            <input
+              type="text"
+              {...register("coordinates", {
+                validate: (value) =>
+                  parseCoordinates(value) !== undefined ||
+                  "Write them as latitude, longitude",
+              })}
+              placeholder="55.6761, 12.5683"
+              className="flex-1 font-mono text-sm"
+            />
+            <button
+              type="button"
+              title="Look up from the known addresses, or else the name"
+              disabled={lookup === "looking"}
+              className="cursor-pointer disabled:opacity-50"
+              onClick={async () => {
+                if (!user) return;
+                setLookup("looking");
+                try {
+                  const knownAddresses = getValues("knownAddresses")
+                    .split("\n")
+                    .map((s) => s.trim())
+                    .filter((s) => s.length > 0);
+                  const found = await lookUpLocation(user.id, {
+                    name: getValues("name"),
+                    knownAddresses,
+                  });
+                  if (!found) {
+                    setLookup("not found");
+                    return;
+                  }
+                  setValue("coordinates", formatCoordinates(found), {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  setLookup({ label: found.label });
+                } catch (error) {
+                  console.error(error);
+                  setLookup("failed");
+                }
+              }}
+            >
+              🔎
+            </button>
+            <button
+              type="button"
+              title="Use where you are now"
+              className="cursor-pointer"
+              onClick={() =>
+                navigator.geolocation.getCurrentPosition(({ coords }) => {
+                  setValue("coordinates", formatCoordinates(coords), {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  });
+                  setLookup(null);
+                })
+              }
+            >
+              🌍
+            </button>
+            {coordinates ? (
+              <a
+                href={`https://www.openstreetmap.org/?mlat=${coordinates.latitude}&mlon=${coordinates.longitude}#map=17/${coordinates.latitude}/${coordinates.longitude}`}
+                target="_blank"
+                rel="noreferrer"
+                title="See on the map"
+              >
+                🗺️
+              </a>
+            ) : null}
+          </div>
+          {errors.coordinates ? (
+            <div className="text-xs text-red-600">
+              {errors.coordinates.message}
+            </div>
+          ) : lookup ? (
+            <div className="text-xs text-gray-500">
+              {lookup === "looking"
+                ? "Looking up…"
+                : lookup === "failed"
+                  ? "The lookup failed, try again"
+                  : lookup === "not found"
+                    ? "Not found on OpenStreetMap"
+                    : `Found ${lookup.label}`}
+            </div>
+          ) : null}
         </label>
         <FieldSetX
           legend="Bouldering Circuits"

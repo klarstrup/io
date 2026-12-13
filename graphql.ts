@@ -611,6 +611,7 @@ export const resolvers: GQResolvers<
               updatedAt: 1,
               isFavorite: 1,
               knownAddresses: 1,
+              point: 1,
               boulderCircuits: 1,
             },
           },
@@ -630,6 +631,8 @@ export const resolvers: GQResolvers<
 
         return {
           ...location,
+          latitude: location.point?.coordinates[1],
+          longitude: location.point?.coordinates[0],
           boulderCircuits: location.boulderCircuits?.map((circuit) => ({
             ...circuit,
             __typename: "BoulderCircuit",
@@ -2070,6 +2073,8 @@ export const typeDefs = gql`
     updatedAt: Date!
     isFavorite: Boolean
     knownAddresses: [String!]
+    latitude: Float
+    longitude: Float
     boulderCircuits: [BoulderCircuit!]
     visitCount: Int
     mostRecentVisit: Date

@@ -115,6 +115,8 @@ export const UserLocationsDocument = graphql(`
         name
         userId
         knownAddresses
+        latitude
+        longitude
         boulderCircuits {
           id
           holdColor

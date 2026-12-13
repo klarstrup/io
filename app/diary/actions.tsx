@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { v4 as uuid } from "uuid";
 import { authUser } from "../../auth";
 import { exercisesById } from "../../models/exercises";
-import type { LocationData } from "../../models/location";
+import { geocodeLocation } from "../../models/geocode.server";
+import { type LocationData, toPoint } from "../../models/location";
 import { Locations } from "../../models/location.server";
 import type { ITodoScheduleWithExerciseProgram } from "../../models/user";
 import { Users } from "../../models/user.server";
@@ -17,7 +18,7 @@ import {
 } from "../../models/workout.server";
 import type { DataSource, UserDataSource } from "../../sources/utils";
 import { notifyUserDataChanged } from "../../sources/utils.server";
-import { arrayFromAsyncIterable, omit } from "../../utils";
+import { arrayFromAsyncIterable, omit, pick } from "../../utils";
 import { materializeIoWorkouts } from "../api/materialize_workouts/materializers";
 
 const emitIoUpdate = (userId: string) =>
@@ -281,6 +282,8 @@ export async function addAddressToLocation(
   if (!name || !knownAddress) throw new Error("Missing name or address");
 
   const now = new Date();
+  // Ignores case, so that "home" doesn't become a second "Home"
+  const collation = { locale: "en", strength: 2 };
   await Locations.updateOne(
     { userId, name },
     {
@@ -288,9 +291,36 @@ export async function addAddressToLocation(
       $set: { updatedAt: now },
       $setOnInsert: { createdAt: now },
     },
-    // Ignores case, so that "home" doesn't become a second "Home"
-    { upsert: true, collation: { locale: "en", strength: 2 } },
+    { upsert: true, collation },
   );
+  const location = await Locations.findOne({ userId, name }, { collation });
+
+  if (location && !location.point) {
+    // The location is saved whether or not it can be found on the map
+    const found = await geocodeLocation(location).catch((error: unknown) => {
+      console.error("Failed to look up location:", error);
+      return null;
+    });
+    if (found) {
+      await Locations.updateOne(
+        { _id: location._id },
+        { $set: { point: toPoint(found) } },
+      );
+    }
+  }
 
   emitIoUpdate(user.id);
+}
+
+/** Where OpenStreetMap thinks a location is, for checking before saving */
+export async function lookUpLocation(
+  userId: string,
+  location: Pick<LocationData, "name" | "knownAddresses">,
+) {
+  const user = await authUser();
+  if (!user || user.id !== userId) throw new Error("Unauthorized");
+
+  const found = await geocodeLocation(location);
+
+  return found && pick(found, "latitude", "longitude", "label");
 }
