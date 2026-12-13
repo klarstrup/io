@@ -509,13 +509,36 @@ export default function UserStuffLocationsForm({
               >
                 ✍️
               </button>
-              <Link
-                href={`/diary/locations/${location.id}`}
-                className="font-bold"
-                style={{ color: "#edab00" }}
-              >
-                {location.name}
-              </Link>
+              <div className="flex flex-col">
+                <Link
+                  href={`/diary/locations/${location.id}`}
+                  className="font-bold"
+                  style={{ color: "#edab00" }}
+                >
+                  {location.name}
+                </Link>
+                <span className="text-xs">
+                  <span
+                    className={
+                      location.knownAddresses?.length
+                        ? "text-gray-500"
+                        : "text-red-700"
+                    }
+                  >
+                    {location.knownAddresses?.length
+                      ? `${location.knownAddresses.length} ${location.knownAddresses.length === 1 ? "address" : "addresses"}`
+                      : "No address"}
+                  </span>
+                  {" · "}
+                  <span
+                    className={
+                      location.point ? "text-gray-500" : "text-red-700"
+                    }
+                  >
+                    {location.point ? "On the map" : "Not on the map"}
+                  </span>
+                </span>
+              </div>
             </div>
           ))}
         </div>
