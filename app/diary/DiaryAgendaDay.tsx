@@ -198,6 +198,7 @@ export const UserJournalEntriesDocument = graphql(`
             endedAt
             totalSleepTime
             deviceId
+            note
           }
           ... on NextSet {
             id

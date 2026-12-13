@@ -1,5 +1,8 @@
 import { type Interval, isEqual, isWithinInterval, max } from "date-fns";
-import { findLocationAtAddress } from "../../models/location";
+import {
+  findLocationAtAddress,
+  isOnlineMeetingLocation,
+} from "../../models/location";
 import type {
   GQAchievement,
   GQDelivery,
@@ -304,8 +307,8 @@ export const getLocationFromJournalEntry = (
     if (location) return location;
 
     if (entry.location.trim() === "") return null;
-    if (entry.location === "Microsoft Teams-møde") return null; // Fake location added by some calendar integrations for online meetings, we don't want to show it
-    if (entry.location === "Microsoft Teams Meeting") return null; // Fake location added by some calendar integrations for online meetings, we don't want to show it
+    // Not a place, so not shown as one
+    if (isOnlineMeetingLocation(entry.location)) return null;
 
     return { id: entry.location, name: entry.location };
   }

@@ -72,7 +72,7 @@ export default function DiaryAgendaDaySleep({
               })}
         </div>{" "}
         <div className="flex items-baseline gap-2">
-          <span>
+          <span className="whitespace-nowrap">
             {isIdeal
               ? isSleepEnd
                 ? "Ideal wake-up"
@@ -81,6 +81,9 @@ export default function DiaryAgendaDaySleep({
                 ? "Got out of bed"
                 : "Went to bed"}
           </span>
+          {!isSleepEnd && sleep.note ? (
+            <span className="text-[0.666rem] opacity-50">{sleep.note}</span>
+          ) : null}
           {isSleepEnd && !isIdeal ? (
             <span className="text-[0.666rem] whitespace-nowrap tabular-nums opacity-50">
               {duration ? <>{formatShortDuration(duration)} slept</> : null}

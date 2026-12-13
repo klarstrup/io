@@ -76,3 +76,7 @@ export const findLocationAtAddress = <
       address.includes(knownAddress),
     ),
   );
+
+/** What calendar integrations put as the location of online meetings */
+export const isOnlineMeetingLocation = (location: string) =>
+  location === "Microsoft Teams-møde" || location === "Microsoft Teams Meeting";

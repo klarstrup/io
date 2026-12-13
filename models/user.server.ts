@@ -53,6 +53,7 @@ import {
   unique,
 } from "../utils";
 import { withIdealSleeps } from "./idealSleep";
+import { getUserMorningPlans } from "./idealSleep.server";
 import { type ProxyCollection, proxyCollection } from "../utils.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
@@ -251,23 +252,27 @@ export const getUserJournalEntries = async (
         hasPreviousPage = true;
         hasNextPage = true; // The ideal sleeps of the nights to come
         promises.push(
-          Array.fromAsync(
-            getUserWithingsSleepSummarySeriesBetween(user, interval),
-            (sleep) =>
-              ({
-                ...sleep,
-                deviceId: sleep.hash_deviceid,
-                id: String(sleep.id),
-                totalSleepTime: sleep.data.total_sleep_time,
-                __typename: "Sleep",
-              }) satisfies GQSleep,
-          ).then((sleeps) =>
+          Promise.all([
+            Array.fromAsync(
+              getUserWithingsSleepSummarySeriesBetween(user, interval),
+              (sleep) =>
+                ({
+                  ...sleep,
+                  deviceId: sleep.hash_deviceid,
+                  id: String(sleep.id),
+                  totalSleepTime: sleep.data.total_sleep_time,
+                  __typename: "Sleep",
+                }) satisfies GQSleep,
+            ),
+            getUserMorningPlans(user, interval, now),
+          ]).then(([sleeps, mornings]) =>
             entries.push(
               ...withIdealSleeps(
                 sleeps,
                 interval,
                 user.timeZone || DEFAULT_TIMEZONE,
                 now,
+                mornings,
               ),
             ),
           ),

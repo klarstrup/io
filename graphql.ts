@@ -1924,6 +1924,8 @@ export const typeDefs = gql`
     startedAt: Date!
     endedAt: Date!
     totalSleepTime: Float!
+    "Why an ideal sleep's bedtime is earlier than usual"
+    note: String
   }
 
   type Meal implements JournalEntry {
