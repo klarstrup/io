@@ -63,3 +63,16 @@ export function parseCoordinates(text: string): Coordinates | null | undefined {
 
   return { latitude, longitude };
 }
+
+/** The location an address is at, if it includes one of its known addresses */
+export const findLocationAtAddress = <
+  L extends Pick<LocationData, "knownAddresses">,
+>(
+  locations: L[],
+  address: string,
+) =>
+  locations.find((location) =>
+    location.knownAddresses?.some((knownAddress) =>
+      address.includes(knownAddress),
+    ),
+  );

@@ -2,17 +2,31 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, endOfDay, startOfDay, subSeconds } from "date-fns";
 import type { NextRequest } from "next/server";
 import { authUser } from "../../../auth";
+import { Locations } from "../../../models/location.server";
+import { getUserIcalEventsBetween } from "../../../sources/ical.server";
 import {
   FORECAST_DAYS_AFTER_TODAY,
+  FORECAST_GEOHASH_PRECISION,
+  getForecastPlaces,
   type TomorrowResponse,
 } from "../../../sources/tomorrow";
 import { TomorrowIntervals } from "../../../sources/tomorrow.server";
 import { DataSource } from "../../../sources/utils";
 import { wrapSources } from "../../../sources/utils.server";
-import { decodeGeohash, DEFAULT_TIMEZONE } from "../../../utils";
+import {
+  arrayFromAsyncIterable,
+  decodeGeohash,
+  DEFAULT_TIMEZONE,
+} from "../../../utils";
 import { fetchJson, jsonStreamResponse } from "../scraper-utils";
 
 export const maxDuration = 45;
+
+const getForecastEnd = () =>
+  subSeconds(
+    endOfDay(addDays(TZDate.tz(DEFAULT_TIMEZONE), FORECAST_DAYS_AFTER_TODAY)),
+    1,
+  );
 
 async function fetchTomorrowTimelineIntervals({
   geohash,
@@ -36,13 +50,7 @@ async function fetchTomorrowTimelineIntervals({
     "startTime",
     subSeconds(startOfDay(TZDate.tz(DEFAULT_TIMEZONE)), 1).toISOString(),
   );
-  tomorrowUrl.searchParams.set(
-    "endTime",
-    subSeconds(
-      endOfDay(addDays(TZDate.tz(DEFAULT_TIMEZONE), FORECAST_DAYS_AFTER_TODAY)),
-      1,
-    ).toISOString(),
-  );
+  tomorrowUrl.searchParams.set("endTime", getForecastEnd().toISOString());
   tomorrowUrl.searchParams.set("timezone", DEFAULT_TIMEZONE);
   tomorrowUrl.searchParams.set(
     "fields",
@@ -55,6 +63,36 @@ async function fetchTomorrowTimelineIntervals({
   const tomorrowResponse = await fetchJson<TomorrowResponse>(tomorrowUrl);
 
   return tomorrowResponse.data?.timelines[0]?.intervals ?? [];
+}
+
+async function saveIntervals(
+  geohash: string,
+  coordinates: [longitude: number, latitude: number],
+) {
+  const intervals = await fetchTomorrowTimelineIntervals({ geohash });
+  // MongoDB refuses to write nothing
+  if (!intervals.length) return null;
+
+  return TomorrowIntervals.bulkWrite(
+    intervals.map((interval) => ({
+      updateOne: {
+        filter: {
+          _io_geohash: geohash,
+          startTime: new Date(interval.startTime),
+        },
+        update: {
+          $set: {
+            ...interval,
+            startTime: new Date(interval.startTime),
+            _io_geohash: geohash,
+            _io_point: { type: "Point", coordinates },
+          },
+          $setOnInsert: { _io_scrapedAt: new Date() },
+        },
+        upsert: true,
+      },
+    })),
+  );
 }
 
 export const GET = (request: NextRequest) =>
@@ -75,35 +113,32 @@ export const GET = (request: NextRequest) =>
       async function* ({ config: { geohash } }, setUpdated) {
         setUpdated(false);
 
-        const truncatedGeohash = geohash.slice(0, 4);
         const point = decodeGeohash(geohash);
-        const intervals = await fetchTomorrowTimelineIntervals({
-          geohash: truncatedGeohash,
-        });
+        yield saveIntervals(geohash.slice(0, FORECAST_GEOHASH_PRECISION), [
+          point.longitude,
+          point.latitude,
+        ]);
 
-        yield TomorrowIntervals.bulkWrite(
-          intervals.map((interval) => ({
-            updateOne: {
-              filter: {
-                _io_geohash: truncatedGeohash,
-                startTime: new Date(interval.startTime),
-              },
-              update: {
-                $set: {
-                  ...interval,
-                  startTime: new Date(interval.startTime),
-                  _io_geohash: truncatedGeohash,
-                  _io_point: {
-                    type: "Point",
-                    coordinates: [point.longitude, point.latitude],
-                  },
-                },
-                $setOnInsert: { _io_scrapedAt: new Date() },
-              },
-              upsert: true,
+        // The weather where upcoming events are, when that's away from home
+        const [events, locations] = await Promise.all([
+          arrayFromAsyncIterable(
+            getUserIcalEventsBetween(user, {
+              start: new Date(),
+              end: getForecastEnd(),
+            }),
+          ),
+          Locations.find(
+            {
+              userId: user.id,
+              deletedAt: { $exists: false },
+              point: { $ne: null },
             },
-          })),
-        );
+            { projection: { knownAddresses: 1, point: 1 } },
+          ).toArray(),
+        ]);
+        for (const place of getForecastPlaces(geohash, events, locations)) {
+          yield saveIntervals(place.geohash, place.point.coordinates);
+        }
       },
       request.nextUrl.searchParams,
     );

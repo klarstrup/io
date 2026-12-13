@@ -1,4 +1,5 @@
 import { type Interval, isEqual, isWithinInterval, max } from "date-fns";
+import { findLocationAtAddress } from "../../models/location";
 import type {
   GQAchievement,
   GQDelivery,
@@ -299,13 +300,8 @@ export const getLocationFromJournalEntry = (
     entry.location &&
     entry.datetype === "date-time"
   ) {
-    for (const location of locations) {
-      for (const knownAddress of location.knownAddresses || []) {
-        if (entry.location.includes(knownAddress)) {
-          return location;
-        }
-      }
-    }
+    const location = findLocationAtAddress(locations, entry.location);
+    if (location) return location;
 
     if (entry.location.trim() === "") return null;
     if (entry.location === "Microsoft Teams-møde") return null; // Fake location added by some calendar integrations for online meetings, we don't want to show it
