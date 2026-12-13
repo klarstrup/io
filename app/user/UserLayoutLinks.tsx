@@ -1,7 +1,13 @@
+"use client";
+import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import UserStuffLink from "../../components/UserStuffLink";
+import { useSession } from "../../lib/auth-client";
 
 export function UserLayoutLinks({ className }: { className?: string }) {
+  const image = useSession().data?.user.image;
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+
   return (
     <div
       className={twMerge(
@@ -9,6 +15,20 @@ export function UserLayoutLinks({ className }: { className?: string }) {
         className,
       )}
     >
+      <UserStuffLink href="/user/settings" title="Settings">
+        {image && image !== failedImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={image}
+            alt="Settings"
+            referrerPolicy="no-referrer"
+            onError={() => setFailedImage(image)}
+            className="inline-block size-9 rounded-full align-middle"
+          />
+        ) : (
+          "👤"
+        )}
+      </UserStuffLink>
       <UserStuffLink href="/user/workout-schedules">⚙️</UserStuffLink>
       <UserStuffLink href="/user/sources">📡</UserStuffLink>
       <UserStuffLink href="/user/locations">📍</UserStuffLink>

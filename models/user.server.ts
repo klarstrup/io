@@ -52,8 +52,11 @@ import {
   rangeToQuery,
   unique,
 } from "../utils";
-import { withIdealSleeps } from "./idealSleep";
-import { getUserMorningPlans } from "./idealSleep.server";
+import { getSleepSchedule, withIdealSleeps } from "./idealSleep";
+import {
+  getUserFallAsleepSeconds,
+  getUserMorningPlans,
+} from "./idealSleep.server";
 import { type ProxyCollection, proxyCollection } from "../utils.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
@@ -265,7 +268,8 @@ export const getUserJournalEntries = async (
                 }) satisfies GQSleep,
             ),
             getUserMorningPlans(user, interval, now),
-          ]).then(([sleeps, mornings]) =>
+            getUserFallAsleepSeconds(user),
+          ]).then(([sleeps, mornings, fallAsleepSeconds]) =>
             entries.push(
               ...withIdealSleeps(
                 sleeps,
@@ -273,6 +277,8 @@ export const getUserJournalEntries = async (
                 user.timeZone || DEFAULT_TIMEZONE,
                 now,
                 mornings,
+                getSleepSchedule(user),
+                fallAsleepSeconds,
               ),
             ),
           ),

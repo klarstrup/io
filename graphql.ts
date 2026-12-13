@@ -49,7 +49,7 @@ import { exercisesById } from "./models/exercises";
 import { exerciseInstructions } from "./models/exercises.instructions";
 import { AssistType, Unit } from "./models/exercises.types";
 import { ensureLocation, Locations } from "./models/location.server";
-import { idealDailySleepInSeconds } from "./models/idealSleep";
+import { getSleepSchedule } from "./models/idealSleep";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
   getUserJournalEntries,
@@ -133,7 +133,7 @@ async function getBusynessFraction(
         return hours;
       }),
   );
-  const totalHours = 2 * 7 * (24 - idealDailySleepInSeconds / 3600); // Total hours in two weeks, subtracting ideal sleep hours
+  const totalHours = 2 * 7 * (24 - getSleepSchedule(user).sleepMinutes / 60); // Total hours in two weeks, subtracting ideal sleep hours
   return hoursWithEvents.size / totalHours;
 }
 
@@ -504,7 +504,8 @@ export const resolvers: GQResolvers<
         0,
       );
 
-      const idealSleepTime = idealDailySleepInSeconds * sleepEntries.length;
+      const idealSleepTime =
+        getSleepSchedule(user).sleepMinutes * 60 * sleepEntries.length;
 
       return totalSleepTime - idealSleepTime;
     },
@@ -531,7 +532,8 @@ export const resolvers: GQResolvers<
         0,
       );
 
-      const idealSleepTime = idealDailySleepInSeconds * sleepEntries.length;
+      const idealSleepTime =
+        getSleepSchedule(user).sleepMinutes * 60 * sleepEntries.length;
 
       return totalSleepTime / idealSleepTime;
     },
@@ -568,7 +570,8 @@ export const resolvers: GQResolvers<
           0,
         );
 
-        const idealSleepTime = idealDailySleepInSeconds * windowEntries.length;
+        const idealSleepTime =
+          getSleepSchedule(user).sleepMinutes * 60 * windowEntries.length;
 
         sleepDebtFractionTimeSeries.push({
           timestamp: windowEntries[windowEntries.length - 1]!.endedAt,
@@ -1925,7 +1928,19 @@ export const typeDefs = gql`
     endedAt: Date!
     totalSleepTime: Float!
     "Why an ideal sleep's bedtime is earlier than usual"
-    note: String
+    plan: SleepPlan
+  }
+
+  "What has to be set off for in the morning after an ideal sleep"
+  type SleepPlan {
+    summary: String!
+    start: Date!
+    travelSeconds: Float!
+    getReadySeconds: Float!
+    "Where it is, when it's somewhere"
+    place: String
+    "Where the way there starts, when it's known"
+    origin: String
   }
 
   type Meal implements JournalEntry {

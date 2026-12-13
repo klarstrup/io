@@ -1,10 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import type { GQSleep } from "../graphql.generated/graphql";
 import {
+  bedtimeToTime,
+  defaultSleepSchedule,
   getEarliestDeparture,
   getIdealSleepsBetween,
   getMorningCommitments,
+  getSleepPlanNote,
+  getTypicalFallAsleepSeconds,
   isIdealSleep,
+  parseSleepSchedule,
+  timeToBedtime,
   withIdealSleeps,
 } from "../models/idealSleep";
 
@@ -124,10 +130,16 @@ describe("the next morning", () => {
       ]),
     );
 
-    // 8:00, less 35 minutes on the way and 45 getting ready
-    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T22:40+01:00"));
-    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T06:40+01:00"));
-    expect(sleep?.note).toBe("Up at 06:40 for Standup at 08:00, 35 min away");
+    // 8:00, less 35 minutes on the way and an hour getting ready
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T22:25+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T06:25+01:00"));
+    expect(sleep?.plan).toEqual({
+      __typename: "SleepPlan",
+      summary: "Standup",
+      start: new Date("2026-12-15T08:00+01:00"),
+      travelSeconds: 35 * 60,
+      getReadySeconds: 60 * 60,
+    });
   });
 
   test("keeps the usual bedtime when the morning starts late", () => {
@@ -148,7 +160,7 @@ describe("the next morning", () => {
     );
 
     expect(sleep?.startedAt).toEqual(new Date("2026-12-15T01:00+01:00"));
-    expect(sleep?.note).toBeUndefined();
+    expect(sleep?.plan).toBeUndefined();
   });
 
   test("the morning's commitments are the timed events marked busy, from the first until 3 hours after", () => {
@@ -204,6 +216,203 @@ describe("the next morning", () => {
         at("At the office", "2026-12-15T09:30+01:00", 34 * 60),
       ])?.summary,
     ).toBe("Early call");
+    // As early either way: the one that's somewhere says more
+    expect(
+      getEarliestDeparture([
+        at("Online standup", "2026-12-15T09:30+01:00", 0),
+        {
+          ...at("Working from home", "2026-12-15T09:30+01:00", 0),
+          place: "Home",
+        },
+      ])?.summary,
+    ).toBe("Working from home");
     expect(getEarliestDeparture([])).toBeUndefined();
+  });
+});
+
+describe("the sleep schedule", () => {
+  const night = {
+    start: new Date("2026-12-14T05:00+01:00"),
+    end: new Date("2026-12-15T05:00+01:00"),
+  };
+  const now = new Date("2026-12-14T12:00+01:00");
+
+  test("sets the usual bedtime and how long the night is", () => {
+    const [sleep] = getIdealSleepsBetween(night, timeZone, now, undefined, {
+      ...defaultSleepSchedule,
+      // Monday evening at half past midnight
+      bedtimes: [1500, 24 * 60 + 30, 1500, 1500, 1500, 1560, 1560],
+      sleepMinutes: 7 * 60,
+    });
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-15T00:30+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T07:30+01:00"));
+    expect(sleep?.totalSleepTime).toBe(7 * 60 * 60);
+  });
+
+  test("gives as long to get ready as it says", () => {
+    const [sleep] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      new Map([
+        [
+          "2026-12-14",
+          {
+            summary: "Standup",
+            start: new Date("2026-12-15T08:00+01:00"),
+            travelSeconds: 0,
+          },
+        ],
+      ]),
+      { ...defaultSleepSchedule, getReadyMinutes: 20 },
+    );
+
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T07:40+01:00"));
+    expect(sleep?.plan?.getReadySeconds).toBe(20 * 60);
+  });
+
+  test("reads a bedtime before noon as after midnight", () => {
+    expect(timeToBedtime("23:30")).toBe(23 * 60 + 30);
+    expect(timeToBedtime("01:00")).toBe(25 * 60);
+    expect(timeToBedtime("1:00")).toBeUndefined();
+    expect(timeToBedtime("")).toBeUndefined();
+    expect(bedtimeToTime(25 * 60)).toBe("01:00");
+    expect(bedtimeToTime(23 * 60 + 30)).toBe("23:30");
+  });
+
+  test("reads the settings form", () => {
+    const form = new FormData();
+    for (const [weekday, time] of [
+      "01:00",
+      "01:00",
+      "00:30",
+      "01:00",
+      "01:00",
+      "02:00",
+      "02:00",
+    ].entries()) {
+      form.set(`bedtime${weekday}`, time);
+    }
+    form.set("sleepHours", "7.5");
+    form.set("getReadyMinutes", "30");
+
+    expect(parseSleepSchedule(form)).toEqual({
+      bedtimes: [1500, 1500, 1470, 1500, 1500, 1560, 1560],
+      sleepMinutes: 450,
+      getReadyMinutes: 30,
+    });
+
+    form.set("bedtime3", "");
+    expect(() => parseSleepSchedule(form)).toThrow();
+    form.set("bedtime3", "01:00");
+    form.set("sleepHours", "0");
+    expect(() => parseSleepSchedule(form)).toThrow();
+  });
+});
+
+describe("getSleepPlanNote", () => {
+  const plan = {
+    summary: "Standup",
+    start: new Date("2026-12-15T09:30+01:00"),
+    getReadySeconds: 45 * 60,
+  };
+
+  test("says where to be by when, and how far from where", () => {
+    expect(
+      getSleepPlanNote(
+        {
+          ...plan,
+          place: "Proprty.ai Office",
+          origin: "Home",
+          travelSeconds: 34 * 60,
+        },
+        timeZone,
+      ),
+    ).toBe("to be at Proprty.ai Office by 09.30, 34 min away from Home");
+  });
+
+  test("names the event, like remote work, when it's where the day starts", () => {
+    expect(
+      getSleepPlanNote(
+        { ...plan, place: "Home", origin: "Home", travelSeconds: 0 },
+        timeZone,
+      ),
+    ).toBe("for Standup at 09.30");
+  });
+
+  test("marks a guessed way there, from a place that isn't on the map", () => {
+    expect(
+      getSleepPlanNote(
+        { ...plan, place: "Some Clinic", origin: null, travelSeconds: 30 * 60 },
+        timeZone,
+      ),
+    ).toBe("to be at Some Clinic by 09.30, ~30 min away");
+  });
+
+  test("names the event when it isn't anywhere, like an online meeting", () => {
+    expect(
+      getSleepPlanNote(
+        { ...plan, place: null, origin: null, travelSeconds: 0 },
+        timeZone,
+      ),
+    ).toBe("for Standup at 09.30");
+  });
+});
+
+describe("falling asleep", () => {
+  const night = {
+    start: new Date("2026-12-14T05:00+01:00"),
+    end: new Date("2026-12-15T05:00+01:00"),
+  };
+  const now = new Date("2026-12-14T12:00+01:00");
+  const fallAsleepSeconds = 27 * 60;
+
+  test("goes to bed early enough to fall asleep and still sleep enough", () => {
+    const [sleep] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      new Map([
+        [
+          "2026-12-14",
+          {
+            summary: "Standup",
+            start: new Date("2026-12-15T08:00+01:00"),
+            travelSeconds: 35 * 60,
+          },
+        ],
+      ]),
+      defaultSleepSchedule,
+      fallAsleepSeconds,
+    );
+
+    // Up at 6:25, 8 hours asleep before that and 27 minutes falling asleep
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T21:58+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T06:25+01:00"));
+    expect(sleep?.totalSleepTime).toBe(8 * 60 * 60);
+  });
+
+  test("wakes up later after the usual bedtime, having fallen asleep later", () => {
+    const [sleep] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      undefined,
+      defaultSleepSchedule,
+      fallAsleepSeconds,
+    );
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-15T01:00+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T09:27+01:00"));
+  });
+
+  test("usually takes as long as half the nights take", () => {
+    expect(getTypicalFallAsleepSeconds([600, 1800, 1200, 3600, 900])).toBe(
+      1200,
+    );
+    expect(getTypicalFallAsleepSeconds([600, 1200])).toBe(900);
+    // Without any nights to go by
+    expect(getTypicalFallAsleepSeconds([])).toBe(15 * 60);
   });
 });

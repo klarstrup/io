@@ -17,6 +17,7 @@ export const auth = betterAuth({
       dataSources: { type: "string[]", input: false },
       timeZone: { type: "string", input: true },
       todoSchedules: { type: "string[]", input: false },
+      sleepSchedule: { type: "json", input: false, required: false },
     },
   },
   account: {

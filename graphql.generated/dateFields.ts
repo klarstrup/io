@@ -44,6 +44,9 @@ export const dateFields: Record<string, string[]> = {
     "endedAt",
     "startedAt"
   ],
+  "SleepPlan": [
+    "start"
+  ],
   "Todo": [
     "completed",
     "created",

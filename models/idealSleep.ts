@@ -1,41 +1,94 @@
 import { TZDate } from "@date-fns/tz";
-import {
-  addDays,
-  addSeconds,
-  format,
-  min,
-  startOfDay,
-  subSeconds,
-} from "date-fns";
-import type { GQSleep } from "../graphql.generated/graphql";
+import { addDays, addSeconds, min, startOfDay, subSeconds } from "date-fns";
+import type { GQSleep, GQSleepPlan } from "../graphql.generated/graphql";
 import { dateToString } from "../utils";
 
-export const idealDailySleepInSeconds = 8 * 60 * 60;
+export interface SleepSchedule {
+  /**
+   * When the night's sleep should start when nothing the next morning needs
+   * it earlier, by the weekday of its evening (0 is Sunday), in minutes after
+   * the evening's midnight
+   */
+  bedtimes: number[];
+  /** How long a night's sleep should be */
+  sleepMinutes: number;
+  /** Time to get up, washed, dressed and fed before setting off */
+  getReadyMinutes: number;
+}
+
+/** As late as suits a night owl, and later still before the weekend */
+export const defaultSleepSchedule: SleepSchedule = {
+  bedtimes: [25, 25, 25, 25, 25, 26, 26].map((hours) => hours * 60),
+  sleepMinutes: 8 * 60,
+  getReadyMinutes: 60,
+};
+
+export const getSleepSchedule = (
+  user?: { sleepSchedule?: SleepSchedule | null } | null,
+): SleepSchedule => ({ ...defaultSleepSchedule, ...user?.sleepSchedule });
+
+const DAY_MINUTES = 24 * 60;
 
 /**
- * When the night's sleep should start when nothing the next morning needs it
- * earlier, by the weekday of its evening (0 is Sunday), as hours and minutes
- * after the evening's midnight: as late as suits a night owl, and later still
- * before the weekend
+ * How long it usually takes to fall asleep, as long as half the nights take,
+ * so a night of tossing and turning doesn't count for much
  */
-const bedtimes = [
-  [25, 0],
-  [25, 0],
-  [25, 0],
-  [25, 0],
-  [25, 0],
-  [26, 0],
-  [26, 0],
-] as const;
+export function getTypicalFallAsleepSeconds(latencies: number[]) {
+  if (!latencies.length) return 15 * 60;
 
-/** Time to get up, washed, dressed and fed before setting off */
-const getReadySeconds = 45 * 60;
+  const sorted = [...latencies].sort((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return sorted.length % 2
+    ? sorted[Math.floor(middle)]!
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+/** A bedtime as the time of day, as a time input shows it */
+export const bedtimeToTime = (bedtime: number) =>
+  [Math.floor(bedtime / 60) % 24, bedtime % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+
+/** A time of day as a bedtime, one before noon being after midnight */
+export function timeToBedtime(time: string) {
+  const match = /^(\d\d):(\d\d)$/.exec(time);
+  if (!match) return undefined;
+
+  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  if (minutes >= DAY_MINUTES || Number(match[2]) >= 60) return undefined;
+
+  return minutes < DAY_MINUTES / 2 ? minutes + DAY_MINUTES : minutes;
+}
+
+/** The schedule as sent from the settings form, which it throws at if it's off */
+export function parseSleepSchedule(form: FormData): SleepSchedule {
+  const bedtimes = Array.from({ length: 7 }, (_, weekday) => {
+    const time = form.get(`bedtime${weekday}`);
+    const bedtime = typeof time === "string" ? timeToBedtime(time) : undefined;
+    if (bedtime === undefined) throw new Error(`Invalid bedtime ${weekday}`);
+    return bedtime;
+  });
+  const sleepMinutes = Math.round(Number(form.get("sleepHours")) * 60);
+  const getReadyMinutes = Math.round(Number(form.get("getReadyMinutes")));
+  if (!(sleepMinutes > 0 && sleepMinutes < DAY_MINUTES)) {
+    throw new Error("Invalid sleep length");
+  }
+  if (!(getReadyMinutes >= 0 && getReadyMinutes < DAY_MINUTES / 2)) {
+    throw new Error("Invalid time to get ready");
+  }
+
+  return { bedtimes, sleepMinutes, getReadyMinutes };
+}
 
 /** The first thing on in the morning after a night, and how far away it is */
 export interface MorningPlan {
   summary: string;
   start: Date;
   travelSeconds: number;
+  /** Where it is, when it's somewhere */
+  place?: string | null;
+  /** Where the way there starts, when it's known */
+  origin?: string | null;
 }
 
 /** Later than this after the first thing, nothing is far enough away to matter */
@@ -69,17 +122,51 @@ export function getMorningCommitments<
   return commitments.filter((event) => event.start <= until);
 }
 
-/** The plan that has to be set off for first, like a later one further away */
+/**
+ * The plan that has to be set off for first, like a later one further away,
+ * and of those as early the one that's somewhere, which says more
+ */
 export const getEarliestDeparture = (plans: MorningPlan[]) =>
-  plans.reduce<MorningPlan | undefined>(
-    (earliest, plan) =>
-      !earliest ||
-      +plan.start - plan.travelSeconds * 1000 <
-        +earliest.start - earliest.travelSeconds * 1000
-        ? plan
-        : earliest,
-    undefined,
+  plans.reduce<MorningPlan | undefined>((earliest, plan) => {
+    if (!earliest) return plan;
+
+    const departure = +plan.start - plan.travelSeconds * 1000;
+    const earliestDeparture = +earliest.start - earliest.travelSeconds * 1000;
+    return departure < earliestDeparture ||
+      (departure === earliestDeparture && plan.place && !earliest.place)
+      ? plan
+      : earliest;
+  }, undefined);
+
+/** What an ideal bedtime earlier than usual is for */
+export function getSleepPlanNote(
+  plan: Pick<
+    GQSleepPlan,
+    "summary" | "start" | "travelSeconds" | "place" | "origin"
+  >,
+  timeZone: string,
+) {
+  const time = plan.start.toLocaleTimeString("en-DK", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+  // Nowhere, or where the day starts, like working from home
+  if (!plan.place || plan.place === plan.origin) {
+    return `for ${plan.summary} at ${time}`;
+  }
+
+  const minutes = Math.round(plan.travelSeconds / 60);
+  return (
+    `to be at ${plan.place} by ${time}` +
+    (!plan.travelSeconds
+      ? ""
+      : plan.origin
+        ? `, ${minutes} min away from ${plan.origin}`
+        : // Not planned, but guessed
+          `, ~${minutes} min away`)
   );
+}
 
 const idPrefix = "ideal-sleep-";
 
@@ -97,7 +184,11 @@ export function getIdealSleepsBetween(
   timeZone: string,
   now = new Date(),
   mornings = new Map<string, MorningPlan>(),
+  { bedtimes, sleepMinutes, getReadyMinutes } = defaultSleepSchedule,
+  fallAsleepSeconds = 0,
 ): GQSleep[] {
+  const sleepSeconds = sleepMinutes * 60;
+  const getReadySeconds = getReadyMinutes * 60;
   const nights: GQSleep[] = [];
   // The night before the interval can still be going on at its start
   for (
@@ -105,14 +196,14 @@ export function getIdealSleepsBetween(
     evening < interval.end;
     evening = addDays(evening, 1)
   ) {
-    const [hours, minutes] = bedtimes[evening.getDay()]!;
+    const bedtime = bedtimes[evening.getDay()]!;
     const usualBedtime = new Date(
       new TZDate(
         evening.getFullYear(),
         evening.getMonth(),
         evening.getDate(),
-        hours,
-        minutes,
+        Math.floor(bedtime / 60),
+        bedtime % 60,
         timeZone,
       ).getTime(),
     );
@@ -121,9 +212,12 @@ export function getIdealSleepsBetween(
       morning &&
       subSeconds(morning.start, morning.travelSeconds + getReadySeconds);
     const startedAt = wakeUpBy
-      ? min([usualBedtime, subSeconds(wakeUpBy, idealDailySleepInSeconds)])
+      ? min([
+          usualBedtime,
+          subSeconds(wakeUpBy, sleepSeconds + fallAsleepSeconds),
+        ])
       : usualBedtime;
-    const endedAt = addSeconds(startedAt, idealDailySleepInSeconds);
+    const endedAt = addSeconds(startedAt, fallAsleepSeconds + sleepSeconds);
     if (endedAt <= now) continue;
     if (endedAt <= interval.start || startedAt >= interval.end) continue;
 
@@ -132,21 +226,16 @@ export function getIdealSleepsBetween(
       id: idPrefix + dateToString(evening),
       startedAt,
       endedAt,
-      totalSleepTime: idealDailySleepInSeconds,
-      note:
+      totalSleepTime: sleepSeconds,
+      // Why it's earlier than usual
+      plan:
         morning && startedAt < usualBedtime
-          ? `Up at ${formatTime(endedAt, timeZone)} for ${morning.summary} at ${formatTime(morning.start, timeZone)}` +
-            (morning.travelSeconds
-              ? `, ${Math.round(morning.travelSeconds / 60)} min away`
-              : "")
+          ? { __typename: "SleepPlan", ...morning, getReadySeconds }
           : undefined,
     });
   }
   return nights;
 }
-
-const formatTime = (date: Date, timeZone: string) =>
-  format(new TZDate(date, timeZone), "HH:mm");
 
 /** The sleeps, and the ideal ones for the nights that no sleep is in for yet */
 export const withIdealSleeps = (
@@ -155,9 +244,18 @@ export const withIdealSleeps = (
   timeZone: string,
   now = new Date(),
   mornings?: Map<string, MorningPlan>,
+  schedule?: SleepSchedule,
+  fallAsleepSeconds?: number,
 ) => [
   ...sleeps,
-  ...getIdealSleepsBetween(interval, timeZone, now, mornings).filter(
+  ...getIdealSleepsBetween(
+    interval,
+    timeZone,
+    now,
+    mornings,
+    schedule,
+    fallAsleepSeconds,
+  ).filter(
     (idealSleep) =>
       !sleeps.some(
         (sleep) =>

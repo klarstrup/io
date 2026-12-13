@@ -6,8 +6,12 @@ import { intervalToDuration } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { twMerge } from "tailwind-merge";
-import type { GQSleep, GQUser } from "../../graphql.generated/graphql";
-import { isIdealSleep } from "../../models/idealSleep";
+import type {
+  GQSleep,
+  GQSleepPlan,
+  GQUser,
+} from "../../graphql.generated/graphql";
+import { getSleepPlanNote, isIdealSleep } from "../../models/idealSleep";
 import { formatShortDuration } from "../../models/workout";
 import { cotemporality, DEFAULT_TIMEZONE } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
@@ -56,8 +60,10 @@ export default function DiaryAgendaDaySleep({
       isEntryWithSeparatedEnd={hasSeparatedEnd}
       onClick={handleOnClick}
       className={twMerge("cursor-pointer", className)}
+      // So that a long note wraps instead of widening the day
+      contentClassName="min-w-0"
     >
-      <div className="relative flex items-center gap-1.5 leading-snug">
+      <div className="relative flex min-w-0 items-center gap-1.5 leading-snug">
         <div className="text-center font-semibold tabular-nums">
           {!isSleepEnd
             ? sleep.startedAt.toLocaleTimeString("en-DK", {
@@ -71,26 +77,42 @@ export default function DiaryAgendaDaySleep({
                 timeZone,
               })}
         </div>{" "}
-        <div className="flex items-baseline gap-2">
-          <span className="whitespace-nowrap">
-            {isIdeal
-              ? isSleepEnd
-                ? "Ideal wake-up"
-                : "Ideal bedtime"
-              : isSleepEnd
-                ? "Got out of bed"
-                : "Went to bed"}
-          </span>
-          {!isSleepEnd && sleep.note ? (
-            <span className="text-[0.666rem] opacity-50">{sleep.note}</span>
-          ) : null}
-          {isSleepEnd && !isIdeal ? (
-            <span className="text-[0.666rem] whitespace-nowrap tabular-nums opacity-50">
-              {duration ? <>{formatShortDuration(duration)} slept</> : null}
+        <div className="flex min-w-0 flex-col">
+          <div className="flex items-baseline gap-2">
+            <span className="whitespace-nowrap">
+              {isIdeal
+                ? isSleepEnd
+                  ? "Ideal wake-up"
+                  : "Ideal bedtime"
+                : isSleepEnd
+                  ? "Got out of bed"
+                  : "Went to bed"}
             </span>
+            {isSleepEnd && !isIdeal ? (
+              <span className="text-[0.666rem] whitespace-nowrap tabular-nums opacity-50">
+                {duration ? <>{formatShortDuration(duration)} slept</> : null}
+              </span>
+            ) : null}
+          </div>
+          {!isSleepEnd && sleep.plan ? (
+            <SleepPlanNote plan={sleep.plan} timeZone={timeZone} />
           ) : null}
         </div>
       </div>
     </DiaryAgendaDayEntry>
+  );
+}
+
+function SleepPlanNote({
+  plan,
+  timeZone,
+}: {
+  plan: GQSleepPlan;
+  timeZone: string;
+}) {
+  return (
+    <span className="text-[0.666rem] leading-tight opacity-50">
+      {getSleepPlanNote(plan, timeZone)}
+    </span>
   );
 }

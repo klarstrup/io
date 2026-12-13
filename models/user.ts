@@ -1,11 +1,13 @@
 import { User } from "better-auth/types";
 import type { Duration } from "../sources/fitocracy";
 import type { UserDataSource } from "../sources/utils";
+import type { SleepSchedule } from "./idealSleep";
 
 export interface IUser extends User {
   timeZone?: string | null;
   todoSchedules?: ITodoSchedule[];
   dataSources?: UserDataSource[];
+  sleepSchedule?: SleepSchedule | null;
 }
 
 export interface ITodoSchedule {

@@ -4,10 +4,13 @@ import {
   getUserIcalEventsBetween,
   isDeclinedByIo,
 } from "../sources/ical.server";
+import { DataSource } from "../sources/utils";
+import { WithingsSleepSummarySeries } from "../sources/withings.server";
 import { dateToString, dayStartHour, DEFAULT_TIMEZONE } from "../utils";
 import {
   getEarliestDeparture,
   getMorningCommitments,
+  getTypicalFallAsleepSeconds,
   type MorningPlan,
 } from "./idealSleep";
 import {
@@ -23,6 +26,30 @@ import type { IUser } from "./user";
 const PLAN_DAYS = 7;
 /** For a place that isn't on the map, or a journey that can't be planned */
 const UNKNOWN_TRAVEL_SECONDS = 30 * 60;
+
+/** How long it usually takes the user to fall asleep, going by their latest nights */
+export async function getUserFallAsleepSeconds(user: IUser) {
+  const withingsUserId = user.dataSources?.find(
+    (dataSource) => dataSource.source === DataSource.Withings,
+  )?.config?.accessTokenResponse?.userid;
+
+  if (!withingsUserId) return getTypicalFallAsleepSeconds([]);
+
+  const nights = await WithingsSleepSummarySeries.find(
+    { _withings_userId: Number(withingsUserId) },
+    {
+      sort: { endedAt: -1 },
+      limit: 30,
+      projection: { data: 1 },
+    },
+  ).toArray();
+
+  return getTypicalFallAsleepSeconds(
+    nights
+      .map((night) => night.data.sleep_latency)
+      .filter((latency) => typeof latency === "number"),
+  );
+}
 
 const toCoordinates = ({
   coordinates: [longitude, latitude],
@@ -72,22 +99,36 @@ export async function getUserMorningPlans(
   ]);
   const home = locations.find(
     (location) => location.name.toLowerCase() === "home",
-  )?.point;
+  );
 
-  const travelSecondsTo = async (location: string | undefined, by: Date) => {
-    if (!location?.trim() || isOnlineMeetingLocation(location)) return 0;
+  /** Where an event is, and how long it takes to get there from home */
+  const getWayTo = async (
+    location: string | undefined,
+    by: Date,
+  ): Promise<Pick<MorningPlan, "travelSeconds" | "place" | "origin">> => {
+    if (!location?.trim() || isOnlineMeetingLocation(location)) {
+      return { travelSeconds: 0, place: null, origin: null };
+    }
 
-    const place = findLocationAtAddress(locations, location)?.point;
-    if (!place || !home) return UNKNOWN_TRAVEL_SECONDS;
+    const destination = findLocationAtAddress(locations, location);
+    // An address that isn't a location by its name, as the diary suggests one
+    const place = destination?.name ?? location.split(/[,(\n]/)[0]!.trim();
+    if (destination && destination === home) {
+      return { travelSeconds: 0, place, origin: home.name };
+    }
 
-    return (
-      (await getTravelSeconds(
-        toCoordinates(home),
-        toCoordinates(place),
-        by,
-        timeZone,
-      )) ?? UNKNOWN_TRAVEL_SECONDS
-    );
+    const seconds =
+      destination?.point && home?.point
+        ? await getTravelSeconds(
+            toCoordinates(home.point),
+            toCoordinates(destination.point),
+            by,
+            timeZone,
+          )
+        : null;
+    return seconds === null
+      ? { travelSeconds: UNKNOWN_TRAVEL_SECONDS, place, origin: null }
+      : { travelSeconds: seconds, place, origin: home!.name };
   };
 
   const attending = events.filter((event) => !isDeclinedByIo(event));
@@ -98,7 +139,7 @@ export async function getUserMorningPlans(
       candidates.push({
         summary: event.summary || "the first thing",
         start: event.start,
-        travelSeconds: await travelSecondsTo(event.location, event.start),
+        ...(await getWayTo(event.location, event.start)),
       });
     }
 
