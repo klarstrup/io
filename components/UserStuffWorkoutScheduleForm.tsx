@@ -108,9 +108,11 @@ function UserStuffWorkoutScheduleForm({
           {
             ...data,
             // The form only has its date, not the time of day
-            snoozedUntil: dirtyFields.snoozedUntil
-              ? data.snoozedUntil
-              : exerciseSchedule.snoozedUntil,
+            snoozedUntil:
+              (dirtyFields.snoozedUntil
+                ? data.snoozedUntil
+                : exerciseSchedule.snoozedUntil
+              )?.toISOString() ?? null,
           },
         );
         console.log({

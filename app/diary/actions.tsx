@@ -46,17 +46,17 @@ export async function deleteWorkout(workoutId: string) {
 }
 
 /**
- * A TZDate reaches a server action as a string: React only sends a Date as one
- * when it prints in UTC, which a TZDate doesn't. Stored like that, it breaks
+ * Dates come as ISO strings. A TZDate passed as a Date would arrive as a string
+ * anyway, as React only sends a Date as one when it prints in UTC, which a
+ * TZDate doesn't, and the types wouldn't show it. Stored as a string, it broke
  * every diary response with the schedule in it, and the pages listing it.
  */
-const toDateOrNull = (date: Date | string | null | undefined) =>
-  date ? new Date(date) : null;
+const toDateOrNull = (date: string | null) => (date ? new Date(date) : null);
 
 export async function snoozeUserExerciseSchedule(
   userId: string,
   exerciseScheduleId: string,
-  snoozedUntil: Date | null,
+  snoozedUntil: string | null,
 ) {
   const user = await authUser();
   if (!user || user.id !== userId) throw new Error("Unauthorized");
@@ -86,7 +86,9 @@ export async function snoozeUserExerciseSchedule(
 export async function updateUserExerciseSchedule(
   userId: string,
   exerciseScheduleId: ITodoScheduleWithExerciseProgram["id"],
-  exerciseSchedule: ITodoScheduleWithExerciseProgram,
+  exerciseSchedule: Omit<ITodoScheduleWithExerciseProgram, "snoozedUntil"> & {
+    snoozedUntil: string | null;
+  },
 ) {
   const user = await authUser();
   if (!user || user.id !== userId) throw new Error("Unauthorized");
