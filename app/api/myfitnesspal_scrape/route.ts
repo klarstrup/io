@@ -31,10 +31,6 @@ const months = [
   "12",
 ] as const;
 
-const years = [
-  2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026,
-] as const;
-
 export const maxDuration = 45;
 
 export const GET = (request: NextRequest) =>
@@ -54,7 +50,7 @@ export const GET = (request: NextRequest) =>
         ]);
 
         const now = new Date();
-        yearLoop: for (const year of years) {
+        yearLoop: for (let year = 2017; year <= now.getUTCFullYear(); year++) {
           for (const month of months) {
             const monthDate = new TZDate(year, Number(month) - 1, "Etc/UTC");
             if (isFuture(monthDate)) break yearLoop;
