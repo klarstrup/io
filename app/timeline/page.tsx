@@ -382,7 +382,7 @@ export default function TimelinePage({
     <NowContext value={now}>
       <div
         className={
-          "fixed left-1/2 z-5 flex max-w-[calc(100%-5rem)] -translate-x-1/2 gap-x-2 border border-[yellow]/25 bg-[#dea828]/90 px-1 text-xs sm:gap-2 pointer-coarse:bottom-12 pointer-coarse:rounded-t-xl pointer-fine:top-18 pointer-fine:rounded-b-xl"
+          "fixed left-1/2 z-5 flex max-w-[calc(100%-5rem)] -translate-x-1/2 gap-x-2 border border-[yellow]/25 bg-[#dea828]/90 px-1 text-xs sm:gap-2 pointer-coarse:bottom-18 pointer-coarse:rounded-t-xl pointer-fine:top-18 pointer-fine:rounded-b-xl"
         }
         style={{
           boxShadow:
@@ -463,7 +463,7 @@ export default function TimelinePage({
       <TodoDragDropContainer>
         <div
           className={
-            "z-4 mx-auto w-[30vw] max-w-lg flex-0! justify-center transition-colors"
+            "z-4 mx-auto w-full max-w-lg flex-0! justify-center px-2 transition-colors lg:w-[30vw] lg:px-0"
             //"flex flex-col items-stretch justify-center px-2 lg:flex-1 lg:flex-row lg:gap-5 lg:self-start lg:justify-self-center lg:px-0 lg:py-2"
           }
         >
