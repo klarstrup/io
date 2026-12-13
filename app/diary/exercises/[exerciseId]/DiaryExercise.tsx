@@ -73,6 +73,7 @@ export default async function DiaryExercise({
             <option value="all-time">All time</option>
             <option value="this-year">This year</option>
             <option value="past-year">Past year</option>
+            <option value="past-6-months">Past 6 months</option>
             <option value="past-3-months">Past 3 months</option>
             <option value="past-month">Past month</option>
           </select>
