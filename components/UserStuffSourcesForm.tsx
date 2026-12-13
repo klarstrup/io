@@ -205,14 +205,22 @@ function UserStuffSourceForm({
                 }
                 className="cursor-pointer text-2xl disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={async () => {
-                  const promise = fetch(
+                  // The response streams until the scrape is done, while
+                  // fetch resolves as soon as it starts
+                  const scrape = fetch(
                     `/api/${userDataSource.source}_scrape?userDataSourceId=${userDataSource.id}&force=true`,
-                  );
+                  )
+                    .then((response) => response.text())
+                    .catch(() => {});
+                  // The sources' statuses come from the session, which
+                  // refreshing the page doesn't fetch again
                   await new Promise((resolve) => setTimeout(resolve, 1000));
                   router.refresh();
-                  await promise;
+                  void refetch();
+                  await scrape;
                   router.refresh();
                   void client.refetchQueries({ include: "all" });
+                  void refetch();
                 }}
               >
                 🔄

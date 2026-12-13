@@ -27,14 +27,18 @@ export default function SourceWidget({
   const refreshDataSource = useCallback(
     (userDataSourceId: string) => {
       setIsScraping(true);
+      // The response streams until the scrape is done, while fetch resolves
+      // as soon as it starts
       return fetch(
         `/api/${dataSource}_scrape?userDataSourceId=${userDataSourceId}&force=true`,
-      ).finally(async () => {
-        await client.refetchQueries({ include: "all" });
-        router.refresh();
-        setIsScraping(false);
-        await refetch();
-      });
+      )
+        .then((response) => response.text())
+        .finally(async () => {
+          await client.refetchQueries({ include: "all" });
+          router.refresh();
+          setIsScraping(false);
+          await refetch();
+        });
     },
     [client, dataSource, router, refetch],
   );
