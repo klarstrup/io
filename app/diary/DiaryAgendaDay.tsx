@@ -1,4 +1,5 @@
 "use client";
+import type { ErrorPolicy } from "@apollo/client";
 import { useApolloClient, useQuery } from "@apollo/client/react";
 import {
   addDays,
@@ -83,6 +84,13 @@ const getDaysAroundToday = (now: Date) => ({
     endOfDayButItRespectsDayStartHour(addDays(now, INITIAL_DAYS_AFTER)),
   ),
 });
+
+/**
+ * An error in one field of one entry, such as a date stored wrong, otherwise
+ * makes Apollo throw the whole response away, so the days it's of stay as they
+ * were cached, however often they're refreshed
+ */
+export const journalEntriesErrorPolicy = "all" satisfies ErrorPolicy;
 
 type Cursor = string | null | undefined;
 /** The later of two date cursors. Unset if `cursor` is, a missing `limit` doesn't limit. */
@@ -783,6 +791,7 @@ export function DiaryAgendaDay({
   const { data, loading } = useQuery(UserJournalEntriesDocument, {
     variables,
     fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
+    errorPolicy: journalEntriesErrorPolicy,
   });
   // The days loaded during this visit. The cached connection also holds the days
   // loaded in earlier visits (it's persisted to localStorage), so its cursors
@@ -825,6 +834,7 @@ export function DiaryAgendaDay({
           ? variables
           : { after: earlierCursor(after, loadedRange.before), before },
         fetchPolicy: "network-only",
+        errorPolicy: journalEntriesErrorPolicy,
       })
       .then(() => {
         setLoadedRange((loadedRange) => ({
@@ -1186,6 +1196,7 @@ export function DiaryAgendaDay({
     const { data: page } = await client.query({
       ...pageQuery,
       fetchPolicy: "no-cache",
+      errorPolicy: journalEntriesErrorPolicy,
     });
     if (signal.aborted || !page?.user?.journalEntries) return;
 

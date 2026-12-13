@@ -42,6 +42,7 @@ import {
   stringToDate,
 } from "../../utils";
 import {
+  journalEntriesErrorPolicy,
   UserJournalEntriesDocument,
   UserLocationsDocument,
 } from "../diary/DiaryAgendaDay";
@@ -104,6 +105,7 @@ export default function TimelinePage({
       variables,
       fetchPolicy:
         selectedDayStart || entryType ? "cache-and-network" : "cache-first",
+      errorPolicy: journalEntriesErrorPolicy,
     },
   );
   const startCursor = data?.user?.journalEntries?.pageInfo?.startCursor;

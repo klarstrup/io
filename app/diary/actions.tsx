@@ -45,6 +45,14 @@ export async function deleteWorkout(workoutId: string) {
   return result.modifiedCount;
 }
 
+/**
+ * A TZDate reaches a server action as a string: React only sends a Date as one
+ * when it prints in UTC, which a TZDate doesn't. Stored like that, it breaks
+ * every diary response with the schedule in it.
+ */
+const toDateOrNull = (date: Date | string | null | undefined) =>
+  date ? new Date(date) : null;
+
 export async function snoozeUserExerciseSchedule(
   userId: string,
   exerciseScheduleId: string,
@@ -58,7 +66,9 @@ export async function snoozeUserExerciseSchedule(
     {
       $set: {
         todoSchedules: (user.todoSchedules ?? []).map((s) =>
-          s.id === exerciseScheduleId ? { ...s, snoozedUntil } : s,
+          s.id === exerciseScheduleId
+            ? { ...s, snoozedUntil: toDateOrNull(snoozedUntil) }
+            : s,
         ),
       },
     },
@@ -84,7 +94,14 @@ export async function updateUserExerciseSchedule(
   console.log(
     await Users.updateOne(
       { _id: new ObjectId(user.id) },
-      { $set: { "todoSchedules.$[todoSchedule]": exerciseSchedule } },
+      {
+        $set: {
+          "todoSchedules.$[todoSchedule]": {
+            ...exerciseSchedule,
+            snoozedUntil: toDateOrNull(exerciseSchedule.snoozedUntil),
+          },
+        },
+      },
       { arrayFilters: [{ "todoSchedule.id": exerciseScheduleId }] },
     ),
   );
