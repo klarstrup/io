@@ -49,6 +49,7 @@ import { exercisesById } from "./models/exercises";
 import { exerciseInstructions } from "./models/exercises.instructions";
 import { AssistType, Unit } from "./models/exercises.types";
 import { ensureLocation, Locations } from "./models/location.server";
+import { idealDailySleepInSeconds } from "./models/idealSleep";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
   getUserJournalEntries,
@@ -199,8 +200,6 @@ const dateScalar = new GraphQLScalarType({
 });
 
 const editableTodoFields = ["summary", "due", "completed"] as const;
-
-const idealDailySleepInSeconds = 8 * 60 * 60;
 
 export const resolvers: GQResolvers<
   { user: NonNullable<Awaited<ReturnType<typeof authUser>>> | null } | undefined

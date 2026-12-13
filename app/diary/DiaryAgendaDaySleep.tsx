@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { twMerge } from "tailwind-merge";
 import type { GQSleep, GQUser } from "../../graphql.generated/graphql";
+import { isIdealSleep } from "../../models/idealSleep";
 import { formatShortDuration } from "../../models/workout";
 import { cotemporality, DEFAULT_TIMEZONE } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
@@ -42,6 +43,7 @@ export default function DiaryAgendaDaySleep({
   }, [router, sleep.__typename, sleep.id]);
 
   const isSleepEnd = isSeparatedEnd(sleep);
+  const isIdeal = isIdealSleep(sleep);
 
   return (
     <DiaryAgendaDayEntry
@@ -70,8 +72,16 @@ export default function DiaryAgendaDaySleep({
               })}
         </div>{" "}
         <div className="flex items-baseline gap-2">
-          {!isSleepEnd ? <span>Went to bed</span> : <span>Got out of bed</span>}
-          {isSleepEnd ? (
+          <span>
+            {isIdeal
+              ? isSleepEnd
+                ? "Ideal wake-up"
+                : "Ideal bedtime"
+              : isSleepEnd
+                ? "Got out of bed"
+                : "Went to bed"}
+          </span>
+          {isSleepEnd && !isIdeal ? (
             <span className="text-[0.666rem] whitespace-nowrap tabular-nums opacity-50">
               {duration ? <>{formatShortDuration(duration)} slept</> : null}
             </span>

@@ -47,10 +47,12 @@ import {
 import { DataSource } from "../sources/utils";
 import { getUserWithingsSleepSummarySeriesBetween } from "../sources/withings.server";
 import {
+  DEFAULT_TIMEZONE,
   endOfDayButItRespectsDayStartHour,
   rangeToQuery,
   unique,
 } from "../utils";
+import { withIdealSleeps } from "./idealSleep";
 import { type ProxyCollection, proxyCollection } from "../utils.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
@@ -246,18 +248,28 @@ export const getUserJournalEntries = async (
         );
         break;
       case "Sleep":
-        hasPreviousPage = true; // Only in the past
+        hasPreviousPage = true;
+        hasNextPage = true; // The ideal sleeps of the nights to come
         promises.push(
           Array.fromAsync(
             getUserWithingsSleepSummarySeriesBetween(user, interval),
             (sleep) =>
-              entries.push({
+              ({
                 ...sleep,
                 deviceId: sleep.hash_deviceid,
                 id: String(sleep.id),
                 totalSleepTime: sleep.data.total_sleep_time,
                 __typename: "Sleep",
-              } satisfies GQSleep),
+              }) satisfies GQSleep,
+          ).then((sleeps) =>
+            entries.push(
+              ...withIdealSleeps(
+                sleeps,
+                interval,
+                user.timeZone || DEFAULT_TIMEZONE,
+                now,
+              ),
+            ),
           ),
         );
         break;
