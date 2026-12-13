@@ -63,18 +63,8 @@ export const auth = betterAuth({
 
 export const authUser = async () => {
   const { headers } = await import("next/headers");
-  const user = ((await auth.api.getSession({ headers: await headers() }))
-    ?.user || undefined) as IUser | undefined;
-  if (!user?.todoSchedules) return user;
-  return {
-    ...user,
-    // Can be stored as a string, see snoozeUserExerciseSchedule
-    todoSchedules: user.todoSchedules.map((schedule) =>
-      schedule.snoozedUntil && !(schedule.snoozedUntil instanceof Date)
-        ? { ...schedule, snoozedUntil: new Date(schedule.snoozedUntil) }
-        : schedule,
-    ),
-  };
+  return ((await auth.api.getSession({ headers: await headers() }))?.user ||
+    undefined) as IUser | undefined;
 };
 
 const oAuth2ClientOptions = {

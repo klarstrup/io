@@ -48,7 +48,7 @@ export async function deleteWorkout(workoutId: string) {
 /**
  * A TZDate reaches a server action as a string: React only sends a Date as one
  * when it prints in UTC, which a TZDate doesn't. Stored like that, it breaks
- * every diary response with the schedule in it.
+ * every diary response with the schedule in it, and the pages listing it.
  */
 const toDateOrNull = (date: Date | string | null | undefined) =>
   date ? new Date(date) : null;

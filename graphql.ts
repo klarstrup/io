@@ -1554,9 +1554,6 @@ export const resolvers: GQResolvers<
         : null,
   },
   ExerciseSchedule: {
-    // Can be stored as a string, see snoozeUserExerciseSchedule
-    snoozedUntil: (parent) =>
-      parent.snoozedUntil ? new Date(parent.snoozedUntil) : null,
     exerciseInfo(parent) {
       const exerciseInfo = exercisesById.get(parent.exerciseId);
 

@@ -141,15 +141,13 @@ export function computeNextSetFromWorkout(
     exerciseSchedule.frequency,
   );
 
-  // Can be stored as a string, see snoozeUserExerciseSchedule
-  const snoozedUntil =
-    exerciseSchedule.snoozedUntil && new Date(exerciseSchedule.snoozedUntil);
   if (
-    snoozedUntil &&
-    isFuture(snoozedUntil) &&
-    (!adjustedWorkedOutAt || adjustedWorkedOutAt < snoozedUntil)
+    exerciseSchedule.snoozedUntil &&
+    isFuture(exerciseSchedule.snoozedUntil) &&
+    (!adjustedWorkedOutAt ||
+      adjustedWorkedOutAt < exerciseSchedule.snoozedUntil)
   ) {
-    dueOn = snoozedUntil;
+    dueOn = exerciseSchedule.snoozedUntil;
   }
 
   dueOn = max([dueOn, new Date()]);
