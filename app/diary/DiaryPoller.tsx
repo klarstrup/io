@@ -17,15 +17,25 @@ export function DiaryPoller({
   const client = useApolloClient();
   const router = useRouter();
 
-  useChannel(`GraphQL:${userId}`, (message) => {
-    if (message.name !== "dataChanged") return;
-
-    console.info("Refreshing diary because data changed", message.data);
+  const refresh = () => {
     router.refresh();
     void client.refetchObservableQueries();
     // Second, so a query for the same days joins the refetch's request
     onDataChanged?.();
-  });
+  };
+  useChannel(
+    `GraphQL:${userId}`,
+    (message) => {
+      if (message.name !== "dataChanged") return;
+
+      console.info("Refreshing diary because data changed", message.data);
+      refresh();
+    },
+    () => {
+      console.info("Refreshing diary because updates may have been missed");
+      refresh();
+    },
+  );
 
   useInterval(
     async () => {
