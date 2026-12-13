@@ -496,47 +496,6 @@ export default function TimelinePage({
                     // The already-loaded range covers anything spanning this one
                     includeSpanning: false,
                   },
-                  updateQuery(previousData, { fetchMoreResult }) {
-                    if (!fetchMoreResult?.user?.journalEntries)
-                      return previousData;
-
-                    const previousNodes =
-                      previousData.user?.journalEntries.nodes || [];
-                    const fetchMoreNodes =
-                      fetchMoreResult.user?.journalEntries.nodes || [];
-                    const previousPageInfo =
-                      previousData.user?.journalEntries.pageInfo;
-                    const fetchMorePageInfo =
-                      fetchMoreResult.user?.journalEntries.pageInfo;
-                    return {
-                      user: {
-                        ...previousData.user!,
-                        journalEntries: {
-                          __typename: "JournalEntriesConnection",
-                          pageInfo: {
-                            __typename: "PageInfo",
-                            hasNextPage: previousPageInfo
-                              ? fetchMorePageInfo?.hasNextPage &&
-                                previousPageInfo.hasNextPage
-                              : fetchMorePageInfo?.hasNextPage,
-                            hasPreviousPage: previousPageInfo
-                              ? fetchMorePageInfo?.hasPreviousPage &&
-                                previousPageInfo.hasPreviousPage
-                              : fetchMorePageInfo?.hasPreviousPage,
-                            startCursor:
-                              fetchMorePageInfo.startCursor ||
-                              previousPageInfo?.startCursor ||
-                              null,
-                            endCursor:
-                              previousPageInfo?.endCursor ||
-                              fetchMorePageInfo.endCursor ||
-                              null,
-                          },
-                          nodes: [...fetchMoreNodes, ...previousNodes],
-                        },
-                      },
-                    };
-                  },
                 });
               }}
             />
@@ -598,48 +557,6 @@ export default function TimelinePage({
                     ),
                     // The already-loaded range covers anything spanning this one
                     includeSpanning: false,
-                  },
-                  updateQuery(previousData, { fetchMoreResult }) {
-                    if (!fetchMoreResult?.user?.journalEntries)
-                      return previousData;
-
-                    const previousNodes =
-                      previousData.user?.journalEntries.nodes || [];
-                    const fetchMoreNodes =
-                      fetchMoreResult.user?.journalEntries.nodes || [];
-                    const previousPageInfo =
-                      previousData.user?.journalEntries.pageInfo;
-                    const fetchMorePageInfo =
-                      fetchMoreResult.user?.journalEntries.pageInfo;
-
-                    return {
-                      user: {
-                        ...previousData.user!,
-                        journalEntries: {
-                          __typename: "JournalEntriesConnection",
-                          pageInfo: {
-                            __typename: "PageInfo",
-                            hasNextPage: previousPageInfo
-                              ? previousPageInfo.hasNextPage &&
-                                fetchMorePageInfo.hasNextPage
-                              : fetchMorePageInfo.hasNextPage,
-                            hasPreviousPage: previousPageInfo
-                              ? previousPageInfo.hasPreviousPage &&
-                                fetchMorePageInfo.hasPreviousPage
-                              : fetchMorePageInfo.hasPreviousPage,
-                            startCursor:
-                              previousPageInfo?.startCursor ||
-                              fetchMorePageInfo?.startCursor ||
-                              null,
-                            endCursor:
-                              fetchMorePageInfo?.endCursor ||
-                              previousPageInfo?.endCursor ||
-                              null,
-                          },
-                          nodes: [...previousNodes, ...fetchMoreNodes],
-                        },
-                      },
-                    };
                   },
                 });
               }}
