@@ -74,6 +74,7 @@ import {
   getUserIcalEventsBetween,
   getUserIcalTodosBetween,
   IcalEvents,
+  isDeclinedByIo,
 } from "./sources/ical.server";
 import { MyFitnessPalFoodEntries } from "./sources/myfitnesspal.server";
 import { OpenBankingAccounts } from "./sources/openbanking.server";
@@ -94,6 +95,46 @@ import {
   rangeToQuery,
   stringToDate,
 } from "./utils";
+
+/**
+ * The share of the waking hours in a two-week interval that have a calendar
+ * event in them, counting each hour an event takes up any of once
+ */
+async function getBusynessFraction(
+  userId: string,
+  interval: { start: Date; end: Date },
+) {
+  const events = await Array.fromAsync(
+    getUserIcalEventsBetween(userId, interval),
+  );
+  if (!events.length) return null;
+  const hour = 60 * 60 * 1000;
+  const hoursWithEvents = new Set(
+    events
+      // Usually all-day events are more abstract, i.e. a holiday, a birthday, etc... so we exclude them from the busyness calculation since they don't necessarily reflect actual busy time slots in the calendar
+      .filter((event) => event.datetype === "date-time")
+      // Also exclude events that are longer than 24 hours, since they are likely not reflecting actual busy time slots in the calendar
+      .filter(
+        (event) =>
+          differenceInHours(new Date(event.end), new Date(event.start)) < 24,
+      )
+      // Transparent events are usually events that the user has marked as "free" in their calendar, so we also exclude them from the busyness calculation since they don't reflect busy time slots in the calendar
+      .filter((event) => event.transparency !== "TRANSPARENT")
+      // The diary leaves these out too
+      .filter((event) => !isDeclinedByIo(event))
+      .flatMap((event) => {
+        const start = Math.max(+new Date(event.start), +interval.start);
+        const end = Math.min(+new Date(event.end), +interval.end);
+        const hours: number[] = [];
+        for (let h = Math.floor(start / hour); h * hour < end; h++) {
+          hours.push(h);
+        }
+        return hours;
+      }),
+  );
+  const totalHours = 2 * 7 * (24 - idealDailySleepInSeconds / 3600); // Total hours in two weeks, subtracting ideal sleep hours
+  return hoursWithEvents.size / totalHours;
+}
 
 /** Sends the update without keeping the mutation waiting for it */
 const emitGraphQLUpdate = (
@@ -533,86 +574,22 @@ export const resolvers: GQResolvers<
       return sleepDebtFractionTimeSeries.slice(-11);
     },
     pastBusynessFraction: async (_parent, _args, context) => {
-      // Get events for the past week and calculate busyness fraction based on number of hours that have events scheduled vs total hours
       const user = context?.user ?? (await authUser());
       if (!user) return null;
-      const userId = user.id;
       const now = new Date();
-      const oneWeekAgo = addWeeks(now, -2);
-      const events = await Array.fromAsync(
-        getUserIcalEventsBetween(userId, { start: oneWeekAgo, end: now }),
-      );
-      if (!events.length) return null;
-      const hoursWithEvents = new Set(
-        events
-          // Usually all-day events are more abstract, i.e. a holiday, a birthday, etc... so we exclude them from the busyness calculation since they don't necessarily reflect actual busy time slots in the calendar
-          .filter((event) => event.datetype === "date-time")
-          // Also exclude events that are longer than 24 hours, since they are likely not reflecting actual busy time slots in the calendar
-          .filter(
-            (event) =>
-              differenceInHours(new Date(event.end), new Date(event.start)) <
-              24,
-          )
-          // Transparent events are usually events that the user has marked as "free" in their calendar, so we also exclude them from the busyness calculation since they don't reflect busy time slots in the calendar
-          .filter((event) => event.transparency !== "TRANSPARENT")
-          .flatMap((event) => {
-            const eventStart = new Date(event.start);
-            const eventEnd = new Date(event.end);
-            const hours: number[] = [];
-            for (
-              let hour = Math.max(eventStart.getTime(), oneWeekAgo.getTime());
-              hour < Math.min(eventEnd.getTime(), now.getTime());
-              hour += 60 * 60 * 1000
-            ) {
-              hours.push(Math.floor(hour / (60 * 60 * 1000))); // Convert to hours and round down to get the hour slot
-            }
-            return hours;
-          }),
-      );
-      const totalHours = 2 * 7 * (24 - idealDailySleepInSeconds / 3600); // Total hours in a week, subtracting ideal sleep hours
-      const busyHours = hoursWithEvents.size;
-      return busyHours / totalHours;
+      return getBusynessFraction(user.id, {
+        start: addWeeks(now, -2),
+        end: now,
+      });
     },
     futureBusynessFraction: async (_parent, _args, context) => {
-      // Get events for the next week and calculate busyness fraction based on number of hours that have events scheduled vs total hours
       const user = context?.user ?? (await authUser());
       if (!user) return null;
-      const userId = user.id;
       const now = new Date();
-      const oneWeekFromNow = addWeeks(now, 2);
-      const events = await Array.fromAsync(
-        getUserIcalEventsBetween(userId, { start: now, end: oneWeekFromNow }),
-      );
-      if (!events.length) return null;
-      const hoursWithEvents = new Set(
-        events
-          // Usually all-day(datetype "date") events are more abstract, i.e. a holiday, a birthday, etc... so we exclude them from the busyness calculation since they don't necessarily reflect actual busy time slots in the calendar
-          .filter((event) => event.datetype === "date-time")
-          // Also exclude events that are longer than 24 hours, since they are likely not reflecting actual busy time slots in the calendar
-          .filter(
-            (event) =>
-              differenceInHours(new Date(event.end), new Date(event.start)) <
-              24,
-          )
-          // Transparent events are usually events that the user has marked as "free" in their calendar, so we also exclude them from the busyness calculation since they don't reflect busy time slots in the calendar
-          .filter((event) => event.transparency !== "TRANSPARENT")
-          .flatMap((event) => {
-            const eventStart = new Date(event.start);
-            const eventEnd = new Date(event.end);
-            const hours: number[] = [];
-            for (
-              let hour = Math.max(eventStart.getTime(), now.getTime());
-              hour < Math.min(eventEnd.getTime(), oneWeekFromNow.getTime());
-              hour += 60 * 60 * 1000
-            ) {
-              hours.push(Math.floor(hour / (60 * 60 * 1000))); // Convert to hours and round down to get the hour slot
-            }
-            return hours;
-          }),
-      );
-      const totalHours = 2 * 7 * (24 - idealDailySleepInSeconds / 3600); // Total hours in a week, subtracting ideal sleep hours
-      const busyHours = hoursWithEvents.size;
-      return busyHours / totalHours;
+      return getBusynessFraction(user.id, {
+        start: now,
+        end: addWeeks(now, 2),
+      });
     },
     locations: async (parent) => {
       if (!parent.id) return [];

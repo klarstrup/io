@@ -33,6 +33,15 @@ export const getURLsFromString = (str: string) =>
     .filter((url) => !defunctURLRegex.test(url))
     .sort((a, b) => getURLRank(a) - getURLRank(b));
 
+/** Invitations io has declined, which are left out of the diary */
+export const isDeclinedByIo = (event: Pick<VEvent, "attendee">) =>
+  (Array.isArray(event.attendee) ? event.attendee : [event.attendee]).some(
+    (attendee): boolean =>
+      typeof attendee == "object" &&
+      attendee.params.CN === "toxicfilafel@gmail.com" &&
+      attendee.params.PARTSTAT === "DECLINED",
+  );
+
 export interface IcalBetweenOptions {
   /**
    * Include entries that span the entire interval: events that start before

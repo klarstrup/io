@@ -35,6 +35,7 @@ import {
   getUserIcalTodosBetween,
   type IcalBetweenOptions,
   IcalEvents,
+  isDeclinedByIo,
 } from "../sources/ical.server";
 import { MeyersMenus } from "../sources/meyers.server";
 import { PostNordShipmentInformation } from "../sources/postnord.server";
@@ -51,7 +52,6 @@ import {
   unique,
 } from "../utils";
 import { type ProxyCollection, proxyCollection } from "../utils.server";
-import { Attendee } from "../vendor/ical";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
 
@@ -172,24 +172,7 @@ export const getUserJournalEntries = async (
           Array.fromAsync(
             getUserIcalEventsBetween(userId, interval, { includeSpanning }),
             (event) => {
-              const ioDeclined =
-                (event.attendee &&
-                  (Array.isArray(event.attendee)
-                    ? event.attendee
-                    : [event.attendee]
-                  )
-                    ?.filter(
-                      (attendee): attendee is Attendee & object =>
-                        typeof attendee == "object",
-                    )
-                    .some(
-                      (attendee) =>
-                        attendee.params.CN === "toxicfilafel@gmail.com" &&
-                        attendee.params.PARTSTAT === "DECLINED",
-                    )) ||
-                false;
-
-              if (ioDeclined) return;
+              if (isDeclinedByIo(event)) return;
 
               return entries.push({
                 ...event,
