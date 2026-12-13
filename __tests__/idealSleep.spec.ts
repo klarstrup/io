@@ -13,7 +13,7 @@ const starts = (sleeps: { startedAt: Date }[]) =>
   sleeps.map((sleep) => sleep.startedAt.toISOString());
 
 describe("getIdealSleepsBetween", () => {
-  test("puts each night at its bedtime, later before Wednesday and the weekend", () => {
+  test("puts each night at its late bedtime, later still before the weekend", () => {
     const sleeps = getIdealSleepsBetween(
       {
         start: new Date("2026-12-14T05:00+01:00"),
@@ -24,13 +24,13 @@ describe("getIdealSleepsBetween", () => {
     );
 
     expect(starts(sleeps)).toEqual([
-      new Date("2026-12-14T23:30+01:00").toISOString(), // Monday
-      new Date("2026-12-16T00:30+01:00").toISOString(), // Tuesday
-      new Date("2026-12-16T23:30+01:00").toISOString(), // Wednesday
-      new Date("2026-12-17T23:30+01:00").toISOString(), // Thursday
-      new Date("2026-12-19T00:30+01:00").toISOString(), // Friday
-      new Date("2026-12-20T00:30+01:00").toISOString(), // Saturday
-      new Date("2026-12-20T23:30+01:00").toISOString(), // Sunday
+      new Date("2026-12-15T01:00+01:00").toISOString(), // Monday
+      new Date("2026-12-16T01:00+01:00").toISOString(), // Tuesday
+      new Date("2026-12-17T01:00+01:00").toISOString(), // Wednesday
+      new Date("2026-12-18T01:00+01:00").toISOString(), // Thursday
+      new Date("2026-12-19T02:00+01:00").toISOString(), // Friday
+      new Date("2026-12-20T02:00+01:00").toISOString(), // Saturday
+      new Date("2026-12-21T01:00+01:00").toISOString(), // Sunday
     ]);
     for (const sleep of sleeps) {
       expect(+sleep.endedAt - +sleep.startedAt).toBe(8 * 60 * 60 * 1000);
@@ -47,15 +47,15 @@ describe("getIdealSleepsBetween", () => {
       start: new Date("2026-12-14T05:00+01:00"),
       end: new Date("2026-12-15T05:00+01:00"),
     };
-    const sundayNight = new Date("2026-12-13T23:30+01:00").toISOString();
-    const mondayNight = new Date("2026-12-14T23:30+01:00").toISOString();
+    const sundayNight = new Date("2026-12-14T01:00+01:00").toISOString();
+    const mondayNight = new Date("2026-12-15T01:00+01:00").toISOString();
 
     expect(
       starts(
         getIdealSleepsBetween(
           day,
           timeZone,
-          new Date("2026-12-14T07:29+01:00"),
+          new Date("2026-12-14T08:59+01:00"),
         ),
       ),
     ).toEqual([sundayNight, mondayNight]);
@@ -64,7 +64,7 @@ describe("getIdealSleepsBetween", () => {
         getIdealSleepsBetween(
           day,
           timeZone,
-          new Date("2026-12-14T07:30+01:00"),
+          new Date("2026-12-14T09:00+01:00"),
         ),
       ),
     ).toEqual([mondayNight]);
@@ -94,7 +94,7 @@ describe("withIdealSleeps", () => {
 
     expect(sleeps[0]).toBe(realSleep);
     expect(starts(sleeps.slice(1))).toEqual([
-      new Date("2026-12-14T23:30+01:00").toISOString(),
+      new Date("2026-12-15T01:00+01:00").toISOString(),
     ]);
     expect(isIdealSleep(realSleep)).toBe(false);
   });
@@ -147,7 +147,7 @@ describe("the next morning", () => {
       ]),
     );
 
-    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T23:30+01:00"));
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-15T01:00+01:00"));
     expect(sleep?.note).toBeUndefined();
   });
 

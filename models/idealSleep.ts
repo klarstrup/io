@@ -13,18 +13,19 @@ import { dateToString } from "../utils";
 export const idealDailySleepInSeconds = 8 * 60 * 60;
 
 /**
- * When the night's sleep should start, by the weekday of its evening (0 is
- * Sunday), as hours and minutes after the evening's midnight: half past
- * midnight before the work-from-home Wednesday and the weekend
+ * When the night's sleep should start when nothing the next morning needs it
+ * earlier, by the weekday of its evening (0 is Sunday), as hours and minutes
+ * after the evening's midnight: as late as suits a night owl, and later still
+ * before the weekend
  */
 const bedtimes = [
-  [23, 30],
-  [23, 30],
-  [24, 30],
-  [23, 30],
-  [23, 30],
-  [24, 30],
-  [24, 30],
+  [25, 0],
+  [25, 0],
+  [25, 0],
+  [25, 0],
+  [25, 0],
+  [26, 0],
+  [26, 0],
 ] as const;
 
 /** Time to get up, washed, dressed and fed before setting off */
