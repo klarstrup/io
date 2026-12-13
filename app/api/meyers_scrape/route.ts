@@ -41,6 +41,11 @@ export const GET = (request: NextRequest) =>
       async function* (_, setUpdated) {
         setUpdated(false);
 
+        // For the diary's lunch, which looks up one canteen's menus by date
+        await MeyersMenus.createIndexes([
+          { key: { "names.da": 1, date_time: 1 } },
+        ]);
+
         for (let i = 0; i < 3; i++) {
           const res = await fetch(
             `https://meyers.dk/api/foodop/menus?external_ids=28101&end_date=${
