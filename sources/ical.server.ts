@@ -7,8 +7,8 @@ import {
   type Interval,
 } from "date-fns";
 import type { FilterOperators } from "mongodb";
-import { authUser } from "../auth";
 import type { MongoVEvent, MongoVTodo } from "../lib";
+import type { IUser } from "../models/user";
 import { omit } from "../utils";
 import type { ProxyCollection } from "../utils.server";
 import { proxyCollection } from "../utils.server";
@@ -55,13 +55,10 @@ export interface IcalBetweenOptions {
 }
 
 export async function* getUserIcalEventsBetween(
-  userId: string,
+  user: IUser,
   interval: Interval<Date, Date> | Interval<TZDate, TZDate>,
   { includeSpanning = true }: IcalBetweenOptions = {},
 ) {
-  const user = await authUser();
-  if (!user?.id || userId !== user.id) throw new Error("Unauthorized");
-
   // Sadly we can't select the date range from the database because of recurrence logic
   const dateConditions = [
     { start: { $gte: interval.start, $lte: interval.end } },
@@ -85,7 +82,7 @@ export async function* getUserIcalEventsBetween(
 
   for await (const event of (IcalEvents as ProxyCollection<MongoVEvent>).find(
     {
-      _io_userId: userId,
+      _io_userId: user.id,
       type: "VEVENT",
       // Each condition its own branch, for events and their recurrences
       // alike: MongoDB only uses indexes for an $or when every branch can,
@@ -236,13 +233,11 @@ export async function* getUserIcalEventsBetween(
 }
 
 export async function* getUserIcalTodosBetween(
-  userId: string,
+  user: IUser,
   interval?: Interval<Date, Date> | Interval<TZDate, TZDate> | null,
   { includeSpanning = true }: IcalBetweenOptions = {},
 ) {
   const { start, end } = interval || {};
-  const user = await authUser();
-  if (!user || userId !== user.id) throw new Error("Unauthorized");
 
   // Incomplete todos due before the interval are still open, so they span it
   const openDateRange = includeSpanning
@@ -269,7 +264,7 @@ export async function* getUserIcalTodosBetween(
 
   for await (const todo of (IcalEvents as ProxyCollection<MongoVTodo>).find(
     {
-      _io_userId: userId,
+      _io_userId: user.id,
       type: "VTODO",
       ...dateSelector,
     },

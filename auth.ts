@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { OAuth2Client } from "google-auth-library";
 import { ObjectId } from "mongodb";
+import { cache } from "react";
 import type { IUser } from "./models/user";
 import { Accounts } from "./models/user.server";
 import { mongoClient } from "./mongodb";
@@ -61,11 +62,12 @@ export const auth = betterAuth({
   },
 });
 
-export const authUser = async () => {
+/** Looked up once per page render, rather than by every component that asks */
+export const authUser = cache(async () => {
   const { headers } = await import("next/headers");
   return ((await auth.api.getSession({ headers: await headers() }))?.user ||
     undefined) as IUser | undefined;
-};
+});
 
 const oAuth2ClientOptions = {
   clientId: process.env.AUTH_GOOGLE_ID!,

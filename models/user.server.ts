@@ -12,7 +12,7 @@ import {
   startOfDay,
 } from "date-fns";
 import { JournalEntryType, journalEntryTypes } from "../app/diary/diaryUtils";
-import { auth, authUser } from "../auth";
+import { auth } from "../auth";
 import type {
   GQEvent,
   GQExerciseInfo,
@@ -61,21 +61,21 @@ export const Accounts =
   proxyCollection<Account<(typeof auth)["options"]["account"]>>("accounts");
 
 export const getUserJournalEntry = async (
-  userId: string,
+  user: IUser,
   type: string,
   id: string,
 ) => {
-  if (!userId || !type || !id) return null;
+  if (!type || !id) return null;
 
   switch (type) {
     case "Todo":
     case "Event":
       const event =
         (await (IcalEvents as ProxyCollection<MongoVEvent>).findOne({
-          _io_userId: userId,
+          _io_userId: user.id,
           uid: id,
           type: "VEVENT",
-        })) ?? (await getUserIcalEventInstance(userId, id));
+        })) ?? (await getUserIcalEventInstance(user, id));
       if (!event) return null;
       return {
         ...event,
@@ -101,7 +101,7 @@ export const getUserJournalEntry = async (
  * it up, with its start date (in toLocaleDateString's format) in front of the
  * event's uid as its id. Make up that day's events again to find it.
  */
-async function getUserIcalEventInstance(userId: string, id: string) {
+async function getUserIcalEventInstance(user: IUser, id: string) {
   // Which number is which in toLocaleDateString's format, e.g. 11/22/2001
   const exampleDate = new Date(2001, 10, 22).toLocaleDateString();
   const order = exampleDate.match(/\d+/g)!;
@@ -114,7 +114,7 @@ async function getUserIcalEventInstance(userId: string, id: string) {
   const day = new Date(number("2001"), number("11") - 1, number("22"));
   if (Number.isNaN(day.getTime())) return null;
 
-  for await (const event of getUserIcalEventsBetween(userId, {
+  for await (const event of getUserIcalEventsBetween(user, {
     start: startOfDay(day),
     end: endOfDay(day),
   })) {
@@ -124,7 +124,7 @@ async function getUserIcalEventInstance(userId: string, id: string) {
 }
 
 export const getUserJournalEntries = async (
-  userId: string,
+  user: IUser,
   fromDay: Date,
   toDay: Date,
   typeFilter?: JournalEntryType | null,
@@ -143,8 +143,7 @@ export const getUserJournalEntries = async (
   const entries: GQJournalEntryUnion[] = [];
   const promises: Promise<unknown>[] = [];
 
-  const user = await authUser();
-  if (!user || userId !== user.id) throw new Error("Unauthorized");
+  const userId = user.id;
 
   for (const type of journalEntryTypes) {
     if (typeFilter && typeFilter !== type) continue;
@@ -155,7 +154,7 @@ export const getUserJournalEntries = async (
         hasPreviousPage = true;
         promises.push(
           Array.fromAsync(
-            getUserIcalTodosBetween(userId, interval, { includeSpanning }),
+            getUserIcalTodosBetween(user, interval, { includeSpanning }),
             (todo) =>
               entries.push({
                 ...todo,
@@ -170,7 +169,7 @@ export const getUserJournalEntries = async (
         hasPreviousPage = true;
         promises.push(
           Array.fromAsync(
-            getUserIcalEventsBetween(userId, interval, { includeSpanning }),
+            getUserIcalEventsBetween(user, interval, { includeSpanning }),
             (event) => {
               if (isDeclinedByIo(event)) return;
 
@@ -250,7 +249,7 @@ export const getUserJournalEntries = async (
         hasPreviousPage = true; // Only in the past
         promises.push(
           Array.fromAsync(
-            getUserWithingsSleepSummarySeriesBetween(userId, interval),
+            getUserWithingsSleepSummarySeriesBetween(user, interval),
             (sleep) =>
               entries.push({
                 ...sleep,

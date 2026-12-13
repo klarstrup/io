@@ -1,5 +1,5 @@
 import type { Interval } from "date-fns";
-import { authUser } from "../auth";
+import type { IUser } from "../models/user";
 import { proxyCollection } from "../utils.server";
 import { DataSource } from "./utils";
 import type { Withings } from "./withings";
@@ -23,13 +23,9 @@ export const WithingsMeasureGroup = proxyCollection<
 >("withings_measure_groups");
 
 export async function* getUserWithingsSleepSummarySeriesBetween(
-  userId: string,
+  user: IUser,
   { start, end }: Interval<Date, Date>,
 ) {
-  const user = await authUser();
-  if (!user) return [];
-  if (userId !== user.id) throw new Error("Unauthorized");
-
   // For now, we only support Withings sleep data, so we look for a Withings data source and query the sleeps from there
   const withingsDataSource = user.dataSources?.find(
     (dataSource) => dataSource.source === DataSource.Withings,

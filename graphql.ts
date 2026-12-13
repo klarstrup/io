@@ -49,7 +49,7 @@ import { exercisesById } from "./models/exercises";
 import { exerciseInstructions } from "./models/exercises.instructions";
 import { AssistType, Unit } from "./models/exercises.types";
 import { ensureLocation, Locations } from "./models/location.server";
-import type { ITodoScheduleWithExerciseProgram } from "./models/user";
+import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
   getUserJournalEntries,
   getUserJournalEntry,
@@ -101,11 +101,11 @@ import {
  * event in them, counting each hour an event takes up any of once
  */
 async function getBusynessFraction(
-  userId: string,
+  user: IUser,
   interval: { start: Date; end: Date },
 ) {
   const events = await Array.fromAsync(
-    getUserIcalEventsBetween(userId, interval),
+    getUserIcalEventsBetween(user, interval),
   );
   if (!events.length) return null;
   const hour = 60 * 60 * 1000;
@@ -274,10 +274,16 @@ export const resolvers: GQResolvers<
         ),
       };
     },
-    journalEntry: async (parent, args) => {
-      return getUserJournalEntry(parent.id, args.type, args.id);
+    journalEntry: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return getUserJournalEntry(user, args.type, args.id);
     },
-    journalEntries: async (parent, args) => {
+    journalEntries: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
       let after = args.after ? stringToDate(args.after) : undefined;
       let before = args.before ? stringToDate(args.before) : undefined;
 
@@ -299,7 +305,7 @@ export const resolvers: GQResolvers<
       }
 
       const { entries, hasNextPage, hasPreviousPage } =
-        await getUserJournalEntries(parent.id, after, before, type, {
+        await getUserJournalEntries(user, after, before, type, {
           includeSpanning: args.includeSpanning ?? true,
         });
 
@@ -577,7 +583,7 @@ export const resolvers: GQResolvers<
       const user = context?.user ?? (await authUser());
       if (!user) return null;
       const now = new Date();
-      return getBusynessFraction(user.id, {
+      return getBusynessFraction(user, {
         start: addWeeks(now, -2),
         end: now,
       });
@@ -586,7 +592,7 @@ export const resolvers: GQResolvers<
       const user = context?.user ?? (await authUser());
       if (!user) return null;
       const now = new Date();
-      return getBusynessFraction(user.id, {
+      return getBusynessFraction(user, {
         start: now,
         end: addWeeks(now, 2),
       });
@@ -636,14 +642,21 @@ export const resolvers: GQResolvers<
         };
       });
     },
-    todos: (parent, args) =>
-      Array.fromAsync(
-        getUserIcalTodosBetween(parent.id, args.interval),
+    todos: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return Array.fromAsync(
+        getUserIcalTodosBetween(user, args.interval),
         (todo) => ({ ...todo, id: todo.uid, __typename: "Todo" }),
-      ),
-    events: (parent, args) =>
-      Array.fromAsync(
-        getUserIcalEventsBetween(parent.id, args.interval),
+      );
+    },
+    events: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return Array.fromAsync(
+        getUserIcalEventsBetween(user, args.interval),
         (event) => ({
           ...event,
           id: event.uid,
@@ -655,7 +668,8 @@ export const resolvers: GQResolvers<
                   getURLsFromString(event.description)?.[0]) ||
                 null,
         }),
-      ),
+      );
+    },
     inboxEmailCount: async (_parent, _args, context) => {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
@@ -679,7 +693,7 @@ export const resolvers: GQResolvers<
       if (!user) return [];
 
       return Array.fromAsync(
-        getUserWithingsSleepSummarySeriesBetween(user.id, args.interval),
+        getUserWithingsSleepSummarySeriesBetween(user, args.interval),
         (sleep) =>
           ({
             ...sleep,
