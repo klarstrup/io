@@ -51,6 +51,13 @@ export type JournalEntry =
   | NowDividerEntry
   | DateChange;
 
+/**
+ * Dispatched on window when the user asks for the diary to be refreshed, for
+ * the days around today, which refetching its query doesn't do once it's been
+ * open since before them
+ */
+export const REFRESH_DIARY_EVENT = "io:refresh-diary";
+
 export type JournalEntryType = Exclude<
   JournalEntry["__typename"],
   "NowDivider" | "LocationChange" | "DateChange"

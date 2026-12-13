@@ -66,6 +66,7 @@ import {
   isSeparatedEnd,
   isVisuallyIdenticalEvent,
   LocationChange,
+  REFRESH_DIARY_EVENT,
   type JournalEntry,
   type WithSeparatedEnd,
 } from "./diaryUtils";
@@ -841,6 +842,11 @@ export function DiaryAgendaDay({
   useEffect(() => {
     if (hasBeenShownRef.current) refreshShownDays();
     hasBeenShownRef.current = true;
+  }, []);
+  useEffect(() => {
+    const onRefresh = () => refreshShownDays();
+    window.addEventListener(REFRESH_DIARY_EVENT, onRefresh);
+    return () => window.removeEventListener(REFRESH_DIARY_EVENT, onRefresh);
   }, []);
   useInterval(
     () => {

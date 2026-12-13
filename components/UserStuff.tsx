@@ -3,6 +3,7 @@ import { useApolloClient } from "@apollo/client/react";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import DashBar from "../app/diary/DashBar";
+import { REFRESH_DIARY_EVENT } from "../app/diary/diaryUtils";
 import { UserLayoutLinks } from "../app/user/UserLayoutLinks";
 import { GraphQLListener } from "./GraphQLListener";
 import UserStuffLink from "./UserStuffLink";
@@ -64,6 +65,8 @@ export default function UserStuff() {
               Math.abs(scrollLeft - window.scrollX) < 10
             ) {
               void client.refetchQueries({ include: "active" });
+              // Second, so a query for the same days joins the refetch's request
+              window.dispatchEvent(new Event(REFRESH_DIARY_EVENT));
             }
           }
         }}
