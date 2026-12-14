@@ -80,6 +80,7 @@ export const getUserJournalEntry = async (
         ...event,
         id: event.uid,
         __typename: "Event",
+        dataSourceId: event._io_userDataSourceId ?? null,
         url:
           typeof event.url === "string"
             ? event.url
@@ -176,6 +177,7 @@ export const getUserJournalEntries = async (
                 ...event,
                 id: event.uid,
                 __typename: "Event",
+                dataSourceId: event._io_userDataSourceId ?? null,
                 url:
                   typeof event.url === "string"
                     ? event.url

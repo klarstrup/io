@@ -54,6 +54,7 @@ gql`
           location
           url
           transparency
+          dataSourceId
         }
       }
     }
@@ -114,7 +115,13 @@ export default function JournalEntryModal({ entryId }: { entryId: string }) {
             gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
           }}
         >
-          <SourceWidget dataSource={DataSource.ICal} />
+          {data?.user?.journalEntry?.__typename === "Event" ? (
+            <SourceWidget
+              dataSource={DataSource.ICal}
+              // Every calendar, for an event from before it was stored
+              userDataSourceId={data.user.journalEntry.dataSourceId}
+            />
+          ) : null}
         </div>
       </div>
     );

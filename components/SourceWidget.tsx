@@ -11,8 +11,11 @@ import { DistanceToNowStrict } from "./DistanceToNowStrict";
 /** This is for compactly presenting status, timestamp and a refresh button for a data source inside of a popover    */
 export default function SourceWidget({
   dataSource,
+  userDataSourceId,
 }: {
   dataSource: UserDataSource["source"];
+  /** Just this one of the user's sources of the kind, paused or not */
+  userDataSourceId?: string | null;
 }) {
   const [isScraping, setIsScraping] = useState(false);
   const client = useApolloClient();
@@ -47,8 +50,10 @@ export default function SourceWidget({
     return <div>Loading...</div>;
   }
 
-  const sources = data.user.dataSources.filter(
-    (ds) => ds.source === dataSource && ds.paused !== true,
+  const sources = data.user.dataSources.filter((ds) =>
+    userDataSourceId
+      ? ds.id === userDataSourceId
+      : ds.source === dataSource && ds.paused !== true,
   );
 
   return sources.map((source) => (

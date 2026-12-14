@@ -680,6 +680,7 @@ export const resolvers: GQResolvers<
           ...event,
           id: event.uid,
           __typename: "Event",
+          dataSourceId: event._io_userDataSourceId ?? null,
           url:
             typeof event.url === "string"
               ? event.url
@@ -2199,6 +2200,8 @@ export const typeDefs = gql`
     location: String
     url: String
     transparency: String # "TRANSPARENT" or "OPAQUE" if the event is marked as free or busy respectively
+    "The user data source it was scraped from"
+    dataSourceId: ID
   }
 
   type Location {

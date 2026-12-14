@@ -130,6 +130,8 @@ export interface IcalIoMeta {
   _io_userId: string;
   /** This is a hash of the iCal URL and the user ID */
   _io_icalUrlHash?: string;
+  /** The user data source it was scraped from, since 8 October 2026 */
+  _io_userDataSourceId?: string;
   _io_source: DataSource.ICal | WorkoutSource.Self;
   /** The ICAL_PARSER_VERSION that parsed it, none before version 2 */
   _io_icalParserVersion?: number;
