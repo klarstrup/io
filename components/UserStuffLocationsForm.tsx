@@ -472,9 +472,12 @@ function UserStuffLocationForm({
 export default function UserStuffLocationsForm({
   user,
   locations,
+  locationId,
 }: {
   user?: IUser;
   locations?: (LocationData & { id: string })[];
+  /** On the location's own page, so it's the only one */
+  locationId?: string;
 }) {
   const [editingLocationId, setEditingLocationId] = useState<string | null>(
     null,
@@ -486,7 +489,9 @@ export default function UserStuffLocationsForm({
 
   return (
     <div className="flex flex-col items-stretch gap-2">
-      <h1 className="text-lg font-bold">Locations</h1>
+      <h1 className="text-lg font-bold">
+        {locationId ? "Settings" : "Locations"}
+      </h1>
       {locationBeingEdited ? (
         <div className="flex flex-col gap-1">
           <UserStuffLocationForm
@@ -510,13 +515,17 @@ export default function UserStuffLocationsForm({
                 ✍️
               </button>
               <div className="flex flex-col">
-                <Link
-                  href={`/diary/locations/${location.id}`}
-                  className="font-bold"
-                  style={{ color: "#edab00" }}
-                >
-                  {location.name}
-                </Link>
+                {locationId ? (
+                  <span className="font-bold">{location.name}</span>
+                ) : (
+                  <Link
+                    href={`/diary/locations/${location.id}`}
+                    className="font-bold"
+                    style={{ color: "#edab00" }}
+                  >
+                    {location.name}
+                  </Link>
+                )}
                 <span className="text-xs">
                   <span
                     className={

@@ -1,5 +1,7 @@
 import { ObjectId } from "mongodb";
+import { Suspense } from "react";
 import { authUser } from "../../../../auth";
+import UserStuffLocations from "../../../../components/UserStuffLocations";
 import type { GQWorkout } from "../../../../graphql.generated/graphql";
 import { Locations } from "../../../../models/location.server";
 import { MaterializedWorkoutsView } from "../../../../models/workout.server";
@@ -31,6 +33,9 @@ export default async function DiaryExercise({
       <h1 className="text-2xl font-semibold">
         <span className="text-gray-300">Location:</span> {location.name}
       </h1>
+      <Suspense>
+        <UserStuffLocations locationId={locationId} />
+      </Suspense>
       <div className="mt-4 flex items-center gap-2">
         <h2 className="text-xl font-semibold">Workouts</h2>
       </div>
