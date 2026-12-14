@@ -2,7 +2,7 @@
 import type { TypedDocumentNode } from "@apollo/client";
 import { useMutation } from "@apollo/client/react";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
-import { addDays, max, subSeconds } from "date-fns";
+import { max, subSeconds } from "date-fns";
 import gql from "graphql-tag";
 import { useCallback, useRef, useState } from "react";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
@@ -12,11 +12,12 @@ import {
   GQTodoInput,
   UpdateTodoMutation,
 } from "../../graphql.generated/graphql";
-import { useClickOutside, useEvent } from "../../hooks";
+import { useClickOutside, useCurrentTime, useEvent } from "../../hooks";
 import { omitUndefined } from "../../utils";
 import { addTodoToCache, useCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayTodoMarkdown } from "./DiaryAgendaDayTodoMarkdown";
+import { SnoozeButton } from "./SnoozeButton";
 import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -74,6 +75,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   const [createTodo] = useCreateTodo();
 
   const [isActive, setIsActive] = useState(false);
+  const now = useCurrentTime();
   const [unsavedSummary, setUnsavedSummary] = useState<string | null>(null);
   const innerWrapperRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -259,24 +261,14 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                 >
                   Do
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // An overdue todo is shown today, so it's snoozed from now
-                    const now = new Date();
-                    const snoozedStart = addDays(
-                      max([todo.due ?? now, now]),
-                      1,
-                    );
-
-                    saveTodo({ due: snoozedStart });
-                  }}
+                <SnoozeButton
+                  // An overdue todo is shown today, so it's snoozed from now
+                  from={max([todo.due, now])}
+                  onSnooze={(due) => saveTodo({ due })}
                   className={
                     "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                   }
-                >
-                  Snooze
-                </button>
+                />
                 <button
                   type="button"
                   onClick={() => saveTodo({ due: null })}

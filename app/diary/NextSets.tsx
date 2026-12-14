@@ -1,6 +1,6 @@
 "use client";
 import { TZDate } from "@date-fns/tz";
-import { formatDistanceStrict } from "date-fns";
+import { formatDistanceStrict, max } from "date-fns";
 import Link from "next/link";
 import { useEffect } from "react";
 import { ExerciseName } from "../../components/ExerciseName";
@@ -8,6 +8,7 @@ import { StealthButton } from "../../components/StealthButton";
 import { GQNextSet } from "../../graphql.generated/graphql";
 import { exercisesById } from "../../models/exercises";
 import { DEFAULT_TIMEZONE } from "../../utils";
+import { SnoozeButton } from "./SnoozeButton";
 import { WorkoutEntryExerciseSetRow } from "./WorkoutEntryExerciseSetRow";
 import { IUser } from "../../models/user";
 
@@ -22,7 +23,7 @@ export function NextSets({
   user?: IUser;
   nextSets: GQNextSet[];
   onAddExerciseAction?: (dueSet: GQNextSet) => void;
-  onSnoozeDueSetAction?: (dueSet: GQNextSet) => void;
+  onSnoozeDueSetAction?: (dueSet: GQNextSet, until: Date) => void;
   showDetails?: boolean;
   showDueDate?: boolean;
 }) {
@@ -73,9 +74,13 @@ export function NextSets({
                 </StealthButton>
               ) : null}
               {onSnoozeDueSetAction && !exercise.is_hidden ? (
-                <StealthButton onClick={() => onSnoozeDueSetAction(dueSet)}>
+                <SnoozeButton
+                  compact
+                  from={max([dueSet.dueOn, now])}
+                  onSnooze={(until) => onSnoozeDueSetAction(dueSet, until)}
+                >
                   💤
-                </StealthButton>
+                </SnoozeButton>
               ) : null}
               {exercise.is_hidden ? (
                 <span

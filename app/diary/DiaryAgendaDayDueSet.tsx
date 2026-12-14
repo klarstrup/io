@@ -1,7 +1,7 @@
 "use client";
 import { useMutation } from "@apollo/client/react";
 import { faDumbbell } from "@fortawesome/free-solid-svg-icons";
-import { addDays, addHours, max, min } from "date-fns";
+import { addHours, max, min } from "date-fns";
 import { gql } from "graphql-tag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,7 @@ import {
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
+import { SnoozeButton } from "./SnoozeButton";
 import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
 import { WorkoutEntryExerciseSetRow } from "./WorkoutEntryExerciseSetRow";
 
@@ -376,14 +377,14 @@ export function DiaryAgendaDayDueSet({
                 </select>
               </label>
             ) : null}
-            <button
-              type="button"
-              onClick={() =>
+            <SnoozeButton
+              from={max([dueSet.dueOn, now])}
+              onSnooze={(snoozedUntil) =>
                 void snoozeExerciseSchedule({
                   variables: {
                     input: {
                       exerciseScheduleId: dueSet.exerciseSchedule.id,
-                      snoozedUntil: addDays(dueSet.dueOn, 1),
+                      snoozedUntil,
                     },
                   },
                   optimisticResponse: {
@@ -391,11 +392,11 @@ export function DiaryAgendaDayDueSet({
                       __typename: "SnoozeExerciseSchedulePayload",
                       exerciseSchedule: {
                         ...dueSet.exerciseSchedule,
-                        snoozedUntil: addDays(dueSet.dueOn, 1),
+                        snoozedUntil,
                         // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
                         nextSet: {
                           ...omitUndefined(dueSet),
-                          dueOn: addDays(dueSet.dueOn, 1),
+                          dueOn: snoozedUntil,
                         },
                       },
                     },
@@ -405,9 +406,7 @@ export function DiaryAgendaDayDueSet({
               className={
                 "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
               }
-            >
-              Snooze
-            </button>
+            />
             {dueSet.exerciseSchedule.snoozedUntil &&
               dueSet.exerciseSchedule.snoozedUntil > now && (
                 <div className="w-full text-center text-sm text-black/60">

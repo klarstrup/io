@@ -4,7 +4,6 @@ import { useMutation, useQuery } from "@apollo/client/react";
 import { tz, TZDate } from "@date-fns/tz";
 import { ObjectId } from "bson";
 import {
-  addDays,
   addHours,
   compareAsc,
   compareDesc,
@@ -488,19 +487,20 @@ export function WorkoutForm<R extends string>({
     });
   });
 
-  const handleSnoozeDueSet = useEvent(async (dueSet: GQNextSet) => {
-    if (!user) return;
-    const newNextDueDate = addDays(tzDate, 1);
+  const handleSnoozeDueSet = useEvent(
+    async (dueSet: GQNextSet, snoozedUntil: Date) => {
+      if (!user) return;
 
-    await snoozeUserExerciseSchedule(
-      user.id,
-      dueSet.exerciseSchedule.id,
-      newNextDueDate.toISOString(),
-    );
+      await snoozeUserExerciseSchedule(
+        user.id,
+        dueSet.exerciseSchedule.id,
+        snoozedUntil.toISOString(),
+      );
 
-    router.refresh();
-    void client.refetchObservableQueries();
-  });
+      router.refresh();
+      void client.refetchObservableQueries();
+    },
+  );
 
   const locationInstanceId = useId();
 
