@@ -1203,6 +1203,86 @@ export function DiaryAgendaDay({
     if (rect) window.scrollBy(rect.left - anchor.left, rect.top - anchor.top);
   }, [firstDate]);
 
+  // What's in the middle of the screen as it's scrolled, to be put back there
+  // when the screen changes size, like turning it, which lays the days out the
+  // other way, instead of wherever the same scroll offsets land. Put back as
+  // soon as it's resized, before reaching an end loads more days.
+  useEffect(() => {
+    let anchor: { element: Element; date?: string } | null = null;
+    let frame = 0;
+    // Putting it back scrolls too, but it's still what was in the middle, and
+    // a day side by side might not reach the middle to be found there again
+    let isRestoring = false;
+    const capture = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (isRestoring) return;
+        const x = window.innerWidth / 2;
+        const y = window.innerHeight / 2;
+        // The day nearest the middle, as a day side by side with the others
+        // can end above it, and the point in it nearest the middle
+        let nearest: { day: HTMLElement; distance: number } | null = null;
+        for (const day of document.querySelectorAll<HTMLElement>(
+          "[data-day]",
+        )) {
+          const rect = day.getBoundingClientRect();
+          const distance = Math.hypot(
+            Math.max(rect.left - x, 0, x - rect.right),
+            Math.max(rect.top - y, 0, y - rect.bottom),
+          );
+          if (!nearest || distance < nearest.distance) {
+            nearest = { day, distance };
+          }
+        }
+        if (!nearest) return;
+        const rect = nearest.day.getBoundingClientRect();
+        const element = document.elementFromPoint(
+          Math.min(Math.max(x, rect.left + 1), rect.right - 1),
+          Math.min(Math.max(y, rect.top + 1), rect.bottom - 1),
+        );
+        anchor = {
+          element:
+            element && nearest.day.contains(element) ? element : nearest.day,
+          date: nearest.day.dataset.day,
+        };
+      });
+    };
+    const restore = () => {
+      cancelAnimationFrame(frame);
+      isRestoring = true;
+      // After the scrolling it does has been heard of
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          isRestoring = false;
+        }),
+      );
+      const element = anchor?.element.isConnected
+        ? anchor.element
+        : anchor?.date && document.querySelector(`[data-day="${anchor.date}"]`);
+      // Not scrolled yet, so still where it opened
+      if (!element) {
+        scrollToNow();
+        return;
+      }
+      element.scrollIntoView({
+        block: "center",
+        inline: "center",
+        behavior: "instant",
+      });
+    };
+    // Also the days' own scrolling, when they're side by side
+    window.addEventListener("scroll", capture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("resize", restore);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", capture, { capture: true });
+      window.removeEventListener("resize", restore);
+    };
+  }, [scrollToNow]);
+
   /**
    * Loads one more page of days, which the cache merges into the ones it has.
    *
