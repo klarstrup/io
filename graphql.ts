@@ -50,6 +50,7 @@ import { exerciseInstructions } from "./models/exercises.instructions";
 import { AssistType, Unit } from "./models/exercises.types";
 import { ensureLocation, Locations } from "./models/location.server";
 import { getSleepSchedule } from "./models/idealSleep";
+import { getUserNightCounts } from "./models/idealSleep.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
   getUserJournalEntries,
@@ -602,7 +603,7 @@ export const resolvers: GQResolvers<
     locations: async (parent) => {
       if (!parent.id) return [];
 
-      const [locations, visits] = await Promise.all([
+      const [locations, visits, nightCounts] = await Promise.all([
         Locations.find(
           { userId: parent.id },
           {
@@ -623,6 +624,7 @@ export const resolvers: GQResolvers<
           { userId: parent.id },
           { projection: { _id: 1, visitCount: 1, mostRecentVisit: 1 } },
         ).toArray(),
+        getUserNightCounts(parent.id),
       ]);
       const visitsByLocationId = new Map(
         visits.map((visit) => [visit._id.locationId, visit]),
@@ -642,6 +644,7 @@ export const resolvers: GQResolvers<
           })),
           visitCount: visit?.visitCount,
           mostRecentVisit: visit?.mostRecentVisit,
+          nightCount: nightCounts.get(id),
           __typename: "Location",
           id,
         };
@@ -1929,6 +1932,14 @@ export const typeDefs = gql`
     totalSleepTime: Float!
     "Why an ideal sleep's bedtime is earlier than usual"
     plan: SleepPlan
+    "An ideal sleep's ideal bedtime, when it's been moved by hand"
+    idealStartedAt: Date
+    "An ideal sleep's ideal wake-up, when it's been moved by hand"
+    idealEndedAt: Date
+    "Where an ideal sleep is slept, when it's not at home"
+    locationId: String
+    "Where an ideal sleep is slept, when it's an address that isn't a location"
+    address: String
   }
 
   "What has to be set off for in the morning after an ideal sleep"
@@ -1937,10 +1948,12 @@ export const typeDefs = gql`
     start: Date!
     travelSeconds: Float!
     getReadySeconds: Float!
-    "Where it is, when it's somewhere"
-    place: String
-    "Where the way there starts, when it's known"
-    origin: String
+    "The location it's at, when it's at one"
+    placeLocationId: String
+    "The address it's at, when that isn't a location's"
+    address: String
+    "The location the way there starts from: home, or where the night's slept. None when there's no way there, or it couldn't be planned, like from somewhere not on the map, and is guessed."
+    originLocationId: String
   }
 
   type Meal implements JournalEntry {
@@ -2095,6 +2108,8 @@ export const typeDefs = gql`
     boulderCircuits: [BoulderCircuit!]
     visitCount: Int
     mostRecentVisit: Date
+    "How many nights have been slept here, as edited by hand"
+    nightCount: Int
   }
 
   type BoulderCircuit {

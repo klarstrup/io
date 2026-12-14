@@ -7,6 +7,15 @@ import { v4 as uuid } from "uuid";
 import { authUser } from "../../auth";
 import { exercisesById } from "../../models/exercises";
 import { geocodeLocation } from "../../models/geocode.server";
+import {
+  timeAfterEvening,
+  timeToBedtime,
+  timeToMinutes,
+} from "../../models/idealSleep";
+import {
+  type SleepPlanEditData,
+  SleepPlanEdits,
+} from "../../models/idealSleep.server";
 import { type LocationData, toPoint } from "../../models/location";
 import { Locations } from "../../models/location.server";
 import type { ITodoScheduleWithExerciseProgram } from "../../models/user";
@@ -18,7 +27,12 @@ import {
 } from "../../models/workout.server";
 import type { DataSource, UserDataSource } from "../../sources/utils";
 import { notifyUserDataChanged } from "../../sources/utils.server";
-import { arrayFromAsyncIterable, omit, pick } from "../../utils";
+import {
+  arrayFromAsyncIterable,
+  DEFAULT_TIMEZONE,
+  omit,
+  pick,
+} from "../../utils";
 import { materializeIoWorkouts } from "../api/materialize_workouts/materializers";
 
 const emitIoUpdate = (userId: string) =>
@@ -323,4 +337,123 @@ export async function lookUpLocation(
   const found = await geocodeLocation(location);
 
   return found && pick(found, "latitude", "longitude", "label");
+}
+
+/** The midnight starting an evening's date, like 2026-12-14, in the user's time zone */
+function toEvening(evening: string, user: { timeZone?: string | null }) {
+  if (!/^\d{4}-\d{1,2}-\d{1,2}$/.test(evening)) {
+    throw new Error("Invalid evening");
+  }
+  return timeAfterEvening(evening, 0, user.timeZone || DEFAULT_TIMEZONE);
+}
+
+/** Updates a night's edit, which is only kept while it changes anything */
+async function updateSleepPlanEdit(
+  edit: { userId: string; evening: Date },
+  update: { $set?: Partial<SleepPlanEditData>; $unset?: Record<string, ""> },
+) {
+  const now = new Date();
+  await SleepPlanEdits.updateOne(
+    edit,
+    {
+      ...update,
+      $set: { ...update.$set, updatedAt: now },
+      $setOnInsert: { createdAt: now },
+    },
+    { upsert: true },
+  );
+  await SleepPlanEdits.deleteMany({
+    ...edit,
+    startedAt: { $exists: false },
+    endedAt: { $exists: false },
+    locationId: { $exists: false },
+    address: { $exists: false },
+  });
+}
+
+/**
+ * Edits when the night after an evening, like 2026-12-14, starts or ends, to
+ * a time of day, or back to the ideal time when there's no time. A start
+ * before noon is after midnight, and an end is the morning after.
+ */
+export async function editSleepPlanTime(
+  evening: string,
+  field: "startedAt" | "endedAt",
+  time: string | null,
+) {
+  const user = await authUser();
+  if (!user) throw new Error("Unauthorized");
+  if (field !== "startedAt" && field !== "endedAt") {
+    throw new Error("Invalid field");
+  }
+
+  const edit = { userId: user.id, evening: toEvening(evening, user) };
+  if (time === null) {
+    await updateSleepPlanEdit(edit, { $unset: { [field]: "" } });
+  } else {
+    const timeOfDay = timeToMinutes(time);
+    if (timeOfDay === undefined) throw new Error("Invalid time");
+    const minutes =
+      field === "startedAt"
+        ? timeToBedtime(time)!
+        : // The morning after
+          timeOfDay + 24 * 60;
+
+    await updateSleepPlanEdit(edit, {
+      $set: {
+        [field]: timeAfterEvening(
+          evening,
+          minutes,
+          user.timeZone || DEFAULT_TIMEZONE,
+        ),
+      },
+    });
+  }
+
+  emitIoUpdate(user.id);
+}
+
+/**
+ * Edits where the night after an evening, like 2026-12-14, is slept, at a
+ * location or an address that isn't one, or home again when it's neither
+ */
+export async function editSleepPlanLocation(
+  evening: string,
+  place: { locationId: string } | { address: string } | null,
+) {
+  const user = await authUser();
+  if (!user) throw new Error("Unauthorized");
+
+  const edit = { userId: user.id, evening: toEvening(evening, user) };
+  if (place === null) {
+    await updateSleepPlanEdit(edit, {
+      $unset: { locationId: "", address: "" },
+    });
+  } else if ("locationId" in place) {
+    if (
+      !ObjectId.isValid(place.locationId) ||
+      !(await Locations.findOne({
+        _id: new ObjectId(place.locationId),
+        userId: user.id,
+      }))
+    ) {
+      throw new Error("Invalid location");
+    }
+
+    await updateSleepPlanEdit(edit, {
+      $set: { locationId: place.locationId },
+      $unset: { address: "" },
+    });
+  } else {
+    if (typeof place.address !== "string" || !place.address.trim()) {
+      throw new Error("Invalid address");
+    }
+
+    await updateSleepPlanEdit(edit, {
+      $set: { address: place.address.trim() },
+      $unset: { locationId: "" },
+    });
+  }
+
+  emitIoUpdate(user.id);
 }

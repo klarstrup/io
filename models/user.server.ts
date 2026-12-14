@@ -19,7 +19,6 @@ import type {
   GQJournalEntryUnion,
   GQMeal,
   GQNextSet,
-  GQSleep,
   GQTodo,
   GQWorkout,
   GQWorkoutExercise,
@@ -45,18 +44,12 @@ import {
   SteamUserAchievements,
 } from "../sources/steam.server";
 import { DataSource } from "../sources/utils";
-import { getUserWithingsSleepSummarySeriesBetween } from "../sources/withings.server";
 import {
-  DEFAULT_TIMEZONE,
   endOfDayButItRespectsDayStartHour,
   rangeToQuery,
   unique,
 } from "../utils";
-import { getSleepSchedule, withIdealSleeps } from "./idealSleep";
-import {
-  getUserFallAsleepSeconds,
-  getUserMorningPlans,
-} from "./idealSleep.server";
+import { getUserSleepsBetween } from "./idealSleep.server";
 import { type ProxyCollection, proxyCollection } from "../utils.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
@@ -255,32 +248,8 @@ export const getUserJournalEntries = async (
         hasPreviousPage = true;
         hasNextPage = true; // The ideal sleeps of the nights to come
         promises.push(
-          Promise.all([
-            Array.fromAsync(
-              getUserWithingsSleepSummarySeriesBetween(user, interval),
-              (sleep) =>
-                ({
-                  ...sleep,
-                  deviceId: sleep.hash_deviceid,
-                  id: String(sleep.id),
-                  totalSleepTime: sleep.data.total_sleep_time,
-                  __typename: "Sleep",
-                }) satisfies GQSleep,
-            ),
-            getUserMorningPlans(user, interval, now),
-            getUserFallAsleepSeconds(user),
-          ]).then(([sleeps, mornings, fallAsleepSeconds]) =>
-            entries.push(
-              ...withIdealSleeps(
-                sleeps,
-                interval,
-                user.timeZone || DEFAULT_TIMEZONE,
-                now,
-                mornings,
-                getSleepSchedule(user),
-                fallAsleepSeconds,
-              ),
-            ),
+          getUserSleepsBetween(user, interval, now).then((sleeps) =>
+            entries.push(...sleeps),
           ),
         );
         break;

@@ -1,4 +1,5 @@
 import { type Interval, isEqual, isWithinInterval, max } from "date-fns";
+import { isIdealSleep } from "../../models/idealSleep";
 import {
   findLocationAtAddress,
   isOnlineMeetingLocation,
@@ -286,6 +287,23 @@ export const getLocationFromJournalEntry = (
     }
 
     return { id: entry.locationId, name: entry.locationId };
+  }
+  if (entry.__typename === "Sleep" && isIdealSleep(entry)) {
+    // Where it's said to be slept, like an event's address, at home otherwise
+    if (entry.address) {
+      return (
+        findLocationAtAddress(locations, entry.address) ?? {
+          id: entry.address,
+          name: entry.address,
+        }
+      );
+    }
+    return (
+      (entry.locationId &&
+        locations.find((location) => location.id === entry.locationId)) ||
+      locations.find((location) => location.name.toLowerCase() === "home") ||
+      null
+    );
   }
   if (
     entry.__typename === "Sleep" &&

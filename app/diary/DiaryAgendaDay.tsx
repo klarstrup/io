@@ -117,6 +117,7 @@ export const UserLocationsDocument = graphql(`
         knownAddresses
         latitude
         longitude
+        nightCount
         boulderCircuits {
           id
           holdColor
@@ -198,13 +199,18 @@ export const UserJournalEntriesDocument = graphql(`
             endedAt
             totalSleepTime
             deviceId
+            idealStartedAt
+            idealEndedAt
+            locationId
+            address
             plan {
               summary
               start
               travelSeconds
               getReadySeconds
-              place
-              origin
+              placeLocationId
+              address
+              originLocationId
             }
           }
           ... on NextSet {

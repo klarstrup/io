@@ -1,17 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import type { GQSleep } from "../graphql.generated/graphql";
+import { getLocationFromJournalEntry } from "../app/diary/diaryUtils";
+import type { GQLocation } from "../graphql.generated/graphql";
 import {
   bedtimeToTime,
   defaultSleepSchedule,
-  getEarliestDeparture,
   getIdealSleepsBetween,
   getMorningCommitments,
   getSleepPlanNote,
   getTypicalFallAsleepSeconds,
   isIdealSleep,
   parseSleepSchedule,
+  timeAfterEvening,
   timeToBedtime,
-  withIdealSleeps,
+  timeToMinutes,
 } from "../models/idealSleep";
 
 const timeZone = "Europe/Copenhagen";
@@ -74,35 +75,6 @@ describe("getIdealSleepsBetween", () => {
         ),
       ),
     ).toEqual([mondayNight]);
-  });
-});
-
-describe("withIdealSleeps", () => {
-  test("leaves out the ideal night once a real sleep that night is in", () => {
-    const realSleep: GQSleep = {
-      __typename: "Sleep",
-      id: "123",
-      deviceId: "device",
-      startedAt: new Date("2026-12-13T23:50+01:00"),
-      endedAt: new Date("2026-12-14T06:40+01:00"),
-      totalSleepTime: 6 * 60 * 60,
-    };
-
-    const sleeps = withIdealSleeps(
-      [realSleep],
-      {
-        start: new Date("2026-12-14T05:00+01:00"),
-        end: new Date("2026-12-15T05:00+01:00"),
-      },
-      timeZone,
-      new Date("2026-12-14T06:50+01:00"),
-    );
-
-    expect(sleeps[0]).toBe(realSleep);
-    expect(starts(sleeps.slice(1))).toEqual([
-      new Date("2026-12-15T01:00+01:00").toISOString(),
-    ]);
-    expect(isIdealSleep(realSleep)).toBe(false);
   });
 });
 
@@ -194,40 +166,6 @@ describe("the next morning", () => {
     ).toEqual(["At the office", "Standup", "Review"]);
     expect(getMorningCommitments<{ start: Date }>([], morning)).toEqual([]);
   });
-
-  test("plans for the commitment that has to be left for first", () => {
-    const at = (summary: string, start: string, travelSeconds: number) => ({
-      summary,
-      start: new Date(start),
-      travelSeconds,
-    });
-
-    // The same time online and at the office: off to the office
-    expect(
-      getEarliestDeparture([
-        at("Online standup", "2026-12-15T09:30+01:00", 0),
-        at("At the office", "2026-12-15T09:30+01:00", 34 * 60),
-      ])?.summary,
-    ).toBe("At the office");
-    // An early call at home is still the first thing
-    expect(
-      getEarliestDeparture([
-        at("Early call", "2026-12-15T08:00+01:00", 0),
-        at("At the office", "2026-12-15T09:30+01:00", 34 * 60),
-      ])?.summary,
-    ).toBe("Early call");
-    // As early either way: the one that's somewhere says more
-    expect(
-      getEarliestDeparture([
-        at("Online standup", "2026-12-15T09:30+01:00", 0),
-        {
-          ...at("Working from home", "2026-12-15T09:30+01:00", 0),
-          place: "Home",
-        },
-      ])?.summary,
-    ).toBe("Working from home");
-    expect(getEarliestDeparture([])).toBeUndefined();
-  });
 });
 
 describe("the sleep schedule", () => {
@@ -317,16 +255,21 @@ describe("getSleepPlanNote", () => {
     start: new Date("2026-12-15T09:30+01:00"),
     getReadySeconds: 45 * 60,
   };
+  const locations = [
+    { id: "home", name: "Home" },
+    { id: "office", name: "Proprty.ai Office" },
+  ];
 
   test("says where to be by when, and how far from where", () => {
     expect(
       getSleepPlanNote(
         {
           ...plan,
-          place: "Proprty.ai Office",
-          origin: "Home",
+          placeLocationId: "office",
+          originLocationId: "home",
           travelSeconds: 34 * 60,
         },
+        locations,
         timeZone,
       ),
     ).toBe("to be at Proprty.ai Office by 09.30, 34 min away from Home");
@@ -335,16 +278,27 @@ describe("getSleepPlanNote", () => {
   test("names the event, like remote work, when it's where the day starts", () => {
     expect(
       getSleepPlanNote(
-        { ...plan, place: "Home", origin: "Home", travelSeconds: 0 },
+        {
+          ...plan,
+          placeLocationId: "home",
+          originLocationId: "home",
+          travelSeconds: 0,
+        },
+        locations,
         timeZone,
       ),
     ).toBe("for Standup at 09.30");
   });
 
-  test("marks a guessed way there, from a place that isn't on the map", () => {
+  test("marks a guessed way there, to an address that isn't a location", () => {
     expect(
       getSleepPlanNote(
-        { ...plan, place: "Some Clinic", origin: null, travelSeconds: 30 * 60 },
+        {
+          ...plan,
+          address: "Some Clinic, Klinikvej 1, 2100 København",
+          travelSeconds: 30 * 60,
+        },
+        locations,
         timeZone,
       ),
     ).toBe("to be at Some Clinic by 09.30, ~30 min away");
@@ -352,10 +306,7 @@ describe("getSleepPlanNote", () => {
 
   test("names the event when it isn't anywhere, like an online meeting", () => {
     expect(
-      getSleepPlanNote(
-        { ...plan, place: null, origin: null, travelSeconds: 0 },
-        timeZone,
-      ),
+      getSleepPlanNote({ ...plan, travelSeconds: 0 }, locations, timeZone),
     ).toBe("for Standup at 09.30");
   });
 });
@@ -414,5 +365,176 @@ describe("falling asleep", () => {
     expect(getTypicalFallAsleepSeconds([600, 1200])).toBe(900);
     // Without any nights to go by
     expect(getTypicalFallAsleepSeconds([])).toBe(15 * 60);
+  });
+});
+
+describe("a night edited by hand", () => {
+  const night = {
+    start: new Date("2026-12-14T05:00+01:00"),
+    end: new Date("2026-12-15T05:00+01:00"),
+  };
+  const now = new Date("2026-12-14T12:00+01:00");
+  // Up at 7:00 for it, so to bed at 22:40, falling asleep for 20 minutes
+  const standup = new Map([
+    [
+      "2026-12-14",
+      {
+        summary: "Standup",
+        start: new Date("2026-12-15T08:00+01:00"),
+        travelSeconds: 0,
+      },
+    ],
+  ]);
+  const edited = (times: { startedAt?: string; endedAt?: string }) =>
+    getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      standup,
+      defaultSleepSchedule,
+      20 * 60,
+      new Map([
+        [
+          "2026-12-14",
+          {
+            startedAt: times.startedAt ? new Date(times.startedAt) : undefined,
+            endedAt: times.endedAt ? new Date(times.endedAt) : undefined,
+          },
+        ],
+      ]),
+    )[0];
+
+  test("starts when it was edited to, whatever the morning", () => {
+    const sleep = edited({ startedAt: "2026-12-14T23:00+01:00" });
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T23:00+01:00"));
+    // Having fallen asleep and slept
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T07:20+01:00"));
+    expect(sleep?.plan).toBeUndefined();
+    expect(sleep?.idealStartedAt).toEqual(new Date("2026-12-14T22:40+01:00"));
+    expect(sleep?.idealEndedAt).toBeUndefined();
+  });
+
+  test("ends when it was edited to, going to bed for that instead of the morning", () => {
+    const sleep = edited({ endedAt: "2026-12-15T09:00+01:00" });
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-15T00:40+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T09:00+01:00"));
+    expect(sleep?.plan).toBeUndefined();
+    expect(sleep?.idealStartedAt).toBeUndefined();
+    expect(sleep?.idealEndedAt).toEqual(new Date("2026-12-15T07:00+01:00"));
+  });
+
+  test("a later wake-up doesn't make bedtime later than usual", () => {
+    const sleep = edited({ endedAt: "2026-12-15T11:00+01:00" });
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-15T01:00+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T11:00+01:00"));
+  });
+
+  test("edited at both ends, it's as long as that leaves", () => {
+    const sleep = edited({
+      startedAt: "2026-12-14T23:30+01:00",
+      endedAt: "2026-12-15T07:00+01:00",
+    });
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T23:30+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T07:00+01:00"));
+    // 7½ hours in bed, 20 minutes of it falling asleep
+    expect(sleep?.totalSleepTime).toBe(7 * 60 * 60 + 10 * 60);
+  });
+
+  test("slept elsewhere, it says where, and still what for", () => {
+    const [sleep] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      standup,
+      defaultSleepSchedule,
+      20 * 60,
+      new Map([["2026-12-14", { locationId: "mums", address: "Mumvej 2" }]]),
+    );
+
+    expect(sleep?.locationId).toBe("mums");
+    expect(sleep?.address).toBe("Mumvej 2");
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T22:40+01:00"));
+    expect(sleep?.plan?.summary).toBe("Standup");
+    expect(sleep?.idealStartedAt).toBeUndefined();
+  });
+
+  test("the others are left as they were", () => {
+    const [sleep] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      undefined,
+      defaultSleepSchedule,
+      0,
+      new Map([
+        ["2026-12-13", { startedAt: new Date("2026-12-13T23:00+01:00") }],
+      ]),
+    );
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-15T01:00+01:00"));
+    expect(sleep?.idealStartedAt).toBeUndefined();
+    expect(sleep?.totalSleepTime).toBe(8 * 60 * 60);
+  });
+
+  test("a time is after its evening", () => {
+    expect(timeAfterEvening("2026-12-14", 25 * 60, timeZone)).toEqual(
+      new Date("2026-12-15T01:00+01:00"),
+    );
+    expect(timeAfterEvening("2026-12-14", 23 * 60, timeZone)).toEqual(
+      new Date("2026-12-14T23:00+01:00"),
+    );
+    expect(timeToMinutes("07:30")).toBe(7 * 60 + 30);
+    expect(timeToMinutes("7:30")).toBeUndefined();
+  });
+});
+
+describe("where an ideal night is slept, for the diary's location changes", () => {
+  const locations = [
+    { id: "home", name: "Home" },
+    { id: "mums", name: "Mum's" },
+  ] as GQLocation[];
+  const [sleep] = getIdealSleepsBetween(
+    {
+      start: new Date("2026-12-14T05:00+01:00"),
+      end: new Date("2026-12-15T05:00+01:00"),
+    },
+    timeZone,
+    new Date("2026-12-14T12:00+01:00"),
+  );
+
+  test("at home, unless said otherwise", () => {
+    expect(getLocationFromJournalEntry(locations, sleep!)).toMatchObject({
+      name: "Home",
+    });
+  });
+
+  test("where it's said to be", () => {
+    expect(
+      getLocationFromJournalEntry(locations, { ...sleep!, locationId: "mums" }),
+    ).toMatchObject({ name: "Mum's" });
+  });
+
+  test("at an address, as a location when it's one of its addresses", () => {
+    expect(
+      getLocationFromJournalEntry(
+        [
+          { id: "cabin", name: "Cabin", knownAddresses: ["Skoven 9"] },
+        ] as GQLocation[],
+        { ...sleep!, address: "Skoven 9, 3000 Helsingør" },
+      ),
+    ).toMatchObject({ name: "Cabin" });
+    expect(
+      getLocationFromJournalEntry(locations, {
+        ...sleep!,
+        address: "Hotel Nord, Strandvej 1",
+      }),
+    ).toEqual({
+      id: "Hotel Nord, Strandvej 1",
+      name: "Hotel Nord, Strandvej 1",
+    });
   });
 });

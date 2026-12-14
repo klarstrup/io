@@ -58,6 +58,7 @@ import {
   isSeparatedEnd,
   omitSeparatedEnd,
   type JournalEntry,
+  type LocationChange,
 } from "./diaryUtils";
 import gloryMaskPng from "./glory-mask.png";
 import gloryPng from "./glory.png";
@@ -246,6 +247,10 @@ export function DiaryAgendaDayDayContents({
             principalDate={principalDate}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             hasSeparatedEnd={!isSeparatedEnd(sleep)}
+            dayLocationChanges={dayJournalEntries.filter(
+              (entry): entry is LocationChange =>
+                entry.__typename === "LocationChange",
+            )}
           />,
         );
       } else if (journalEntry.__typename === "Event") {
