@@ -333,7 +333,6 @@ export function DiaryAgendaDayDueSet({
                 <button
                   type="button"
                   onClick={(e) => {
-                    console.log({ e });
                     e.preventDefault();
                     const select = e.currentTarget.querySelector(
                       "select",
@@ -415,57 +414,48 @@ export function DiaryAgendaDayDueSet({
                   "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                 }
               />
-            </div>
-            {dueSet.exerciseSchedule.snoozedUntil &&
-              dueSet.exerciseSchedule.snoozedUntil > now && (
-                <div className="w-full text-center text-sm text-black/60">
-                  <small>
-                    Snoozed until{" "}
-                    {dueSet.exerciseSchedule.snoozedUntil.toLocaleDateString(
-                      undefined,
-                      { month: "short", day: "numeric" },
-                    )}
-                  </small>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void unsnoozeExerciseSchedule({
-                        variables: {
-                          input: {
-                            exerciseScheduleId: dueSet.exerciseSchedule.id,
-                          },
+              {dueSet.exerciseSchedule.snoozedUntil &&
+              dueSet.exerciseSchedule.snoozedUntil > now ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void unsnoozeExerciseSchedule({
+                      variables: {
+                        input: {
+                          exerciseScheduleId: dueSet.exerciseSchedule.id,
                         },
-                        optimisticResponse: {
-                          unsnoozeExerciseSchedule: {
-                            __typename: "UnsnoozeExerciseSchedulePayload",
-                            exerciseSchedule: {
-                              ...dueSet.exerciseSchedule,
-                              snoozedUntil: null,
-                              // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
-                              nextSet: {
-                                ...omitUndefined(dueSet),
-                                dueOn: addDurationToDate(
-                                  (dueSet?.lastWorkedOutAt &&
-                                  isUTCMidnight(dueSet.lastWorkedOutAt)
-                                    ? addHours(
-                                        dueSet.lastWorkedOutAt,
-                                        dayStartHour,
-                                      )
-                                    : dueSet.lastWorkedOutAt) || epoch,
-                                  dueSet.exerciseSchedule.frequency,
-                                ),
-                              },
+                      },
+                      optimisticResponse: {
+                        unsnoozeExerciseSchedule: {
+                          __typename: "UnsnoozeExerciseSchedulePayload",
+                          exerciseSchedule: {
+                            ...dueSet.exerciseSchedule,
+                            snoozedUntil: null,
+                            // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
+                            nextSet: {
+                              ...omitUndefined(dueSet),
+                              dueOn: addDurationToDate(
+                                (dueSet?.lastWorkedOutAt &&
+                                isUTCMidnight(dueSet.lastWorkedOutAt)
+                                  ? addHours(
+                                      dueSet.lastWorkedOutAt,
+                                      dayStartHour,
+                                    )
+                                  : dueSet.lastWorkedOutAt) || epoch,
+                                dueSet.exerciseSchedule.frequency,
+                              ),
                             },
                           },
                         },
-                      })
-                    }
-                    className="ml-2 cursor-pointer rounded-xl bg-red-500/80 px-2 py-0.5 leading-none font-semibold text-white"
-                  >
-                    Unsnooze
-                  </button>
-                </div>
-              )}
+                      },
+                    })
+                  }
+                  className="text-md cursor-pointer rounded-xl bg-red-500/80 px-2 py-1 leading-none font-semibold text-white"
+                >
+                  Unsnooze
+                </button>
+              ) : null}
+            </div>
             {locations?.length ? (
               <label className="flex items-center justify-center gap-1 text-sm text-black/60">
                 Done at
