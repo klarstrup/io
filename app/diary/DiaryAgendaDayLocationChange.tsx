@@ -78,6 +78,58 @@ function AddLocationForm({
   );
 }
 
+/**
+ * Where a location change goes: a saved location, linked to, or an address,
+ * to name as a location
+ */
+export function LocationChangePlace({
+  locationId,
+  location,
+}: {
+  locationId: string | null;
+  location: string;
+}) {
+  const [isAdding, setIsAdding] = useState(false);
+
+  return (
+    <>
+      {locationId ? (
+        <Link prefetch={false} href={`/diary/locations/${locationId}`}>
+          📍
+        </Link>
+      ) : (
+        <button
+          type="button"
+          title="Add location"
+          className="cursor-pointer"
+          style={{ letterSpacing: 0, wordSpacing: 0 }}
+          onClick={() => setIsAdding(!isAdding)}
+        >
+          <span
+            style={{
+              textShadow:
+                "0 0 4px limegreen,0 0 4px limegreen,0 0 4px limegreen",
+            }}
+          >
+            ➕
+          </span>
+          <span style={{ marginLeft: "-1em" }}>📍</span>
+        </button>
+      )}
+      {isAdding ? (
+        <AddLocationForm
+          address={location}
+          onDismiss={() => setIsAdding(false)}
+        />
+      ) : (
+        location
+          .replace(/\d\d\d\d (.+), Denmark/g, "$1")
+          .replace(/(.+)\(.+\)/, "$1")
+      )}
+    </>
+  );
+}
+
 export function DiaryAgendaDayLocationChange({
   locationChange,
   cotemporalityOfSurroundingEvent,
@@ -91,7 +143,6 @@ export function DiaryAgendaDayLocationChange({
   timeZone: string;
   now: Date;
 }) {
-  const [isAdding, setIsAdding] = useState(false);
   const location = useQuery(
     UserLocationsDocumentDocument,
   ).data?.user?.locations?.find(({ id }) => id === locationChange.locationId);
@@ -109,42 +160,10 @@ export function DiaryAgendaDayLocationChange({
         className="flex w-full items-center justify-center gap-1 text-xs leading-none font-medium text-stone-600 [font-variant:small-caps]"
         title={locationChange.location}
       >
-        {locationChange.locationId ? (
-          <Link
-            prefetch={false}
-            href={`/diary/locations/${locationChange.locationId}`}
-          >
-            📍
-          </Link>
-        ) : (
-          <button
-            type="button"
-            title="Add location"
-            className="cursor-pointer"
-            style={{ letterSpacing: 0, wordSpacing: 0 }}
-            onClick={() => setIsAdding(!isAdding)}
-          >
-            <span
-              style={{
-                textShadow:
-                  "0 0 4px limegreen,0 0 4px limegreen,0 0 4px limegreen",
-              }}
-            >
-              ➕
-            </span>
-            <span style={{ marginLeft: "-1em" }}>📍</span>
-          </button>
-        )}
-        {isAdding ? (
-          <AddLocationForm
-            address={locationChange.location}
-            onDismiss={() => setIsAdding(false)}
-          />
-        ) : (
-          locationChange.location
-            .replace(/\d\d\d\d (.+), Denmark/g, "$1")
-            .replace(/(.+)\(.+\)/, "$1")
-        )}
+        <LocationChangePlace
+          locationId={locationChange.locationId}
+          location={locationChange.location}
+        />
         <DiaryAgendaDayLocationChangeWeather
           date={locationChange.end}
           geohash={

@@ -275,6 +275,37 @@ export const isEventEntireDay = (
   dayRange: { start: Date; end: Date },
 ): boolean => event.start <= dayRange.start && event.end >= dayRange.end;
 
+/** A station's name without what kind of station it is, as "Nørreport" */
+export const getStationName = (name: string) =>
+  name
+    .replace("(Metro)", "")
+    .replace(/\(.+\)/, "")
+    .trim()
+    .replace(/st\.$/gi, "")
+    .trim();
+
+/** Meters between two points, flat, which is close enough within a city */
+export const getMetersBetween = (
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number },
+) =>
+  6_371_000 *
+  (Math.PI / 180) *
+  Math.hypot(
+    (b.longitude - a.longitude) *
+      Math.cos(((a.latitude + b.latitude) / 2) * (Math.PI / 180)),
+    b.latitude - a.latitude,
+  );
+
+/**
+ * Where a trip goes from and to, as the diary works it out from where it was
+ * before and where it is next, null when that's too far from the station
+ */
+export interface TripPlaces {
+  fromLocation?: { id: string; name: string } | null;
+  toLocation?: { id: string; name: string } | null;
+}
+
 export const getLocationFromJournalEntry = (
   locations: GQLocation[],
   entry: JournalEntry,

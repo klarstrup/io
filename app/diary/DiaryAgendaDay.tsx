@@ -63,8 +63,11 @@ import { TodoSortableContext } from "./TodoDroppable";
 import {
   getJournalEntryPrincipalDate,
   getLocationFromJournalEntry,
+  getMetersBetween,
+  getStationName,
   isEventEntireDay,
   isSeparatedEnd,
+  type TripPlaces,
   isVisuallyIdenticalEvent,
   LocationChange,
   REFRESH_DIARY_EVENT,
@@ -285,6 +288,10 @@ export const UserJournalEntriesDocument = graphql(`
               end
               from
               to
+              fromLatitude
+              fromLongitude
+              toLatitude
+              toLongitude
               mode
               badgeColor
               badgeTextColor
@@ -454,6 +461,73 @@ const insertLocationChanges = (
 
   for (let i = 0; i < dayJournalEntries.length; i++) {
     const entry = dayJournalEntries[i]!;
+    // A trip is the change of location itself, from where it was before to
+    // where it is next, if that's a saved location near enough the station to
+    // have walked, and otherwise from and to the stations
+    if (entry.__typename === "Trip") {
+      const firstLeg = entry.legs[0];
+      const lastLeg = entry.legs.at(-1);
+      const isNearStation = (
+        location: Location,
+        latitude: number,
+        longitude: number,
+      ) => {
+        if (!location) return false;
+        const saved = userLocations.find(({ id }) => id === location.id);
+        // Only an address, which could be anywhere, like in another city
+        // reached some other way after the trip. Saving it finds where it is.
+        if (saved?.latitude == null || saved.longitude == null) return false;
+        return (
+          getMetersBetween(
+            { latitude: saved.latitude, longitude: saved.longitude },
+            { latitude, longitude },
+          ) <= 2000
+        );
+      };
+      let nextLocation: Location = null;
+      for (const nextEntry of dayJournalEntries.slice(i + 1)) {
+        if (nextEntry.__typename === "Trip") {
+          if (nextEntry.id === entry.id) continue;
+          // Gone on from the station it got to
+          break;
+        }
+        if (
+          isSeparatedEnd(nextEntry) ||
+          nextEntry.__typename === "Meal" ||
+          (nextEntry.__typename === "Event" &&
+            isEventEntireDay(nextEntry, dayRange))
+        ) {
+          continue;
+        }
+        nextLocation = getLocationFromJournalEntry(userLocations, nextEntry);
+        if (nextLocation) break;
+      }
+      const trip: typeof entry & TripPlaces = {
+        ...entry,
+        fromLocation:
+          firstLeg &&
+          isNearStation(
+            lastLocation,
+            firstLeg.fromLatitude,
+            firstLeg.fromLongitude,
+          )
+            ? lastLocation
+            : null,
+        toLocation:
+          lastLeg &&
+          isNearStation(nextLocation, lastLeg.toLatitude, lastLeg.toLongitude)
+            ? nextLocation
+            : null,
+      };
+      dayJournalEntriesIncludingLocationChanges.push(trip);
+      if (lastLeg) {
+        lastLocation = trip.toLocation ?? {
+          id: getStationName(lastLeg.to),
+          name: getStationName(lastLeg.to),
+        };
+      }
+      continue;
+    }
     let previousEntry = dayJournalEntries[i - 1];
     if (
       previousEntry &&

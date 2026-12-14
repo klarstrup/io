@@ -2142,6 +2142,12 @@ export const typeDefs = gql`
     end: Date!
     from: String!
     to: String!
+    "Where the station it starts from is"
+    fromLatitude: Float!
+    fromLongitude: Float!
+    "Where the station it ends at is"
+    toLatitude: Float!
+    toLongitude: Float!
     mode: String!
     badgeColor: String!
     badgeTextColor: String!

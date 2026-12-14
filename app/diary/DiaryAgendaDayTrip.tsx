@@ -1,17 +1,17 @@
-import {
-  faBus,
-  faSubway,
-  faTrain,
-  faTrainTram,
-} from "@fortawesome/free-solid-svg-icons";
-import { faRoad } from "@fortawesome/free-solid-svg-icons/faRoad";
 import { useRouter } from "next/navigation";
 import { twMerge } from "tailwind-merge";
-import { GQTrip } from "../../graphql.generated/graphql";
+import type { GQTrip } from "../../graphql.generated/graphql";
 import { useCurrentTime, useEvent } from "../../hooks";
-import { cotemporality } from "../../utils";
+import { cotemporality, encodeGeohash } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
-import { getJournalEntryPrincipalDate, isSeparatedEnd } from "./diaryUtils";
+import { LocationChangePlace } from "./DiaryAgendaDayLocationChange";
+import { DiaryAgendaDayLocationChangeWeather } from "./DiaryAgendaDayLocationChangeWeather";
+import {
+  getJournalEntryPrincipalDate,
+  getStationName,
+  isSeparatedEnd,
+  type TripPlaces,
+} from "./diaryUtils";
 
 export function DiaryAgendaDayTrip({
   className,
@@ -21,33 +21,25 @@ export function DiaryAgendaDayTrip({
   timeZone,
 }: {
   className?: string;
-  trip: GQTrip;
+  trip: GQTrip & TripPlaces;
   cotemporalityOfSurroundingEvent?: ReturnType<typeof cotemporality> | null;
   isEntryWithSeparatedEnd: boolean;
   timeZone: string;
 }) {
   const now = useCurrentTime();
   const router = useRouter();
-  const fromText = trip.legs[0]?.from
-    .replace("(Metro)", "")
-    .replace(/\(.+\)/, "")
-    .trim()
-    .replace(/st\.$/gi, "")
-    .trim();
-  const fromParanthetical = trip.legs[0]?.from
-    .replace("(Metro)", "")
-    .match(/\((.+)\)/)?.[1]
-    ?.trim();
-  const toText = trip.legs[trip.legs.length - 1]?.to
-    .replace("(Metro)", "")
-    .replace(/\(.+\)/, "")
-    .trim()
-    .replace(/st\.$/gi, "")
-    .trim();
-  const toParanthetical = trip.legs[trip.legs.length - 1]?.to
-    .replace("(Metro)", "")
-    .match(/\((.+)\)/)?.[1]
-    ?.trim();
+  const firstLeg = trip.legs[0];
+  const lastLeg = trip.legs.at(-1);
+  const isEndOfTrip = isSeparatedEnd(trip);
+  const formatTime = (date: Date) =>
+    date.toLocaleTimeString("en-DK", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone,
+    });
+  const tripCotemporality = cotemporality(trip, now);
+  // Its start and end are apart, with what happens during it between them
+  const isSplit = isEndOfTrip || isEntryWithSeparatedEnd;
 
   const handleOnClick = useEvent(() => {
     router.push(`/diary/entries/${trip.__typename}:${trip.id}`);
@@ -62,73 +54,97 @@ export function DiaryAgendaDayTrip({
       }
       userTimeZone={timeZone}
       entry={trip}
-      icon={
-        // if all legs have the same mode use a specific icon for that mode
-        trip.legs.every(
-          (leg) =>
-            leg.mode === "BUS" || leg.mode === "A_BUS" || leg.mode === "S_BUS",
-        )
-          ? faBus
-          : trip.legs.every(
-                (leg) =>
-                  leg.mode === "S_TRAIN" ||
-                  leg.mode === "LIGHT_RAIL_COPENHAGEN",
-              )
-            ? faTrainTram
-            : trip.legs.every((leg) => leg.mode === "METRO")
-              ? faSubway
-              : trip.legs.every(
-                    (leg) =>
-                      leg.mode === "REGIONAL_TRAIN" ||
-                      leg.mode === "INTERCITY" ||
-                      leg.mode === "INTERCITY_LYN",
-                  )
-                ? faTrain
-                : faRoad
-      }
-      cotemporality={cotemporality(trip, now)}
+      cotemporality={tripCotemporality}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
-      className={twMerge("cursor-pointer text-sm", className)}
-      iconClassName="w-10 text-[0.666rem]"
+      className={twMerge("cursor-pointer", className)}
       isEntryWithSeparatedEnd={isEntryWithSeparatedEnd}
       onClick={handleOnClick}
     >
-      <div className="flex flex-row flex-wrap items-center justify-start gap-1">
-        <div className="flex flex-col font-mono text-[0.666rem] text-gray-500 uppercase">
-          <span>{fromText}</span>
-          {fromParanthetical && "" ? (
-            <span className="-mt-1 text-[0.555rem] text-gray-400">
-              {fromParanthetical}
-            </span>
-          ) : null}
-        </div>
-        <div className="-mt-0.5 flex gap-0.5">
-          {trip.legs.map((leg, index) => (
-            <div
-              // eslint-disable-next-line @eslint-react/no-array-index-key
-              key={index}
-              className={
-                "flex min-h-3 min-w-3 items-center justify-center rounded-sm px-0.5 text-[0.555rem] leading-0 font-bold text-gray-500 " +
-                (fromParanthetical && toParanthetical && "" ? "-mt-2.5" : "")
-              }
-              style={{
-                color: leg.badgeTextColor,
-                backgroundColor: leg.badgeColor,
-              }}
-            >
-              {leg.badgeText}
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col font-mono text-[0.666rem] text-gray-500 uppercase">
-          <span>{toText}</span>
-          {toParanthetical && "" ? (
-            <span className="-mt-1 text-[0.555rem] text-gray-400">
-              {toParanthetical}
-            </span>
-          ) : null}
-        </div>
-      </div>
+      {/* A change of location, as by the trip: its start, then where it
+          goes after what happens during it, if anything. Where it starts is
+          where it was already, unless that's not known */}
+      {/* The bracket around what happens during it reaches across to it */}
+      {isSplit ? (
+        <span
+          className={twMerge(
+            "mr-1 ml-1.5 h-0 flex-1 self-center border-t-2",
+            // On the corner's line, which starts at the middle going down,
+            // or ends there coming up
+            isEndOfTrip ? "-translate-y-px" : "translate-y-px",
+            tripCotemporality === "past"
+              ? "border-green-400"
+              : tripCotemporality === "current"
+                ? "border-[#EDAB00]"
+                : "border-gray-500",
+          )}
+        />
+      ) : null}
+      <center
+        className={twMerge(
+          "flex w-full flex-wrap items-center justify-center gap-1 text-xs leading-none font-medium text-stone-600 [font-variant:small-caps]",
+          isSplit && "w-auto",
+        )}
+        // Each leg on its own line, like "F · 08.12 Nørrebro → 08.18 Nørreport"
+        title={trip.legs
+          .map(
+            (leg) =>
+              `${leg.badgeText} · ${formatTime(leg.start)} ${getStationName(leg.from)} → ${formatTime(leg.end)} ${getStationName(leg.to)}`,
+          )
+          .join("\n")}
+      >
+        {!isEndOfTrip && !trip.fromLocation && firstLeg ? (
+          <span>{getStationName(firstLeg.from)}</span>
+        ) : null}
+        {!isEndOfTrip
+          ? trip.legs.map((leg, index) => (
+              <span
+                // eslint-disable-next-line @eslint-react/no-array-index-key
+                key={index}
+                className="flex min-h-3 min-w-3 items-center justify-center rounded-sm px-0.5 text-[0.555rem] leading-0 font-bold text-gray-500 [font-variant:normal]"
+                style={{
+                  color: leg.badgeTextColor,
+                  backgroundColor: leg.badgeColor,
+                }}
+              >
+                {leg.badgeText}
+              </span>
+            ))
+          : null}
+        {(isEndOfTrip || !isEntryWithSeparatedEnd) && lastLeg ? (
+          <>
+            {trip.toLocation ? (
+              // Its link and naming, not the trip's
+              <span
+                className="contents"
+                onClick={(e) => {
+                  e.stopPropagation();
+                }}
+              >
+                <LocationChangePlace
+                  locationId={
+                    trip.toLocation.id !== trip.toLocation.name
+                      ? trip.toLocation.id
+                      : null
+                  }
+                  location={trip.toLocation.name}
+                />
+              </span>
+            ) : (
+              <span>📍 {getStationName(lastLeg.to)}</span>
+            )}
+            <DiaryAgendaDayLocationChangeWeather
+              date={lastLeg.end}
+              geohash={encodeGeohash(
+                lastLeg.toLatitude,
+                lastLeg.toLongitude,
+                6,
+              )}
+              now={now}
+            />
+          </>
+        ) : null}
+      </center>
+      {isSplit ? <span className="flex-1" /> : null}
     </DiaryAgendaDayEntry>
   );
 }
