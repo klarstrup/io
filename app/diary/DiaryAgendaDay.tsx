@@ -1247,7 +1247,12 @@ export function DiaryAgendaDay({
         };
       });
     };
+    // Only a change of width lays the days out differently: the address bar
+    // and keyboard on a phone change the height, and nothing moves for them
+    let width = window.innerWidth;
     const restore = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
       cancelAnimationFrame(frame);
       isRestoring = true;
       // After the scrolling it does has been heard of
