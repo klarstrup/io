@@ -35,6 +35,47 @@ import {
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { getJournalEntryPrincipalDate, isSeparatedEnd } from "./diaryUtils";
 
+/** The icon of an event, by what its summary says it is */
+export const getEventIcon = (
+  event: Pick<GQEvent, "summary" | "transparency">,
+  isPassed: boolean,
+) =>
+  event.summary?.toLowerCase()?.includes("birthday")
+    ? faBirthdayCake
+    : event.summary?.toLowerCase()?.includes("tandrensning") ||
+        event.summary?.toLowerCase()?.includes("tandlæge")
+      ? faTooth
+      : event.summary?.toLowerCase()?.includes("food") ||
+          event.summary?.toLowerCase()?.includes("meal") ||
+          event.summary?.toLowerCase()?.includes("dinner") ||
+          event.summary?.toLowerCase()?.includes("lunch") ||
+          event.summary?.toLowerCase()?.includes("breakfast")
+        ? faUtensils
+        : event.summary?.toLowerCase()?.includes("kata") ||
+            event.summary?.toLowerCase()?.includes("karate") ||
+            event.summary?.toLowerCase()?.includes("kumite")
+          ? faHandFist
+          : event.summary?.toLowerCase()?.includes("fika") ||
+              event.summary?.toLowerCase()?.includes("coffee")
+            ? faCoffee
+            : event.summary?.toLowerCase()?.includes("film")
+              ? faFilm
+              : event.summary?.toLowerCase()?.includes("øver") ||
+                  event.summary?.toLowerCase()?.includes("rehearsal") ||
+                  event.summary?.toLowerCase()?.includes("concert") ||
+                  event.summary?.toLowerCase()?.includes("gig") ||
+                  event.summary?.toLowerCase()?.includes("festival")
+                ? faMusic
+                : event.summary?.toLowerCase()?.includes("work")
+                  ? faBriefcase
+                  : event.summary?.toLowerCase()?.includes("sleep")
+                    ? faBed
+                    : isPassed
+                      ? faCalendarCheck
+                      : event.transparency === "TRANSPARENT"
+                        ? faCalendarAlt
+                        : faCalendar;
+
 export function DiaryAgendaDayEvent({
   date,
   dayRange,
@@ -91,43 +132,7 @@ export function DiaryAgendaDayEvent({
       entry={event}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       isEntryWithSeparatedEnd={isEntryWithSeparatedEnd}
-      icon={
-        event.summary?.toLowerCase()?.includes("birthday")
-          ? faBirthdayCake
-          : event.summary?.toLowerCase()?.includes("tandrensning") ||
-              event.summary?.toLowerCase()?.includes("tandlæge")
-            ? faTooth
-            : event.summary?.toLowerCase()?.includes("food") ||
-                event.summary?.toLowerCase()?.includes("meal") ||
-                event.summary?.toLowerCase()?.includes("dinner") ||
-                event.summary?.toLowerCase()?.includes("lunch") ||
-                event.summary?.toLowerCase()?.includes("breakfast")
-              ? faUtensils
-              : event.summary?.toLowerCase()?.includes("kata") ||
-                  event.summary?.toLowerCase()?.includes("karate") ||
-                  event.summary?.toLowerCase()?.includes("kumite")
-                ? faHandFist
-                : event.summary?.toLowerCase()?.includes("fika") ||
-                    event.summary?.toLowerCase()?.includes("coffee")
-                  ? faCoffee
-                  : event.summary?.toLowerCase()?.includes("film")
-                    ? faFilm
-                    : event.summary?.toLowerCase()?.includes("øver") ||
-                        event.summary?.toLowerCase()?.includes("rehearsal") ||
-                        event.summary?.toLowerCase()?.includes("concert") ||
-                        event.summary?.toLowerCase()?.includes("gig") ||
-                        event.summary?.toLowerCase()?.includes("festival")
-                      ? faMusic
-                      : event.summary?.toLowerCase()?.includes("work")
-                        ? faBriefcase
-                        : event.summary?.toLowerCase()?.includes("sleep")
-                          ? faBed
-                          : isPassed
-                            ? faCalendarCheck
-                            : event.transparency === "TRANSPARENT"
-                              ? faCalendarAlt
-                              : faCalendar
-      }
+      icon={getEventIcon(event, isPassed)}
       cotemporality={cotemporality(event, now)}
       contentClassName="flex items-center gap-1.5 leading-none"
       onClick={handleOnClick}

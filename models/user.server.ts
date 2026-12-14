@@ -69,18 +69,26 @@ export const getUserJournalEntry = async (
   switch (type) {
     case "Todo":
     case "Event":
-      const event =
-        (await (IcalEvents as ProxyCollection<MongoVEvent>).findOne({
-          _io_userId: user.id,
-          uid: id,
-          type: "VEVENT",
-        })) ?? (await getUserIcalEventInstance(user, id));
+      // The same event can be in several calendars, as when an invite is
+      // sent to more than one of them, and the diary shows it once
+      const storedEvents = await (IcalEvents as ProxyCollection<MongoVEvent>)
+        .find({ _io_userId: user.id, uid: id, type: "VEVENT" })
+        .toArray();
+      const events = storedEvents.length
+        ? storedEvents
+        : await getUserIcalEventInstances(user, id);
+      const event = events[0];
       if (!event) return null;
       return {
         ...event,
         id: event.uid,
         __typename: "Event",
-        dataSourceId: event._io_userDataSourceId ?? null,
+        dataSourceIds: unique(
+          events.flatMap(
+            (e: Pick<MongoVEvent, "_io_userDataSourceId">) =>
+              e._io_userDataSourceId ?? [],
+          ),
+        ),
         url:
           typeof event.url === "string"
             ? event.url
@@ -99,28 +107,30 @@ export const getUserJournalEntry = async (
 /**
  * A repeat of an event isn't stored by itself: getUserIcalEventsBetween makes
  * it up, with its start date (in toLocaleDateString's format) in front of the
- * event's uid as its id. Make up that day's events again to find it.
+ * event's uid as its id. Make up that day's events again to find it, in every
+ * calendar it's in.
  */
-async function getUserIcalEventInstance(user: IUser, id: string) {
+async function getUserIcalEventInstances(user: IUser, id: string) {
   // Which number is which in toLocaleDateString's format, e.g. 11/22/2001
   const exampleDate = new Date(2001, 10, 22).toLocaleDateString();
   const order = exampleDate.match(/\d+/g)!;
   const match = new RegExp(
     `^${exampleDate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+/g, "(\\d+)")}-`,
   ).exec(id);
-  if (!match) return null;
+  if (!match) return [];
 
   const number = (example: string) => Number(match[order.indexOf(example) + 1]);
   const day = new Date(number("2001"), number("11") - 1, number("22"));
-  if (Number.isNaN(day.getTime())) return null;
+  if (Number.isNaN(day.getTime())) return [];
 
-  for await (const event of getUserIcalEventsBetween(user, {
-    start: startOfDay(day),
-    end: endOfDay(day),
-  })) {
-    if (event.uid === id) return event;
-  }
-  return null;
+  return (
+    await Array.fromAsync(
+      getUserIcalEventsBetween(user, {
+        start: startOfDay(day),
+        end: endOfDay(day),
+      }),
+    )
+  ).filter((event) => event.uid === id);
 }
 
 export const getUserJournalEntries = async (
@@ -177,7 +187,9 @@ export const getUserJournalEntries = async (
                 ...event,
                 id: event.uid,
                 __typename: "Event",
-                dataSourceId: event._io_userDataSourceId ?? null,
+                dataSourceIds: event._io_userDataSourceId
+                  ? [event._io_userDataSourceId]
+                  : [],
                 url:
                   typeof event.url === "string"
                     ? event.url
