@@ -126,6 +126,7 @@ export function WorkoutForm<R extends string>({
   date,
   dismissTo,
   locations,
+  defaultLocationId,
   exercisesStats,
 }: {
   user?: IUser;
@@ -133,6 +134,8 @@ export function WorkoutForm<R extends string>({
   date: `${number}-${number}-${number}`;
   dismissTo: Route<R>;
   locations?: GQLocation[];
+  /** Where a new workout starts out at */
+  defaultLocationId?: string;
   exercisesStats?: GQExerciseStat[];
 }) {
   const router = useRouter();
@@ -366,8 +369,10 @@ export function WorkoutForm<R extends string>({
               })),
             })),
           }
-        : undefined,
-    [workout, user?.timeZone],
+        : defaultLocationId
+          ? { locationId: defaultLocationId }
+          : undefined,
+    [workout, user?.timeZone, defaultLocationId],
   );
 
   const {

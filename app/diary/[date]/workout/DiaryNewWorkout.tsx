@@ -14,8 +14,10 @@ import { WorkoutForm } from "../../WorkoutForm";
 export default function DiaryNewWorkout(props: {
   date: `${number}-${number}-${number}`;
   user: NonNullable<Awaited<ReturnType<typeof authUser>>>;
+  /** Where the workout starts out at */
+  locationId?: string;
 }) {
-  const { date, user } = props;
+  const { date, user, locationId } = props;
 
   const timeZone = user?.timeZone || DEFAULT_TIMEZONE;
   const isToday =
@@ -73,6 +75,9 @@ export default function DiaryNewWorkout(props: {
       date={date}
       user={user}
       locations={locations}
+      defaultLocationId={
+        locations.some(({ id }) => id === locationId) ? locationId : undefined
+      }
       exercisesStats={exercisesStats ?? undefined}
       dismissTo={dismissTo}
     />

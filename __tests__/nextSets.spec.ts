@@ -14,6 +14,8 @@ const getNextSet = (
   sets: number[][] | null,
   exerciseProgram: Partial<ITodoSchedule["exerciseProgram"]> = {},
   dates: { workedOutAt?: Date; loggedAt?: Date } = {},
+  schedule: Partial<Omit<ITodoSchedule, "exerciseProgram">> = {},
+  recentLocationIds: string[] = [],
 ) => {
   const workedOutAt = dates.workedOutAt ?? new Date();
   return computeNextSetFromWorkout(
@@ -44,7 +46,9 @@ const getNextSet = (
         baseWeight: 20,
         ...exerciseProgram,
       },
+      ...schedule,
     },
+    recentLocationIds,
   );
 };
 
@@ -158,6 +162,79 @@ describe("next set", () => {
       { workedOutAt, loggedAt: new Date(now) },
     );
     expect(+dueOn - now).toBeLessThan(3 * 24 * 60 * 60 * 1000);
+  });
+
+  test("is done where its schedule says, or where the due one was moved to", () => {
+    const workedOutAt = new Date("2026-12-10T17:00:00Z");
+    const at = (schedule: Partial<Omit<ITodoSchedule, "exerciseProgram">>) =>
+      getNextSet(splitSquat, [[45, 8]], {}, { workedOutAt }, schedule)
+        .locationId;
+
+    expect(at({})).toBeNull();
+    expect(at({ locationId: "gym" })).toBe("gym");
+    expect(
+      at({
+        locationId: "gym",
+        nextSetLocation: { locationId: "home", lastWorkedOutAt: workedOutAt },
+      }),
+    ).toBe("home");
+    // Once it's been done, the next one is back where the schedule says
+    expect(
+      at({
+        locationId: "gym",
+        nextSetLocation: {
+          locationId: "home",
+          lastWorkedOutAt: new Date("2026-12-03T17:00:00Z"),
+        },
+      }),
+    ).toBe("gym");
+    // Never done before
+    expect(
+      getNextSet(
+        splitSquat,
+        null,
+        {},
+        {},
+        {
+          nextSetLocation: { locationId: "home", lastWorkedOutAt: null },
+        },
+      ).locationId,
+    ).toBe("home");
+  });
+
+  test("is done where the exercise usually is, when its schedule doesn't say", () => {
+    const workedOutAt = new Date("2026-12-10T17:00:00Z");
+    const next = (
+      schedule: Partial<Omit<ITodoSchedule, "exerciseProgram">>,
+      recentLocationIds: string[],
+    ) =>
+      getNextSet(
+        splitSquat,
+        [[45, 8]],
+        {},
+        { workedOutAt },
+        schedule,
+        recentLocationIds,
+      );
+
+    // Most often lately, the latest first
+    expect(next({}, ["gym", "home", "gym"]).locationId).toBe("gym");
+    expect(next({}, ["gym", "home", "gym"]).usualLocationId).toBe("gym");
+    // As often, the latest wins
+    expect(next({}, ["home", "gym"]).locationId).toBe("home");
+    expect(next({}, []).locationId).toBeNull();
+    // Its schedule's or the due one's say first, though it's still guessed
+    const scheduled = next({ locationId: "crag" }, ["gym", "gym"]);
+    expect(scheduled.locationId).toBe("crag");
+    expect(scheduled.usualLocationId).toBe("gym");
+    const moved = next(
+      {
+        nextSetLocation: { locationId: "home", lastWorkedOutAt: workedOutAt },
+      },
+      ["gym"],
+    );
+    expect(moved.locationId).toBe("home");
+    expect(moved.usualLocationId).toBe("gym");
   });
 
   test("is due after the fraction of a day in its frequency as well", () => {

@@ -13,6 +13,7 @@ import {
   type GQLocation,
   type GQNextSet,
   type GQWorkout,
+  SetNextSetLocationDocument,
   SnoozeExerciseScheduleDocument,
   UnsnoozeExerciseScheduleDocument,
 } from "../../graphql.generated/graphql";
@@ -155,6 +156,27 @@ gql`
   }
 `;
 
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+gql`
+  mutation SetNextSetLocation($input: SetNextSetLocationInput!) {
+    setNextSetLocation(input: $input) {
+      exerciseSchedule {
+        id
+        locationId
+        nextSet {
+          id
+          locationId
+          usualLocationId
+        }
+      }
+    }
+  }
+`;
+
+/** Where a due set's done, for a new workout to start out at */
+const toLocationSearch = (dueSet: GQNextSet) =>
+  dueSet.locationId ? `&locationId=${dueSet.locationId}` : "";
+
 export function DiaryAgendaDayDueSet({
   dayRange,
   dueSet,
@@ -185,6 +207,20 @@ export function DiaryAgendaDayDueSet({
   const [unsnoozeExerciseSchedule] = useMutation(
     UnsnoozeExerciseScheduleDocument,
   );
+  const [setNextSetLocation, { loading: isMoving }] = useMutation(
+    SetNextSetLocationDocument,
+  );
+  // Where it's done unless it's moved
+  const defaultLocationId =
+    dueSet.exerciseSchedule.locationId ?? dueSet.usualLocationId;
+  // Its own places first: where it's scheduled, usually done and moved to
+  const topLocationIds = [
+    dueSet.exerciseSchedule.locationId,
+    dueSet.usualLocationId,
+    dueSet.locationId,
+  ];
+  const locationRank = (id: string) =>
+    topLocationIds.indexOf(id) + 1 || topLocationIds.length + 1;
 
   const handleIconClick = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -197,10 +233,10 @@ export function DiaryAgendaDayDueSet({
       const dateStr = dateToString(
         startOfDayButItRespectsDayStartHour(min([dayRange.start, new Date()])),
       );
-      const searchStr = `exerciseScheduleId=${dueSet.exerciseSchedule.id}`;
+      const searchStr = `exerciseScheduleId=${dueSet.exerciseSchedule.id}${toLocationSearch(dueSet)}`;
       router.push(`/diary/${dateStr}/workout?${searchStr}`);
     },
-    [dueSet.exerciseSchedule.id, exerciseInfo.isHidden, router, dayRange.start],
+    [dueSet, exerciseInfo.isHidden, router, dayRange.start],
   );
 
   const frequency = dueSet.exerciseSchedule.frequency;
@@ -291,6 +327,55 @@ export function DiaryAgendaDayDueSet({
             ref={scrollIntoView}
             className="col-span-full flex flex-wrap items-center justify-center gap-1 rounded-b-[5px] border-t border-black/20 bg-white p-1"
           >
+            {locations?.length ? (
+              <label className="flex items-center gap-1 text-sm">
+                Done at
+                <select
+                  aria-label="Done at"
+                  value={
+                    dueSet.locationId !== defaultLocationId
+                      ? (dueSet.locationId ?? "")
+                      : ""
+                  }
+                  disabled={isMoving}
+                  onChange={(e) =>
+                    void setNextSetLocation({
+                      variables: {
+                        input: {
+                          exerciseScheduleId: dueSet.exerciseSchedule.id,
+                          locationId: e.target.value || null,
+                        },
+                      },
+                    })
+                  }
+                  className="rounded-md border border-black/10 bg-white px-1 py-0.5"
+                >
+                  {locations.some(
+                    ({ id }) => id === defaultLocationId,
+                  ) ? null : (
+                    <option value="">Anywhere</option>
+                  )}
+                  {[...locations]
+                    .sort((a, b) => locationRank(a.id) - locationRank(b.id))
+                    .map(({ id, name }) => {
+                      const marks = [
+                        id === dueSet.exerciseSchedule.locationId &&
+                          "scheduled",
+                        id === dueSet.usualLocationId && "usual",
+                      ].filter(Boolean);
+                      return (
+                        <option
+                          key={id}
+                          value={id === defaultLocationId ? "" : id}
+                        >
+                          {name}
+                          {marks.length ? ` (${marks.join(", ")})` : ""}
+                        </option>
+                      );
+                    })}
+                </select>
+              </label>
+            ) : null}
             <button
               type="button"
               onClick={() =>
@@ -391,7 +476,7 @@ export function DiaryAgendaDayDueSet({
                   router.push(
                     selectedExistingWorkout
                       ? `/diary/${dateStr}/workout/${selectedExistingWorkout}?${searchStr}`
-                      : `/diary/${dateStr}/workout?${searchStr}`,
+                      : `/diary/${dateStr}/workout?${searchStr}${toLocationSearch(dueSet)}`,
                   );
                 }}
                 className={
@@ -400,6 +485,14 @@ export function DiaryAgendaDayDueSet({
               >
                 Do now{" "}
                 <select
+                  // The workout already started where it's done
+                  defaultValue={
+                    (dueSet.locationId &&
+                      workouts?.find(
+                        ({ locationId }) => locationId === dueSet.locationId,
+                      )?.id) ||
+                    ""
+                  }
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();

@@ -52,6 +52,10 @@ export type NextSetResult = {
   successful: boolean | null;
   nextWorkingSets: number | null;
   nextWorkingSetInputs: WorkoutExerciseSetInput[] | null;
+  /** Where it's done, if anywhere in particular */
+  locationId: string | null;
+  /** Where the exercise has been done most often lately */
+  usualLocationId: string | null;
   exerciseSchedule: ITodoScheduleWithExerciseProgram;
 };
 
@@ -127,6 +131,8 @@ function getTotalRepsAttempt(
 export function computeNextSetFromWorkout(
   workout: { workedOutAt: Date; exercise: WorkoutExercise } | null,
   exerciseSchedule: ITodoScheduleWithExerciseProgram,
+  /** Where the latest workouts with the exercise were, the latest first */
+  recentLocationIds: string[] = [],
 ): NextSetResult {
   const id = `next-${exerciseSchedule.id}` as const;
 
@@ -152,6 +158,21 @@ export function computeNextSetFromWorkout(
 
   dueOn = max([dueOn, new Date()]);
 
+  // Where it's been done most often lately, and of those the latest
+  const count = (id: string) =>
+    recentLocationIds.filter((other) => other === id).length;
+  const usualLocationId = recentLocationIds.reduce<string | null>(
+    (usual, id) => (usual && count(usual) >= count(id) ? usual : id),
+    null,
+  );
+  const { nextSetLocation } = exerciseSchedule;
+  const locationId =
+    nextSetLocation &&
+    (nextSetLocation.lastWorkedOutAt?.getTime() ?? null) ===
+      (workout?.workedOutAt.getTime() ?? null)
+      ? nextSetLocation.locationId
+      : (exerciseSchedule.locationId ?? usualLocationId);
+
   if (isClimbingExercise(exerciseSchedule.exerciseProgram.exerciseId)) {
     if (
       exerciseSchedule.exerciseProgram.workingSets &&
@@ -174,6 +195,8 @@ export function computeNextSetFromWorkout(
         successful,
         nextWorkingSets: exerciseSchedule.exerciseProgram.workingSets ?? null,
         nextWorkingSetInputs: [],
+        locationId,
+        usualLocationId,
         exerciseSchedule,
       };
     }
@@ -186,6 +209,8 @@ export function computeNextSetFromWorkout(
       successful: true,
       nextWorkingSets: exerciseSchedule.exerciseProgram.workingSets ?? null,
       nextWorkingSetInputs: [],
+      locationId,
+      usualLocationId,
       exerciseSchedule: {
         ...exerciseSchedule,
         ...exerciseSchedule.exerciseProgram,
@@ -293,6 +318,8 @@ export function computeNextSetFromWorkout(
   return {
     id,
     lastWorkedOutAt: workout?.workedOutAt ?? null,
+    locationId,
+    usualLocationId,
     dueOn,
     exerciseId: exerciseSchedule.exerciseProgram.exerciseId,
     successful: attempt?.successful ?? null,
@@ -330,6 +357,33 @@ export async function* getNextSets(
     new Set(enabled.map((s) => s.exerciseProgram.exerciseId)),
   );
 
+  // Where the exercises have been done lately
+  const recentLocationIdsPromise = enabledExerciseIds.length
+    ? MaterializedWorkoutsView.aggregate<{
+        _id: number;
+        locationIds: string[];
+      }>([
+        {
+          $match: {
+            userId,
+            "exercises.exerciseId": { $in: enabledExerciseIds },
+            locationId: { $nin: [null, ""] },
+            deletedAt: { $exists: false },
+          },
+        },
+        { $sort: { workedOutAt: -1 } },
+        { $unwind: "$exercises" },
+        { $match: { "exercises.exerciseId": { $in: enabledExerciseIds } } },
+        {
+          $group: {
+            _id: "$exercises.exerciseId",
+            locationIds: { $push: "$locationId" },
+          },
+        },
+        { $project: { locationIds: { $slice: ["$locationIds", 10] } } },
+      ]).toArray()
+    : ([] as { _id: number; locationIds: string[] }[]);
+
   const mostRecentDocs = MaterializedWorkoutsView.aggregate<GetNextSetsDoc>([
     {
       $match: {
@@ -353,10 +407,18 @@ export async function* getNextSets(
     { $project: { _id: 0, exerciseId: 1, workedOutAt: 1, exercise: 1 } },
   ]);
 
+  const [mostRecent, recentLocations] = await Promise.all([
+    mostRecentDocs.toArray(),
+    recentLocationIdsPromise,
+  ]);
+  const recentLocationIdsByExerciseId = new Map<number, string[]>(
+    recentLocations.map(({ _id, locationIds }) => [_id, locationIds]),
+  );
+
   const firstSuccessfulByScheduleId = new Map<string, GetNextSetsDoc>();
   const mostRecentByExerciseId = new Map<number, GetNextSetsDoc>();
   const unloggedExerciseIds = new Set(enabledExerciseIds);
-  for await (const doc of mostRecentDocs) {
+  for (const doc of mostRecent) {
     unloggedExerciseIds.delete(doc.exerciseId);
     for (const schedule of enabled.filter(
       (s) => s.exerciseProgram.exerciseId === doc.exerciseId,
@@ -419,7 +481,11 @@ export async function* getNextSets(
           ? firstSuccessfulByScheduleId.get(schedule.id)
           : undefined) ??
         mostRecentByExerciseId.get(schedule.exerciseProgram.exerciseId);
-      const nextSet = computeNextSetFromWorkout(workout ?? null, schedule);
+      const nextSet = computeNextSetFromWorkout(
+        workout ?? null,
+        schedule,
+        recentLocationIdsByExerciseId.get(schedule.exerciseProgram.exerciseId),
+      );
       if (interval && !isWithinInterval(nextSet.dueOn, interval)) continue;
 
       yield nextSet;
@@ -429,7 +495,11 @@ export async function* getNextSets(
   for (const schedule of enabled) {
     if (!unloggedExerciseIds.has(schedule.exerciseProgram.exerciseId)) continue;
 
-    const nextSet = computeNextSetFromWorkout(null, schedule);
+    const nextSet = computeNextSetFromWorkout(
+      null,
+      schedule,
+      recentLocationIdsByExerciseId.get(schedule.exerciseProgram.exerciseId),
+    );
     if (interval && !isWithinInterval(nextSet.dueOn, interval)) continue;
 
     yield nextSet;

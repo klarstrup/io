@@ -70,6 +70,8 @@ const makeNextSet = (id: string, dueOn: Date) => ({
   successful: null,
   nextWorkingSets: null,
   nextWorkingSetInputs: null,
+  locationId: null,
+  usualLocationId: null,
   exerciseSchedule: {
     __typename: "ExerciseSchedule" as const,
     id: `schedule-${id}`,
@@ -100,6 +102,7 @@ const makeNextSet = (id: string, dueOn: Date) => ({
     deloadFactor: null,
     baseWeight: null,
     snoozedUntil: null,
+    locationId: null,
   },
 });
 

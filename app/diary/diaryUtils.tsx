@@ -288,6 +288,14 @@ export const getLocationFromJournalEntry = (
 
     return { id: entry.locationId, name: entry.locationId };
   }
+  if (entry.__typename === "NextSet" && entry.locationId) {
+    return (
+      locations.find((location) => location.id === entry.locationId) ?? {
+        id: entry.locationId,
+        name: entry.locationId,
+      }
+    );
+  }
   if (entry.__typename === "Sleep" && isIdealSleep(entry)) {
     // Where it's said to be slept, like an event's address, at home otherwise
     if (entry.address) {

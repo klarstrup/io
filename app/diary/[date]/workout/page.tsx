@@ -12,8 +12,11 @@ export default async function DiaryNewWorkoutModal(props: {
   params: Promise<{
     date: `${number}-${number}-${number}`;
   }>;
+  searchParams: Promise<{ locationId?: string | string[] }>;
 }) {
   const { date } = await props.params;
+  // Where the due set it's for is done, from "Do now"
+  const { locationId } = await props.searchParams;
   const user = await authUser();
 
   const timeZone = user?.timeZone || DEFAULT_TIMEZONE;
@@ -30,7 +33,11 @@ export default async function DiaryNewWorkoutModal(props: {
   return (
     <Modal dismissTo={dismissTo}>
       <div className="h-screen w-full max-w-3xl overflow-auto overscroll-contain rounded-xl bg-white p-2 shadow-xl shadow-black/50">
-        <DiaryNewWorkout date={date} user={user} />
+        <DiaryNewWorkout
+          date={date}
+          user={user}
+          locationId={typeof locationId === "string" ? locationId : undefined}
+        />
         <div className="opacity-0 select-none">
           afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh
           afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh

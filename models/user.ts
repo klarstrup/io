@@ -24,6 +24,14 @@ export interface ITodoSchedule {
   frequency: Duration;
   enabled: boolean;
   snoozedUntil?: Date | null;
+  /** Where its sets are done, unless the one that's due is moved */
+  locationId?: string | null;
+  /** Where the set that's due is done instead, until it's been done */
+  nextSetLocation?: {
+    locationId: string;
+    /** When the workout it's due after was, which tells it from later ones */
+    lastWorkedOutAt: Date | null;
+  } | null;
 }
 export type ITodoScheduleWithExerciseProgram = Omit<
   ITodoSchedule,

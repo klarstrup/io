@@ -225,6 +225,8 @@ export const UserJournalEntriesDocument = graphql(`
               value
               assistType
             }
+            locationId
+            usualLocationId
             exerciseSchedule {
               id
               exerciseId
@@ -260,6 +262,7 @@ export const UserJournalEntriesDocument = graphql(`
               deloadFactor
               baseWeight
               snoozedUntil
+              locationId
             }
           }
           ... on Todo {
@@ -358,6 +361,9 @@ type Location = ReturnType<typeof getLocationFromJournalEntry>;
 const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
+const nextSetLocationKey = (entry: JournalEntry) =>
+  (entry.__typename === "NextSet" && entry.locationId) || "";
+
 const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
   [...entries]
     .sort((a, b) => a.id.localeCompare(b.id)) // Sort by ID to ensure consistent order for entries with the same start time
@@ -379,6 +385,8 @@ const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
       }
       return 0;
     })
+    // Due sets at the same place together, so it doesn't change back and forth
+    .sort((a, b) => nextSetLocationKey(a).localeCompare(nextSetLocationKey(b)))
     .sort((a, b) => a.__typename.localeCompare(b.__typename)) // Sort by typename to ensure consistent order for entries with the same start time
     .sort((a, b) =>
       a.__typename == "Meal" && b.__typename !== "Meal"
@@ -505,10 +513,12 @@ const insertLocationChanges = (
 
         // if the previous entry has the same start time as the current entry and no location change associated, this location should be considered the same as the previous one
         // and be inserted before the previous entry in the list
+        // A due set is where it says, though, even when it's nowhere in particular
         if (
           previousEntryPrincipalDate &&
           !previousEntryIsEnd &&
           previousEntry?.__typename !== "LocationChange" &&
+          previousEntry?.__typename !== "NextSet" &&
           isEqual(previousEntryPrincipalDate.start, entryPricipalDate.start)
         ) {
           dayJournalEntriesIncludingLocationChanges.splice(

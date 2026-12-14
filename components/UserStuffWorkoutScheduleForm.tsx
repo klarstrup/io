@@ -1,5 +1,5 @@
 "use client";
-import { useApolloClient } from "@apollo/client/react";
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import {
   addHours,
   compareDesc,
@@ -18,6 +18,7 @@ import {
   createUserExerciseSchedule,
   updateUserExerciseSchedule,
 } from "../app/diary/actions";
+import { UserLocationsDocumentDocument } from "../graphql.generated/graphql";
 import { exercises, exercisesById } from "../models/exercises";
 import { InputType } from "../models/exercises.types";
 import type {
@@ -82,6 +83,8 @@ function UserStuffWorkoutScheduleForm({
 }) {
   const client = useApolloClient();
   const router = useRouter();
+  const locations = useQuery(UserLocationsDocumentDocument).data?.user
+    ?.locations;
   const {
     handleSubmit,
     register,
@@ -167,6 +170,20 @@ function UserStuffWorkoutScheduleForm({
               className={"border-b-2 border-gray-200 focus:border-gray-500"}
             />
           </label>
+          {/* Only with its options, or it would start out blank and save that */}
+          {locations ? (
+            <label className="flex gap-1">
+              Location:
+              <select {...register("locationId")} className="min-w-0 flex-1">
+                <option value="">Anywhere</option>
+                {locations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="col-[span_2] flex gap-1">
             Frequency:
             <select

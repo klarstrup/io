@@ -17,7 +17,7 @@ import {
   SleepPlanEdits,
 } from "../../models/idealSleep.server";
 import { type LocationData, toPoint } from "../../models/location";
-import { Locations } from "../../models/location.server";
+import { assertUserLocation, Locations } from "../../models/location.server";
 import type { ITodoScheduleWithExerciseProgram } from "../../models/user";
 import { Users } from "../../models/user.server";
 import {
@@ -107,6 +107,8 @@ export async function updateUserExerciseSchedule(
 ) {
   const user = await authUser();
   if (!user || user.id !== userId) throw new Error("Unauthorized");
+  const { locationId } = exerciseSchedule;
+  if (locationId) await assertUserLocation(user.id, locationId);
 
   console.log(
     await Users.updateOne(
@@ -116,6 +118,11 @@ export async function updateUserExerciseSchedule(
           "todoSchedules.$[todoSchedule]": {
             ...exerciseSchedule,
             snoozedUntil: toDateOrNull(exerciseSchedule.snoozedUntil),
+            locationId: locationId || null,
+            // Moved from the diary, which the form doesn't know about
+            nextSetLocation:
+              user.todoSchedules?.find(({ id }) => id === exerciseScheduleId)
+                ?.nextSetLocation ?? null,
           },
         },
       },
@@ -430,15 +437,7 @@ export async function editSleepPlanLocation(
       $unset: { locationId: "", address: "" },
     });
   } else if ("locationId" in place) {
-    if (
-      !ObjectId.isValid(place.locationId) ||
-      !(await Locations.findOne({
-        _id: new ObjectId(place.locationId),
-        userId: user.id,
-      }))
-    ) {
-      throw new Error("Invalid location");
-    }
+    await assertUserLocation(user.id, place.locationId);
 
     await updateSleepPlanEdit(edit, {
       $set: { locationId: place.locationId },

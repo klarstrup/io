@@ -37,6 +37,7 @@ import type {
   GQSleep,
   GQSnoozeExerciseSchedulePayload,
   GQUnsnoozeExerciseSchedulePayload,
+  GQSetNextSetLocationPayload,
   GQUpdateTodoPayload,
   GQWorkout,
   GQWorkoutExercise,
@@ -48,7 +49,11 @@ import type { MongoVTodo } from "./lib";
 import { exercisesById } from "./models/exercises";
 import { exerciseInstructions } from "./models/exercises.instructions";
 import { AssistType, Unit } from "./models/exercises.types";
-import { ensureLocation, Locations } from "./models/location.server";
+import {
+  assertUserLocation,
+  ensureLocation,
+  Locations,
+} from "./models/location.server";
 import { getSleepSchedule } from "./models/idealSleep";
 import { getUserNightCounts } from "./models/idealSleep.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
@@ -66,6 +71,7 @@ import {
   getExerciseSetPRs,
   getNextSets,
   MaterializedWorkoutsView,
+  type NextSetResult,
   updateWorkoutCounts,
   WorkoutExercisesView,
   WorkoutLocationsView,
@@ -1134,6 +1140,65 @@ export const resolvers: GQResolvers<
         },
       } satisfies GQUnsnoozeExerciseSchedulePayload;
     },
+    setNextSetLocation: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      const { exerciseScheduleId, locationId } = args.input;
+      const exerciseSchedule = user.todoSchedules?.find(
+        (schedule): schedule is ITodoScheduleWithExerciseProgram =>
+          schedule.id === exerciseScheduleId &&
+          Boolean(schedule.exerciseProgram),
+      );
+      if (!exerciseSchedule) throw new Error("Exercise schedule not found");
+      if (locationId) await assertUserLocation(user.id, locationId);
+
+      let nextSet: NextSetResult | undefined;
+      for await (const set of getNextSets(user.id, [exerciseSchedule])) {
+        nextSet = set;
+      }
+      if (!nextSet) throw new Error("No set is due");
+
+      await Users.updateOne(
+        { _id: new ObjectId(user.id) },
+        {
+          $set: {
+            "todoSchedules.$[todoSchedule].nextSetLocation":
+              locationId &&
+              locationId !==
+                (exerciseSchedule.locationId ?? nextSet.usualLocationId)
+                ? {
+                    locationId,
+                    // Tells the set that's due now from the ones after it
+                    lastWorkedOutAt: nextSet.lastWorkedOutAt,
+                  }
+                : null,
+          },
+        },
+        { arrayFilters: [{ "todoSchedule.id": exerciseScheduleId }] },
+      );
+
+      const updatedExerciseSchedule = (await Users.findOne({
+        _id: new ObjectId(user.id),
+      }))!.todoSchedules!.find((s) => s.id === exerciseScheduleId);
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
+
+      return {
+        __typename: "SetNextSetLocationPayload",
+        exerciseSchedule: {
+          ...updatedExerciseSchedule!,
+          ...updatedExerciseSchedule!.exerciseProgram!,
+          __typename: "ExerciseSchedule",
+          frequency: {
+            ...updatedExerciseSchedule!.frequency,
+            __typename: "Duration",
+          },
+          // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
+          exerciseInfo: undefined as unknown as GQExerciseInfo,
+        },
+      } satisfies GQSetNextSetLocationPayload;
+    },
     createWorkout: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
@@ -1699,6 +1764,14 @@ export const typeDefs = gql`
   type UnsnoozeExerciseSchedulePayload {
     exerciseSchedule: ExerciseSchedule
   }
+  input SetNextSetLocationInput {
+    exerciseScheduleId: ID!
+    "Where the set that's due is done instead; none, or where it'd be done anyway, undoes that"
+    locationId: String
+  }
+  type SetNextSetLocationPayload {
+    exerciseSchedule: ExerciseSchedule
+  }
 
   input UpdateWorkoutWorkedOutAtInput {
     id: ID!
@@ -1798,6 +1871,9 @@ export const typeDefs = gql`
     unsnoozeExerciseSchedule(
       input: UnsnoozeExerciseScheduleInput!
     ): UnsnoozeExerciseSchedulePayload
+    setNextSetLocation(
+      input: SetNextSetLocationInput!
+    ): SetNextSetLocationPayload
 
     createWorkout(input: CreateWorkoutInput!): UpdateWorkoutPayload
     updateWorkout(input: UpdateWorkoutInput!): UpdateWorkoutPayload
@@ -2059,6 +2135,8 @@ export const typeDefs = gql`
     deloadFactor: Float
     baseWeight: Float
     snoozedUntil: Date
+    "Where its sets are done, unless the one that's due is moved"
+    locationId: String
     nextSet: NextSet
   }
 
@@ -2071,6 +2149,10 @@ export const typeDefs = gql`
     successful: Boolean
     nextWorkingSets: Int
     nextWorkingSetInputs: [WorkoutSetInput!]
+    "Where it's done, if anywhere in particular"
+    locationId: String
+    "Where the exercise has been done most often lately"
+    usualLocationId: String
     exerciseSchedule: ExerciseSchedule!
   }
 

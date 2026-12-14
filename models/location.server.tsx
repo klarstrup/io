@@ -4,6 +4,19 @@ import { LocationData } from "./location";
 
 export const Locations = proxyCollection<LocationData>("locations");
 
+/** Throws unless it's one of the user's locations */
+export const assertUserLocation = async (
+  userId: string,
+  locationId: string,
+) => {
+  if (
+    !ObjectId.isValid(locationId) ||
+    !(await Locations.findOne({ _id: new ObjectId(locationId), userId }))
+  ) {
+    throw new Error("Invalid location");
+  }
+};
+
 export const ensureLocation = async (
   userId: string,
   locationIdOrName: string,
