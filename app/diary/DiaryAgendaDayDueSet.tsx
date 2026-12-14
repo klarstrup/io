@@ -326,87 +326,96 @@ export function DiaryAgendaDayDueSet({
         {isActive && (
           <div
             ref={scrollIntoView}
-            className="col-span-full flex flex-wrap items-center justify-center gap-1 rounded-b-[5px] border-t border-black/20 bg-white p-1"
+            className="col-span-full flex flex-col gap-1 rounded-b-[5px] border-t border-black/20 bg-white p-1"
           >
-            {locations?.length ? (
-              <label className="flex items-center gap-1 text-sm">
-                Done at
-                <select
-                  aria-label="Done at"
-                  value={
-                    dueSet.locationId !== defaultLocationId
-                      ? (dueSet.locationId ?? "")
-                      : ""
+            <div className="flex flex-wrap items-center justify-center gap-1">
+              {exerciseInfo.isHidden ? null : (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    console.log({ e });
+                    e.preventDefault();
+                    const select = e.currentTarget.querySelector(
+                      "select",
+                    ) as HTMLSelectElement;
+                    const selectedExistingWorkout = select.value || null;
+
+                    const dateStr = dateToString(
+                      startOfDayButItRespectsDayStartHour(new Date()),
+                    );
+                    const searchStr = `exerciseScheduleId=${dueSet.exerciseSchedule.id}`;
+                    router.push(
+                      selectedExistingWorkout
+                        ? `/diary/${dateStr}/workout/${selectedExistingWorkout}?${searchStr}`
+                        : `/diary/${dateStr}/workout?${searchStr}${toLocationSearch(dueSet)}`,
+                    );
+                  }}
+                  className={
+                    "text-md cursor-pointer rounded-xl bg-green-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                   }
-                  disabled={isMoving}
-                  onChange={(e) =>
-                    void setNextSetLocation({
-                      variables: {
-                        input: {
-                          exerciseScheduleId: dueSet.exerciseSchedule.id,
-                          locationId: e.target.value || null,
-                        },
-                      },
-                    })
-                  }
-                  className="rounded-md border border-black/10 bg-white px-1 py-0.5"
                 >
-                  {locations.some(
-                    ({ id }) => id === defaultLocationId,
-                  ) ? null : (
-                    <option value="">Anywhere</option>
-                  )}
-                  {[...locations]
-                    .sort((a, b) => locationRank(a.id) - locationRank(b.id))
-                    .map(({ id, name }) => {
-                      const marks = [
-                        id === dueSet.exerciseSchedule.locationId &&
-                          "scheduled",
-                        id === dueSet.usualLocationId && "usual",
-                      ].filter(Boolean);
+                  Do now{" "}
+                  <select
+                    // The workout already started where it's done
+                    defaultValue={
+                      (dueSet.locationId &&
+                        workouts?.find(
+                          ({ locationId }) => locationId === dueSet.locationId,
+                        )?.id) ||
+                      ""
+                    }
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                    }}
+                    className="ml-1 rounded-md border border-black/5 bg-white px-1 py-0.5 text-black"
+                  >
+                    <option value="">in new workout</option>
+                    {workouts?.map((workout) => {
+                      const location = locations?.find(
+                        (loc) => loc.id === workout.locationId,
+                      );
+
                       return (
-                        <option
-                          key={id}
-                          value={id === defaultLocationId ? "" : id}
-                        >
-                          {name}
-                          {marks.length ? ` (${marks.join(", ")})` : ""}
+                        <option value={workout.id} key={workout.id}>
+                          at {location ? location.name : "Unknown location"}
                         </option>
                       );
                     })}
-                </select>
-              </label>
-            ) : null}
-            <SnoozeButton
-              from={max([dueSet.dueOn, now])}
-              onSnooze={(snoozedUntil) =>
-                void snoozeExerciseSchedule({
-                  variables: {
-                    input: {
-                      exerciseScheduleId: dueSet.exerciseSchedule.id,
-                      snoozedUntil,
-                    },
-                  },
-                  optimisticResponse: {
-                    snoozeExerciseSchedule: {
-                      __typename: "SnoozeExerciseSchedulePayload",
-                      exerciseSchedule: {
-                        ...dueSet.exerciseSchedule,
+                  </select>
+                </button>
+              )}
+              <SnoozeButton
+                from={max([dueSet.dueOn, now])}
+                onSnooze={(snoozedUntil) =>
+                  void snoozeExerciseSchedule({
+                    variables: {
+                      input: {
+                        exerciseScheduleId: dueSet.exerciseSchedule.id,
                         snoozedUntil,
-                        // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
-                        nextSet: {
-                          ...omitUndefined(dueSet),
-                          dueOn: snoozedUntil,
+                      },
+                    },
+                    optimisticResponse: {
+                      snoozeExerciseSchedule: {
+                        __typename: "SnoozeExerciseSchedulePayload",
+                        exerciseSchedule: {
+                          ...dueSet.exerciseSchedule,
+                          snoozedUntil,
+                          // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
+                          nextSet: {
+                            ...omitUndefined(dueSet),
+                            dueOn: snoozedUntil,
+                          },
                         },
                       },
                     },
-                  },
-                })
-              }
-              className={
-                "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-              }
-            />
+                  })
+                }
+                className={
+                  "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
+                }
+              />
+            </div>
             {dueSet.exerciseSchedule.snoozedUntil &&
               dueSet.exerciseSchedule.snoozedUntil > now && (
                 <div className="w-full text-center text-sm text-black/60">
@@ -457,65 +466,58 @@ export function DiaryAgendaDayDueSet({
                   </button>
                 </div>
               )}
-            {exerciseInfo.isHidden ? null : (
-              <button
-                type="button"
-                onClick={(e) => {
-                  console.log({ e });
-                  e.preventDefault();
-                  const select = e.currentTarget.querySelector(
-                    "select",
-                  ) as HTMLSelectElement;
-                  const selectedExistingWorkout = select.value || null;
-
-                  const dateStr = dateToString(
-                    startOfDayButItRespectsDayStartHour(new Date()),
-                  );
-                  const searchStr = `exerciseScheduleId=${dueSet.exerciseSchedule.id}`;
-                  router.push(
-                    selectedExistingWorkout
-                      ? `/diary/${dateStr}/workout/${selectedExistingWorkout}?${searchStr}`
-                      : `/diary/${dateStr}/workout?${searchStr}${toLocationSearch(dueSet)}`,
-                  );
-                }}
-                className={
-                  "text-md cursor-pointer rounded-xl bg-green-500/80 px-1 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                }
-              >
-                Do now{" "}
+            {locations?.length ? (
+              <label className="flex items-center justify-center gap-1 text-sm text-black/60">
+                Done at
                 <select
-                  // The workout already started where it's done
-                  defaultValue={
-                    (dueSet.locationId &&
-                      workouts?.find(
-                        ({ locationId }) => locationId === dueSet.locationId,
-                      )?.id) ||
-                    ""
+                  aria-label="Done at"
+                  value={
+                    dueSet.locationId !== defaultLocationId
+                      ? (dueSet.locationId ?? "")
+                      : ""
                   }
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                  }}
-                  className="ml-1 rounded-md border border-black/5 bg-white px-1 py-0.5 text-black"
+                  disabled={isMoving}
+                  onChange={(e) =>
+                    void setNextSetLocation({
+                      variables: {
+                        input: {
+                          exerciseScheduleId: dueSet.exerciseSchedule.id,
+                          locationId: e.target.value || null,
+                        },
+                      },
+                    })
+                  }
+                  className="rounded-md border border-black/10 bg-white px-1 py-0.5 text-black"
                 >
-                  <option value="">in new workout</option>
-                  {workouts?.map((workout) => {
-                    const location = locations?.find(
-                      (loc) => loc.id === workout.locationId,
-                    );
-
-                    return (
-                      <option value={workout.id} key={workout.id}>
-                        at {location ? location.name : "Unknown location"}
-                      </option>
-                    );
-                  })}
+                  {locations.some(
+                    ({ id }) => id === defaultLocationId,
+                  ) ? null : (
+                    <option value="">Anywhere</option>
+                  )}
+                  {[...locations]
+                    .sort((a, b) => locationRank(a.id) - locationRank(b.id))
+                    .map(({ id, name }) => {
+                      const marks = [
+                        id === dueSet.exerciseSchedule.locationId &&
+                          "scheduled",
+                        id === dueSet.usualLocationId && "usual",
+                      ].filter(Boolean);
+                      return (
+                        <option
+                          key={id}
+                          value={id === defaultLocationId ? "" : id}
+                        >
+                          {name}
+                          {marks.length ? ` (${marks.join(", ")})` : ""}
+                        </option>
+                      );
+                    })}
                 </select>
-              </button>
-            )}
+              </label>
+            ) : null}
             {dueSet.exerciseId in exerciseIdToDataSourceMapping &&
             exerciseIdToDataSourceMapping[dueSet.exerciseId] ? (
-              <div className="rounded-md border border-black/20 bg-white p-1">
+              <div className="border-t border-black/10 pt-1 empty:hidden">
                 {exerciseIdToDataSourceMapping[dueSet.exerciseId]?.map(
                   (source) => (
                     <SourceWidget key={source} dataSource={source} />
