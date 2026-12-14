@@ -225,6 +225,10 @@ export const UserJournalEntriesDocument = graphql(`
               value
               assistType
             }
+            effortChange {
+              unit
+              value
+            }
             locationId
             usualLocationId
             exerciseSchedule {

@@ -305,10 +305,13 @@ export default function UserStuffWorkoutSchedulesForm({
   user,
   exercisesStats,
   exerciseId,
+  editingScheduleId,
 }: {
   user: IUser;
   exercisesStats: IWorkoutExercisesView[];
   exerciseId?: number;
+  /** The schedule to start out editing */
+  editingScheduleId?: string;
 }) {
   const router = useRouter();
   const exerciseSchedules =
@@ -328,7 +331,7 @@ export default function UserStuffWorkoutSchedulesForm({
     ) ?? [];
 
   const [exerciseScheduleBeingEditedId, setExerciseScheduleBeingEditedId] =
-    useState<ExerciseSchedule["id"] | null>(null);
+    useState<ExerciseSchedule["id"] | null>(editingScheduleId ?? null);
   // One that was just added isn't there until the page has refreshed
   const exerciseScheduleBeingEdited = exerciseSchedules.find(
     (schedule) => schedule.id === exerciseScheduleBeingEditedId,

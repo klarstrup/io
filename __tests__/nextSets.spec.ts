@@ -110,6 +110,25 @@ describe("next set", () => {
     });
   });
 
+  test("says how much it's up or down from the last one", () => {
+    const change = (sets: [weight: number, reps: number][]) =>
+      getNextSet(splitSquat, sets, { workingReps: 6 }).effortChange;
+
+    expect(change([[45, 12], [45, 12], [45, 12]])).toEqual({
+      value: 2,
+      unit: Unit.Kg,
+    });
+    expect(change([[28, 12], [43, 10], [58, 2]])).toEqual({
+      value: -14.5,
+      unit: Unit.Kg,
+    });
+    expect(change([[25, 12], [45, 8], [45, 8]])).toEqual({
+      value: 0,
+      unit: Unit.Kg,
+    });
+    expect(getNextSet(splitSquat, null).effortChange).toBeNull();
+  });
+
   test("starts at the base weight when never done", () => {
     const nextSet = getNextSet(splitSquat, null);
     expect(nextSet.nextWorkingSetInputs?.[0]?.value).toBe(20);

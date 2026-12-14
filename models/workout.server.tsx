@@ -52,6 +52,8 @@ export type NextSetResult = {
   successful: boolean | null;
   nextWorkingSets: number | null;
   nextWorkingSetInputs: WorkoutExerciseSetInput[] | null;
+  /** How much its effort is up or down from the last attempt's */
+  effortChange: WorkoutExerciseSetInput | null;
   /** Where it's done, if anywhere in particular */
   locationId: string | null;
   /** Where the exercise has been done most often lately */
@@ -195,6 +197,7 @@ export function computeNextSetFromWorkout(
         successful,
         nextWorkingSets: exerciseSchedule.exerciseProgram.workingSets ?? null,
         nextWorkingSetInputs: [],
+        effortChange: null,
         locationId,
         usualLocationId,
         exerciseSchedule,
@@ -209,6 +212,7 @@ export function computeNextSetFromWorkout(
       successful: true,
       nextWorkingSets: exerciseSchedule.exerciseProgram.workingSets ?? null,
       nextWorkingSetInputs: [],
+      effortChange: null,
       locationId,
       usualLocationId,
       exerciseSchedule: {
@@ -308,6 +312,18 @@ export function computeNextSetFromWorkout(
 
   const nextWorkingSets = exerciseSchedule.exerciseProgram.workingSets ?? null;
 
+  const effortChange =
+    attempt && nextWorkingSetsEffort != null
+      ? {
+          // Without the likes of 0.1 + 0.2's leftovers
+          value:
+            Math.round((nextWorkingSetsEffort - attempt.effort) * 100) / 100,
+          unit:
+            exercise?.sets[0]?.inputs[effortInputIndex]?.unit ||
+            exerciseDefinition.inputs[effortInputIndex]?.metric_unit,
+        }
+      : null;
+
   if (
     nextWorkingSetInputs.every(({ value }) => Number.isNaN(value)) &&
     !nextWorkingSets
@@ -325,6 +341,7 @@ export function computeNextSetFromWorkout(
     successful: attempt?.successful ?? null,
     nextWorkingSetInputs,
     nextWorkingSets,
+    effortChange,
     exerciseSchedule,
   };
 }

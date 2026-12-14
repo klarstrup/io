@@ -16,6 +16,11 @@ export default async function DiaryExerciseModal(
     : undefined;
 
   const mergeWorkouts = searchParams.mergeWorkouts === "true";
+  // The schedule to edit, from a due set's "Edit schedule"
+  const scheduleId =
+    typeof searchParams.scheduleId === "string"
+      ? searchParams.scheduleId
+      : undefined;
 
   return (
     <Modal>
@@ -25,6 +30,7 @@ export default async function DiaryExerciseModal(
           mergeWorkouts={mergeWorkouts}
           prType={prType}
           timeframe={timeframe}
+          scheduleId={scheduleId}
         />
         <span className="opacity-0">
           x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x

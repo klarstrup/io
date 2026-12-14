@@ -1,7 +1,7 @@
 "use client";
 import { useMutation } from "@apollo/client/react";
 import { faDumbbell } from "@fortawesome/free-solid-svg-icons";
-import { addHours, max, min } from "date-fns";
+import { addHours, formatDuration, max, min } from "date-fns";
 import { gql } from "graphql-tag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +18,7 @@ import {
   UnsnoozeExerciseScheduleDocument,
 } from "../../graphql.generated/graphql";
 import { useCurrentTime, useClickOutside } from "../../hooks";
-import { addDurationToDate } from "../../models/workout";
+import { addDurationToDate, isClimbingExercise } from "../../models/workout";
 import { exerciseIdToDataSourceMapping } from "../../sources/dataSource";
 import {
   type cotemporality,
@@ -178,6 +178,79 @@ gql`
 const toLocationSearch = (dueSet: GQNextSet) =>
   dueSet.locationId ? `&locationId=${dueSet.locationId}` : "";
 
+/** How often it's done, to what goal, and how that goes up or down */
+function DueSetProgram({ dueSet }: { dueSet: GQNextSet }) {
+  const { frequency, workingSets, workingReps } = dueSet.exerciseSchedule;
+  const { days } = frequency;
+  const isOnlyDays =
+    days &&
+    !frequency.years &&
+    !frequency.months &&
+    !frequency.weeks &&
+    !frequency.hours &&
+    !frequency.minutes &&
+    !frequency.seconds;
+  // A whole number of times in a week or two reads better than a fraction of days
+  const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 0.01;
+  const timesAWeek = days ? Math.round(7 / days) : 0;
+  const how = !isOnlyDays
+    ? `Every ${formatDuration({
+        years: frequency.years ?? undefined,
+        months: frequency.months ?? undefined,
+        weeks: frequency.weeks ?? undefined,
+        days: frequency.days ?? undefined,
+        hours: frequency.hours ?? undefined,
+        minutes: frequency.minutes ?? undefined,
+        seconds: frequency.seconds ?? undefined,
+      })}`
+    : days === 7
+      ? "Once a week"
+      : Number.isInteger(days)
+        ? days === 1
+          ? "Every day"
+          : `Every ${days} days`
+        : isWhole(7 / days)
+          ? timesAWeek === 2
+            ? "Twice a week"
+            : `${timesAWeek} times a week`
+          : isWhole(14 / days)
+            ? `${Math.round(14 / days)} times every 2 weeks`
+            : `Every ${+days.toFixed(1)} days`;
+
+  const isClimbing = isClimbingExercise(dueSet.exerciseId);
+  const goal = isClimbing
+    ? workingSets && `${workingSets} sends`
+    : workingSets && workingReps
+      ? `${workingSets}×${workingReps}`
+      : workingSets
+        ? `${workingSets} sets`
+        : workingReps && `${workingReps} reps in all`;
+
+  // How much this one's up or down from the last one
+  const change = dueSet.effortChange?.value;
+  const unit = dueSet.effortChange?.unit ? ` ${dueSet.effortChange.unit}` : "";
+  const trend = change
+    ? change > 0
+      ? `📈 +${change}${unit}`
+      : `📉 −${-change}${unit}`
+    : null;
+
+  return (
+    <p className="text-center text-sm text-black/70">
+      {[how, goal].filter(Boolean).join(" · ")}
+      {trend ? ` ${trend}` : ""}{" "}
+      <Link
+        prefetch={false}
+        href={`/diary/exercises/${dueSet.exerciseId}?scheduleId=${dueSet.exerciseSchedule.id}`}
+        title="Edit schedule"
+        aria-label="Edit schedule"
+      >
+        ✏️
+      </Link>
+    </p>
+  );
+}
+
 export function DiaryAgendaDayDueSet({
   dayRange,
   dueSet,
@@ -328,6 +401,7 @@ export function DiaryAgendaDayDueSet({
             ref={scrollIntoView}
             className="col-span-full flex flex-col gap-1 rounded-b-[5px] border-t border-black/20 bg-white p-1"
           >
+            <DueSetProgram dueSet={dueSet} />
             <div className="flex flex-wrap items-center justify-center gap-1">
               {exerciseInfo.isHidden ? null : (
                 <button

@@ -275,6 +275,10 @@ export const getUserJournalEntries = async (
                     __typename: "WorkoutSetInput",
                   }),
                 ),
+                effortChange: nextSet.effortChange && {
+                  ...nextSet.effortChange,
+                  __typename: "WorkoutSetInput",
+                },
                 exerciseSchedule: {
                   ...nextSet.exerciseSchedule,
                   ...nextSet.exerciseSchedule.exerciseProgram,

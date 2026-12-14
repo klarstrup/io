@@ -70,6 +70,7 @@ const makeNextSet = (id: string, dueOn: Date) => ({
   successful: null,
   nextWorkingSets: null,
   nextWorkingSetInputs: null,
+  effortChange: null,
   locationId: null,
   usualLocationId: null,
   exerciseSchedule: {

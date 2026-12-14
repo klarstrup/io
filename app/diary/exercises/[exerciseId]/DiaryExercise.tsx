@@ -24,11 +24,14 @@ export default async function DiaryExercise({
   prType,
   mergeWorkouts,
   timeframe = ExerciseHistoryTimeframe.Past3Months,
+  scheduleId,
 }: {
   exerciseId: number;
   prType?: PRType;
   mergeWorkouts?: boolean;
   timeframe?: ExerciseHistoryTimeframe;
+  /** The schedule to start out editing */
+  scheduleId?: string;
 }) {
   const exercise = exercisesById.get(exerciseId)!;
   const user = await authUser();
@@ -45,6 +48,7 @@ export default async function DiaryExercise({
             exercisesStats={await getAllWorkoutExercises(user.id)}
             exerciseId={exerciseId}
             user={user}
+            editingScheduleId={scheduleId}
           />
         </Suspense>
       ) : null}

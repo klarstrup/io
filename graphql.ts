@@ -914,6 +914,10 @@ export const resolvers: GQResolvers<
             nextWorkingSetInputs: nextSet.nextWorkingSetInputs?.map(
               (input) => ({ ...input, __typename: "WorkoutSetInput" }),
             ),
+            effortChange: nextSet.effortChange && {
+              ...nextSet.effortChange,
+              __typename: "WorkoutSetInput",
+            },
             exerciseSchedule: {
               ...nextSet.exerciseSchedule,
               ...nextSet.exerciseSchedule.exerciseProgram,
@@ -1699,6 +1703,10 @@ export const resolvers: GQResolvers<
             ...input,
             __typename: "WorkoutSetInput",
           })),
+          effortChange: nextSet.effortChange && {
+            ...nextSet.effortChange,
+            __typename: "WorkoutSetInput",
+          },
           exerciseSchedule: {
             ...nextSet.exerciseSchedule,
             ...nextSet.exerciseSchedule.exerciseProgram,
@@ -2149,6 +2157,8 @@ export const typeDefs = gql`
     successful: Boolean
     nextWorkingSets: Int
     nextWorkingSetInputs: [WorkoutSetInput!]
+    "How much its effort is up or down from the last attempt's"
+    effortChange: WorkoutSetInput
     "Where it's done, if anywhere in particular"
     locationId: String
     "Where the exercise has been done most often lately"
