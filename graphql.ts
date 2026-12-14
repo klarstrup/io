@@ -225,6 +225,11 @@ export const resolvers: GQResolvers<
         __typename: "User",
         // zzz
         journalEntries: undefined as unknown as GQJournalEntriesConnection,
+        // With the defaults for what isn't set
+        sleepSchedule: {
+          ...getSleepSchedule(user),
+          __typename: "SleepSchedule",
+        },
         dataSources: user.dataSources?.map((dataSource) => ({
           ...dataSource,
           config: JSON.stringify(dataSource.config),
@@ -1960,6 +1965,7 @@ export const typeDefs = gql`
     weightTimeSeries: [FloatTimeSeriesEntry!]
     fatRatio: Float
     fatRatioTimeSeries: [FloatTimeSeriesEntry!]
+    sleepSchedule: SleepSchedule!
     sleepDebt: Float
     sleepDebtFraction: Float
     sleepDebtFractionTimeSeries: [FloatTimeSeriesEntry!]
@@ -2024,6 +2030,14 @@ export const typeDefs = gql`
     locationId: String
     "Where an ideal sleep is slept, when it's an address that isn't a location"
     address: String
+  }
+
+  "When to go to bed and for how long, for the ideal nights"
+  type SleepSchedule {
+    "By the weekday of the evening, 0 being Sunday, in minutes after the evening's midnight"
+    bedtimes: [Int!]!
+    sleepMinutes: Int!
+    getReadyMinutes: Int!
   }
 
   "What has to be set off for in the morning after an ideal sleep"

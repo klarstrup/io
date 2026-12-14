@@ -226,25 +226,98 @@ export interface SleepPlanEdit {
   address?: string | null;
 }
 
+const FIVE_MINUTES_SECONDS = 5 * 60;
+
+/**
+ * The night after an evening, like 2026-12-14. It starts at the usual
+ * bedtime, or earlier when the morning's plan needs getting up earlier. An end
+ * edited by hand is got up for instead of the plan, and a start edited by hand
+ * is kept. It's on the five minutes, like the times it's moved to, and so is
+ * falling asleep.
+ */
+function getIdealNight(
+  evening: string,
+  timeZone: string,
+  { bedtimes, sleepMinutes, getReadyMinutes }: SleepSchedule,
+  typicalFallAsleepSeconds: number,
+  plan?: SleepPlan | null,
+  edit?: SleepPlanEdit,
+): GQSleep {
+  const sleepSeconds = sleepMinutes * 60;
+  const fallAsleepSeconds =
+    Math.round(typicalFallAsleepSeconds / FIVE_MINUTES_SECONDS) *
+    FIVE_MINUTES_SECONDS;
+  const getReadySeconds = getReadyMinutes * 60;
+  const usualBedtime = timeAfterEvening(
+    evening,
+    bedtimes[new Date(evening).getUTCDay()]!,
+    timeZone,
+  );
+  const bedtimeToWakeUpBy = (wakeUpBy?: Date) =>
+    wakeUpBy
+      ? min([
+          usualBedtime,
+          // The five minutes before, to be up in time
+          new Date(
+            Math.floor(
+              +subSeconds(wakeUpBy, sleepSeconds + fallAsleepSeconds) /
+                (FIVE_MINUTES_SECONDS * 1000),
+            ) *
+              FIVE_MINUTES_SECONDS *
+              1000,
+          ),
+        ])
+      : usualBedtime;
+  const idealStartedAt = bedtimeToWakeUpBy(
+    plan
+      ? subSeconds(plan.start, plan.travelSeconds + getReadySeconds)
+      : undefined,
+  );
+  const idealEndedAt = addSeconds(
+    idealStartedAt,
+    fallAsleepSeconds + sleepSeconds,
+  );
+  const startedAt =
+    edit?.startedAt ??
+    (edit?.endedAt ? bedtimeToWakeUpBy(edit.endedAt) : idealStartedAt);
+  const endedAt =
+    edit?.endedAt ?? addSeconds(startedAt, fallAsleepSeconds + sleepSeconds);
+
+  return {
+    __typename: "Sleep",
+    id: idealSleepIdPrefix + evening,
+    startedAt,
+    endedAt,
+    totalSleepTime: Math.max(
+      0,
+      differenceInSeconds(endedAt, startedAt) - fallAsleepSeconds,
+    ),
+    idealStartedAt: edit?.startedAt ? idealStartedAt : undefined,
+    idealEndedAt: edit?.endedAt ? idealEndedAt : undefined,
+    locationId: edit?.locationId,
+    address: edit?.address,
+    // Why it's earlier than usual, also once it's moved, to work it out again
+    plan:
+      plan && idealStartedAt < usualBedtime
+        ? { __typename: "SleepPlan", ...plan, getReadySeconds }
+        : undefined,
+  };
+}
+
 /**
  * The nights that overlap the interval, except those already over, so that a
- * night's sleep goes away by itself in the morning. A night starts at the
- * usual bedtime, or earlier when the morning's plan, by the date of
- * the night's evening, needs getting up earlier. An end edited by hand is
- * got up for instead of the plan, and a start edited by hand is kept.
+ * night's sleep goes away by itself in the morning, each by the plan for its
+ * morning and as edited by hand, by the date of the night's evening
  */
 export function getIdealSleepsBetween(
   interval: { start: Date; end: Date },
   timeZone: string,
   now = new Date(),
   sleepPlans = new Map<string, SleepPlan>(),
-  { bedtimes, sleepMinutes, getReadyMinutes } = defaultSleepSchedule,
-  fallAsleepSeconds = 0,
-  /** Nights edited by hand, by the date of their evening */
+  schedule = defaultSleepSchedule,
+  typicalFallAsleepSeconds = 0,
   sleepPlanEdits = new Map<string, SleepPlanEdit>(),
 ): GQSleep[] {
-  const sleepSeconds = sleepMinutes * 60;
-  const getReadySeconds = getReadyMinutes * 60;
   const nights: GQSleep[] = [];
   // The night before the interval can still be going on at its start
   for (
@@ -253,57 +326,77 @@ export function getIdealSleepsBetween(
     evening = addDays(evening, 1)
   ) {
     const eveningDate = dateToString(evening);
-    const usualBedtime = timeAfterEvening(
+    const night = getIdealNight(
       eveningDate,
-      bedtimes[evening.getDay()]!,
       timeZone,
+      schedule,
+      typicalFallAsleepSeconds,
+      sleepPlans.get(eveningDate),
+      sleepPlanEdits.get(eveningDate),
     );
-    const plan = sleepPlans.get(eveningDate);
-    const bedtimeToWakeUpBy = (wakeUpBy?: Date) =>
-      wakeUpBy
-        ? min([
-            usualBedtime,
-            subSeconds(wakeUpBy, sleepSeconds + fallAsleepSeconds),
-          ])
-        : usualBedtime;
-    const idealStartedAt = bedtimeToWakeUpBy(
-      plan && subSeconds(plan.start, plan.travelSeconds + getReadySeconds),
-    );
-    const idealEndedAt = addSeconds(
-      idealStartedAt,
-      fallAsleepSeconds + sleepSeconds,
-    );
-    const edit = sleepPlanEdits.get(eveningDate);
-    const startedAt =
-      edit?.startedAt ??
-      (edit?.endedAt ? bedtimeToWakeUpBy(edit.endedAt) : idealStartedAt);
-    const endedAt =
-      edit?.endedAt ?? addSeconds(startedAt, fallAsleepSeconds + sleepSeconds);
-    if (endedAt <= now) continue;
-    if (endedAt <= interval.start || startedAt >= interval.end) continue;
+    if (night.endedAt <= now) continue;
+    if (night.endedAt <= interval.start || night.startedAt >= interval.end) {
+      continue;
+    }
 
-    nights.push({
-      __typename: "Sleep",
-      id: idealSleepIdPrefix + eveningDate,
-      startedAt,
-      endedAt,
-      totalSleepTime: Math.max(
-        0,
-        differenceInSeconds(endedAt, startedAt) - fallAsleepSeconds,
-      ),
-      idealStartedAt: edit?.startedAt ? idealStartedAt : undefined,
-      idealEndedAt: edit?.endedAt ? idealEndedAt : undefined,
-      locationId: edit?.locationId,
-      address: edit?.address,
-      // Why it's earlier than usual
-      plan:
-        !edit?.startedAt &&
-        !edit?.endedAt &&
-        plan &&
-        idealStartedAt < usualBedtime
-          ? { __typename: "SleepPlan", ...plan, getReadySeconds }
-          : undefined,
-    });
+    nights.push(night);
   }
   return nights;
+}
+
+/**
+ * An ideal night moved to other times, or back to the ideal ones when they're
+ * null, as it'll be once it's saved, worked out from the night as it is
+ */
+export function moveIdealSleep(
+  sleep: Pick<
+    GQSleep,
+    | "id"
+    | "startedAt"
+    | "endedAt"
+    | "totalSleepTime"
+    | "idealStartedAt"
+    | "idealEndedAt"
+    | "plan"
+  >,
+  times: { startedAt?: Date | null; endedAt?: Date | null },
+  timeZone: string,
+  schedule: SleepSchedule,
+) {
+  // An end's edited when it's been moved from the ideal one
+  const edited = (field: "startedAt" | "endedAt") =>
+    times[field] !== undefined
+      ? (times[field] ?? undefined)
+      : (field === "startedAt" ? sleep.idealStartedAt : sleep.idealEndedAt)
+        ? sleep[field]
+        : undefined;
+  const { startedAt, endedAt, totalSleepTime, idealStartedAt, idealEndedAt } =
+    getIdealNight(
+      sleep.id.slice(idealSleepIdPrefix.length),
+      timeZone,
+      schedule,
+      differenceInSeconds(sleep.endedAt, sleep.startedAt) -
+        sleep.totalSleepTime,
+      sleep.plan,
+      { startedAt: edited("startedAt"), endedAt: edited("endedAt") },
+    );
+  return { startedAt, endedAt, totalSleepTime, idealStartedAt, idealEndedAt };
+}
+
+/** A night's time of day as when it is, a start before noon being after midnight and an end the morning after */
+export function sleepPlanTimeToDate(
+  evening: string,
+  field: "startedAt" | "endedAt",
+  time: string,
+  timeZone: string,
+) {
+  const minutes =
+    field === "startedAt" ? timeToBedtime(time) : timeToMinutes(time);
+  if (minutes === undefined) return undefined;
+
+  return timeAfterEvening(
+    evening,
+    field === "startedAt" ? minutes : minutes + DAY_MINUTES,
+    timeZone,
+  );
 }

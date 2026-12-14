@@ -7,11 +7,7 @@ import { v4 as uuid } from "uuid";
 import { authUser } from "../../auth";
 import { exercisesById } from "../../models/exercises";
 import { geocodeLocation } from "../../models/geocode.server";
-import {
-  timeAfterEvening,
-  timeToBedtime,
-  timeToMinutes,
-} from "../../models/idealSleep";
+import { sleepPlanTimeToDate, timeAfterEvening } from "../../models/idealSleep";
 import {
   type SleepPlanEditData,
   SleepPlanEdits,
@@ -379,44 +375,40 @@ async function updateSleepPlanEdit(
 }
 
 /**
- * Edits when the night after an evening, like 2026-12-14, starts or ends, to
- * a time of day, or back to the ideal time when there's no time. A start
+ * Edits when the night after an evening, like 2026-12-14, starts or ends or
+ * both, to a time of day, or back to the ideal time when it's null. A start
  * before noon is after midnight, and an end is the morning after.
  */
-export async function editSleepPlanTime(
+export async function editSleepPlanTimes(
   evening: string,
-  field: "startedAt" | "endedAt",
-  time: string | null,
+  times: { startedAt?: string | null; endedAt?: string | null },
 ) {
   const user = await authUser();
   if (!user) throw new Error("Unauthorized");
-  if (field !== "startedAt" && field !== "endedAt") {
-    throw new Error("Invalid field");
+
+  const $set: Partial<SleepPlanEditData> = {};
+  const $unset: Record<string, ""> = {};
+  for (const field of ["startedAt", "endedAt"] as const) {
+    const time = times[field];
+    if (time === undefined) continue;
+    if (time === null) {
+      $unset[field] = "";
+      continue;
+    }
+    const date = sleepPlanTimeToDate(
+      evening,
+      field,
+      time,
+      user.timeZone || DEFAULT_TIMEZONE,
+    );
+    if (!date) throw new Error("Invalid time");
+    $set[field] = date;
   }
 
-  const edit = { userId: user.id, evening: toEvening(evening, user) };
-  if (time === null) {
-    await updateSleepPlanEdit(edit, { $unset: { [field]: "" } });
-  } else {
-    const timeOfDay = timeToMinutes(time);
-    if (timeOfDay === undefined) throw new Error("Invalid time");
-    const minutes =
-      field === "startedAt"
-        ? timeToBedtime(time)!
-        : // The morning after
-          timeOfDay + 24 * 60;
-
-    await updateSleepPlanEdit(edit, {
-      $set: {
-        [field]: timeAfterEvening(
-          evening,
-          minutes,
-          user.timeZone || DEFAULT_TIMEZONE,
-        ),
-      },
-    });
-  }
-
+  await updateSleepPlanEdit(
+    { userId: user.id, evening: toEvening(evening, user) },
+    Object.keys($unset).length ? { $set, $unset } : { $set },
+  );
   emitIoUpdate(user.id);
 }
 

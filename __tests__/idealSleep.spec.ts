@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { getLocationFromJournalEntry } from "../app/diary/diaryUtils";
-import type { GQLocation } from "../graphql.generated/graphql";
+import type { GQLocation, GQSleep } from "../graphql.generated/graphql";
 import {
   bedtimeToTime,
   defaultSleepSchedule,
@@ -9,6 +9,7 @@ import {
   getSleepPlanNote,
   getTypicalFallAsleepSeconds,
   isIdealSleep,
+  moveIdealSleep,
   parseSleepSchedule,
   timeAfterEvening,
   timeToBedtime,
@@ -338,8 +339,9 @@ describe("falling asleep", () => {
       fallAsleepSeconds,
     );
 
-    // Up at 6:25, 8 hours asleep before that and 27 minutes falling asleep
-    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T21:58+01:00"));
+    // Up at 6:25, 8 hours asleep before that and 27 minutes falling asleep,
+    // which is the 25 minutes nearest
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T22:00+01:00"));
     expect(sleep?.endedAt).toEqual(new Date("2026-12-15T06:25+01:00"));
     expect(sleep?.totalSleepTime).toBe(8 * 60 * 60);
   });
@@ -355,7 +357,7 @@ describe("falling asleep", () => {
     );
 
     expect(sleep?.startedAt).toEqual(new Date("2026-12-15T01:00+01:00"));
-    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T09:27+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T09:25+01:00"));
   });
 
   test("usually takes as long as half the nights take", () => {
@@ -410,7 +412,8 @@ describe("a night edited by hand", () => {
     expect(sleep?.startedAt).toEqual(new Date("2026-12-14T23:00+01:00"));
     // Having fallen asleep and slept
     expect(sleep?.endedAt).toEqual(new Date("2026-12-15T07:20+01:00"));
-    expect(sleep?.plan).toBeUndefined();
+    // Still, for working out the night when it's moved again
+    expect(sleep?.plan?.summary).toBe("Standup");
     expect(sleep?.idealStartedAt).toEqual(new Date("2026-12-14T22:40+01:00"));
     expect(sleep?.idealEndedAt).toBeUndefined();
   });
@@ -420,7 +423,7 @@ describe("a night edited by hand", () => {
 
     expect(sleep?.startedAt).toEqual(new Date("2026-12-15T00:40+01:00"));
     expect(sleep?.endedAt).toEqual(new Date("2026-12-15T09:00+01:00"));
-    expect(sleep?.plan).toBeUndefined();
+    expect(sleep?.plan?.summary).toBe("Standup");
     expect(sleep?.idealStartedAt).toBeUndefined();
     expect(sleep?.idealEndedAt).toEqual(new Date("2026-12-15T07:00+01:00"));
   });
@@ -536,5 +539,169 @@ describe("where an ideal night is slept, for the diary's location changes", () =
       id: "Hotel Nord, Strandvej 1",
       name: "Hotel Nord, Strandvej 1",
     });
+  });
+});
+
+describe("on the five minutes, however long falling asleep or getting there takes", () => {
+  const night = {
+    start: new Date("2026-12-14T05:00+01:00"),
+    end: new Date("2026-12-15T05:00+01:00"),
+  };
+  const now = new Date("2026-12-14T12:00+01:00");
+  const fallAsleepSeconds = 14 * 60 + 23;
+
+  test("wakes up on the five minutes", () => {
+    const [sleep] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      undefined,
+      defaultSleepSchedule,
+      fallAsleepSeconds,
+    );
+
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-15T01:00+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T09:15+01:00"));
+    expect(sleep?.totalSleepTime).toBe(8 * 60 * 60);
+  });
+
+  test("goes to bed on the five minutes before, to be in time", () => {
+    const [sleep] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      new Map([
+        [
+          "2026-12-14",
+          {
+            summary: "Standup",
+            start: new Date("2026-12-15T08:00+01:00"),
+            travelSeconds: 35 * 60 + 20,
+          },
+        ],
+      ]),
+      defaultSleepSchedule,
+      fallAsleepSeconds,
+    );
+
+    // Up by 6:24:40, 8 hours and 15 minutes after 22:09:40
+    expect(sleep?.startedAt).toEqual(new Date("2026-12-14T22:05+01:00"));
+    expect(sleep?.endedAt).toEqual(new Date("2026-12-15T06:20+01:00"));
+  });
+
+  test("moving either end keeps the other on the five minutes", () => {
+    const [bedtimeMoved] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      undefined,
+      defaultSleepSchedule,
+      fallAsleepSeconds,
+      new Map([
+        ["2026-12-14", { startedAt: new Date("2026-12-14T23:30+01:00") }],
+      ]),
+    );
+    const [wakeUpMoved] = getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      undefined,
+      defaultSleepSchedule,
+      fallAsleepSeconds,
+      new Map([
+        ["2026-12-14", { endedAt: new Date("2026-12-15T07:00+01:00") }],
+      ]),
+    );
+
+    expect(bedtimeMoved?.endedAt).toEqual(new Date("2026-12-15T07:45+01:00"));
+    expect(bedtimeMoved?.idealStartedAt).toEqual(
+      new Date("2026-12-15T01:00+01:00"),
+    );
+    expect(wakeUpMoved?.startedAt).toEqual(new Date("2026-12-14T22:45+01:00"));
+    expect(wakeUpMoved?.idealEndedAt).toEqual(
+      new Date("2026-12-15T09:15+01:00"),
+    );
+  });
+});
+
+describe("moved on the client, as it'll be once it's saved", () => {
+  const night = {
+    start: new Date("2026-12-14T05:00+01:00"),
+    end: new Date("2026-12-15T05:00+01:00"),
+  };
+  const now = new Date("2026-12-14T12:00+01:00");
+  const schedule = { ...defaultSleepSchedule, sleepMinutes: 7 * 60 + 30 };
+  const fallAsleepSeconds = 14 * 60 + 23;
+  const standup = new Map([
+    [
+      "2026-12-14",
+      {
+        summary: "Standup",
+        start: new Date("2026-12-15T08:00+01:00"),
+        travelSeconds: 35 * 60 + 20,
+      },
+    ],
+  ]);
+  const saved = (edit?: { startedAt?: Date; endedAt?: Date }) =>
+    getIdealSleepsBetween(
+      night,
+      timeZone,
+      now,
+      standup,
+      schedule,
+      fallAsleepSeconds,
+      edit && new Map([["2026-12-14", edit]]),
+    )[0]!;
+  const times = (sleep: GQSleep) => ({
+    startedAt: sleep.startedAt,
+    endedAt: sleep.endedAt,
+    totalSleepTime: sleep.totalSleepTime,
+    idealStartedAt: sleep.idealStartedAt ?? undefined,
+    idealEndedAt: sleep.idealEndedAt ?? undefined,
+  });
+  const bedtime = new Date("2026-12-14T23:30+01:00");
+  const wakeUp = new Date("2026-12-15T07:15+01:00");
+
+  test.each([
+    ["the bedtime", {}, { startedAt: bedtime }],
+    ["the wake-up", {}, { endedAt: wakeUp }],
+    [
+      "the bedtime of a moved wake-up",
+      { endedAt: wakeUp },
+      { startedAt: bedtime },
+    ],
+    [
+      "the wake-up of a moved bedtime",
+      { startedAt: bedtime },
+      { endedAt: wakeUp },
+    ],
+    [
+      "a moved bedtime again",
+      { startedAt: bedtime },
+      { startedAt: new Date("2026-12-15T00:15+01:00") },
+    ],
+  ])("moving %s", (_, before, move) => {
+    expect(
+      times({
+        ...saved(before),
+        ...moveIdealSleep(saved(before), move, timeZone, schedule),
+      }),
+    ).toEqual(times(saved({ ...before, ...move })));
+  });
+
+  test("back to the ideal times", () => {
+    const moved = saved({ startedAt: bedtime, endedAt: wakeUp });
+
+    expect(
+      times({
+        ...moved,
+        ...moveIdealSleep(
+          moved,
+          { startedAt: null, endedAt: null },
+          timeZone,
+          schedule,
+        ),
+      }),
+    ).toEqual(times(saved()));
   });
 });

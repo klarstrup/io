@@ -1,31 +1,44 @@
 "use client";
 import { skipToken, useApolloClient, useQuery } from "@apollo/client/react";
+import {
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  useDraggable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
 import { faBed, faBedPulse } from "@fortawesome/free-solid-svg-icons";
 import type { Interval } from "date-fns";
-import { intervalToDuration } from "date-fns";
+import { addMinutes, intervalToDuration } from "date-fns";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import {
   type GQSleep,
   type GQUser,
   UserLocationsDocumentDocument,
 } from "../../graphql.generated/graphql";
+import { graphql } from "../../graphql.generated/gql";
 import { useClickOutside, useCurrentTime } from "../../hooks";
 import {
   idealSleepIdPrefix,
   getSleepPlanNote,
   isIdealSleep,
+  moveIdealSleep,
+  sleepPlanTimeToDate,
 } from "../../models/idealSleep";
 import { formatShortDuration } from "../../models/workout";
 import { cotemporality, DEFAULT_TIMEZONE } from "../../utils";
-import { editSleepPlanLocation, editSleepPlanTime } from "./actions";
+import { editSleepPlanLocation, editSleepPlanTimes } from "./actions";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import type { LocationChange, WithOrWithoutSeparatedEnd } from "./diaryUtils";
 import {
   getJournalEntryPrincipalDate,
   isSeparatedEnd,
   REFRESH_DIARY_EVENT,
+  scrollIntoView,
 } from "./diaryUtils";
 
 const isHome = (location: { name: string }) =>
@@ -42,6 +55,40 @@ const toPlaceValue = (place: {
       ? JSON.stringify({ address: place.address })
       : "";
 
+const formatTime = (date: Date, timeZone: string) =>
+  date.toLocaleTimeString("en-DK", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+/**
+ * On the five minutes, as the ideal times are to the second, like from how
+ * long it takes to fall asleep
+ */
+const toFiveMinutes = (date: Date) =>
+  new Date(Math.round(+date / 300_000) * 300_000);
+/** A time of day as a time input's value */
+const toTimeValue = (date: Date, timeZone: string) =>
+  formatTime(date, timeZone).replace(".", ":");
+
+/** For moving an ideal night at once, the way it'll be once it's saved */
+const UserSleepSchedule = graphql(`
+  query UserSleepSchedule {
+    user {
+      id
+      sleepSchedule {
+        bedtimes
+        sleepMinutes
+        getReadyMinutes
+      }
+    }
+  }
+`);
+
+/** How far an ideal night's time is dragged for each step it's moved by */
+const DRAG_STEP_PIXELS = 10;
+const DRAG_STEP_MINUTES = 5;
+
 export default function DiaryAgendaDaySleep({
   className,
   sleep,
@@ -49,6 +96,8 @@ export default function DiaryAgendaDaySleep({
   principalDate,
   cotemporalityOfSurroundingEvent,
   hasSeparatedEnd,
+  isFirstOfDay,
+  isLastOfDay,
   dayLocationChanges,
 }: {
   className?: string;
@@ -59,9 +108,12 @@ export default function DiaryAgendaDaySleep({
   principalDate?: ReturnType<typeof getJournalEntryPrincipalDate>;
   cotemporalityOfSurroundingEvent?: "current" | "past" | "future" | null;
   hasSeparatedEnd?: boolean;
+  isFirstOfDay?: boolean;
+  isLastOfDay?: boolean;
 }) {
   const router = useRouter();
   const now = useCurrentTime();
+  const client = useApolloClient();
   const duration = intervalToDuration({
     start: 0,
     end: sleep.totalSleepTime * 1000,
@@ -74,19 +126,21 @@ export default function DiaryAgendaDaySleep({
   }, [router, sleep.__typename, sleep.id]);
 
   const isSleepEnd = isSeparatedEnd(sleep);
-  const isIdeal = isIdealSleep(sleep);
-  // The date of the evening it's the night after
-  const evening = isIdeal
+  // An ideal night's bedtime last in its day and wake-up first in the next
+  // are open towards each other, for one card through the night, and as wide
+  // as the day on small or upright screens, for its halves to line up
+  const openEdgeClassName = isIdealSleep(sleep)
+    ? !isSleepEnd
+      ? isLastOfDay && "rounded-b-none border-b-0 max-sm:w-full portrait:w-full"
+      : isFirstOfDay &&
+        "rounded-t-none border-t-0 max-sm:w-full portrait:w-full"
+    : undefined;
+  const field = !isSleepEnd ? "startedAt" : "endedAt";
+  // The date of the evening it's the night after, an ideal night being
+  // planned at either end, and having no page of its own
+  const evening = isIdealSleep(sleep)
     ? sleep.id.slice(idealSleepIdPrefix.length)
     : undefined;
-  const [isEditing, setIsEditing] = useState(false);
-  // An ideal night is planned at either end, and has no page of its own
-  const onClick = !isIdeal
-    ? handleOnClick
-    : evening
-      ? // Closing it is a click outside its form, which saves it
-        () => setIsEditing(true)
-      : undefined;
   // Only when it's been moved from it
   const idealTime = !isSleepEnd ? sleep.idealStartedAt : sleep.idealEndedAt;
   // For the names of the locations of the plan
@@ -94,22 +148,174 @@ export default function DiaryAgendaDaySleep({
     UserLocationsDocumentDocument,
     sleep.plan ? {} : skipToken,
   ).data?.user?.locations;
-  const note = idealTime
-    ? `moved from ${idealTime.toLocaleTimeString("en-DK", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone,
-      })}`
+  const at = !isSleepEnd ? sleep.startedAt : sleep.endedAt;
+  // Kept at the ideal time, like when the other end's been moved, or moved by
+  // less than a minute, isn't moved
+  const isMoved = Boolean(
+    idealTime && formatTime(idealTime, timeZone) !== formatTime(at, timeZone),
+  );
+  const note = isMoved
+    ? `moved from ${formatTime(idealTime!, timeZone)}`
     : !isSleepEnd && sleep.plan
       ? getSleepPlanNote(sleep.plan, locations ?? [], timeZone)
       : undefined;
-  const time = (
-    !isSleepEnd ? sleep.startedAt : sleep.endedAt
-  ).toLocaleTimeString("en-DK", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone,
+
+  const [isActive, setIsActive] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, () => setIsActive(false));
+  const [status, setStatus] = useState<"saving" | "failed" | null>(null);
+  const schedule = useQuery(UserSleepSchedule, evening ? {} : skipToken).data
+    ?.user?.sleepSchedule;
+  /** Saves the night's times, back to the ideal ones when null, or where it's slept */
+  const save = async (changes: {
+    times?: { startedAt?: string | null; endedAt?: string | null };
+    place?: string;
+  }) => {
+    if (!evening) return false;
+
+    setStatus("saving");
+    // Moved at once, both ends, as it'll be once it's saved, and back should
+    // saving it fail
+    const id = client.cache.identify(sleep);
+    let undo: (() => void) | undefined;
+    if (changes.times && schedule && id) {
+      const { times } = changes;
+      const toDate = (field: "startedAt" | "endedAt") => {
+        const time = times[field];
+        // Null being back to the ideal time
+        if (time === null || time === undefined) return time;
+        return sleepPlanTimeToDate(evening, field, time, timeZone);
+      };
+      const toCache = (night: ReturnType<typeof moveIdealSleep>) => ({
+        id,
+        fields: Object.fromEntries(
+          Object.entries(night).map(([name, value]) => [
+            name,
+            () =>
+              value instanceof Date ? value.toISOString() : (value ?? null),
+          ]),
+        ),
+      });
+      const before = toCache({
+        startedAt: sleep.startedAt,
+        endedAt: sleep.endedAt,
+        totalSleepTime: sleep.totalSleepTime,
+        idealStartedAt: sleep.idealStartedAt,
+        idealEndedAt: sleep.idealEndedAt,
+      });
+      client.cache.modify(
+        toCache(
+          moveIdealSleep(
+            sleep,
+            { startedAt: toDate("startedAt"), endedAt: toDate("endedAt") },
+            timeZone,
+            schedule,
+          ),
+        ),
+      );
+      undo = () => client.cache.modify(before);
+    }
+    try {
+      if (changes.times) await editSleepPlanTimes(evening, changes.times);
+      if (changes.place !== undefined) {
+        await editSleepPlanLocation(
+          evening,
+          changes.place
+            ? (JSON.parse(changes.place) as
+                { locationId: string } | { address: string })
+            : null,
+        );
+        // For the nights slept at each location
+        void client.refetchQueries({
+          include: [UserLocationsDocumentDocument],
+        });
+      }
+      window.dispatchEvent(new Event(REFRESH_DIARY_EVENT));
+      setStatus(null);
+      return true;
+    } catch (error) {
+      console.error("Failed to edit sleep:", error);
+      undo?.();
+      setStatus("failed");
+      return false;
+    }
+  };
+
+  // Dragging the night up or down moves its time instead of it, and letting
+  // go of it sideways leaves it be
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 10 },
+    }),
+  );
+  const dndContextId = useId();
+  const toDrag = ({ x, y }: { x: number; y: number }) => ({
+    minutes: Math.round(y / DRAG_STEP_PIXELS) * DRAG_STEP_MINUTES,
+    isSideways: Math.abs(x) > Math.abs(y),
   });
+  const [drag, setDrag] = useState<ReturnType<typeof toDrag> | null>(null);
+  // How far the pointer's been moved, as dnd-kit's own delta also counts the
+  // page scrolling and the night changing size, it being for moving things
+  const dragRef = useRef<{
+    by: { x: number; y: number };
+    stop: () => void;
+  } | null>(null);
+  const endDrag = () => {
+    const by = dragRef.current?.by;
+    dragRef.current?.stop();
+    dragRef.current = null;
+    setDrag(null);
+    return by;
+  };
+  const shownMinutes = drag && !drag.isSideways ? drag.minutes : 0;
+  const time = formatTime(
+    shownMinutes ? toFiveMinutes(addMinutes(at, shownMinutes)) : at,
+    timeZone,
+  );
+
+  const content = (
+    <>
+      <div className="text-center font-semibold tabular-nums">{time}</div>{" "}
+      <div className="flex min-w-0 flex-col">
+        <div className="flex items-baseline gap-2">
+          <span className="whitespace-nowrap">
+            {evening
+              ? isMoved
+                ? isSleepEnd
+                  ? "Wake-up"
+                  : "Bedtime"
+                : isSleepEnd
+                  ? "Ideal wake-up"
+                  : "Ideal bedtime"
+              : isSleepEnd
+                ? "Got out of bed"
+                : "Went to bed"}
+          </span>
+          {isSleepEnd && !evening ? (
+            <span className="text-[0.666rem] whitespace-nowrap tabular-nums opacity-50">
+              {duration ? <>{formatShortDuration(duration)} slept</> : null}
+            </span>
+          ) : null}
+        </div>
+        {shownMinutes ? (
+          <span className="text-[0.666rem] leading-tight tabular-nums opacity-50">
+            {shownMinutes > 0 ? "+" : "−"}
+            {formatShortDuration(
+              intervalToDuration({
+                start: 0,
+                end: Math.abs(shownMinutes) * 60_000,
+              }),
+            )}
+          </span>
+        ) : note ? (
+          <span className="text-[0.666rem] leading-tight opacity-50">
+            {note}
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
 
   return (
     <DiaryAgendaDayEntry
@@ -120,87 +326,147 @@ export default function DiaryAgendaDaySleep({
       cotemporality={cotemporality(principalDate as Interval<Date, Date>, now)}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       isEntryWithSeparatedEnd={hasSeparatedEnd}
-      onClick={onClick}
-      className={twMerge(onClick && "cursor-pointer", className)}
+      onClick={evening ? undefined : handleOnClick}
+      className={twMerge(
+        !evening && "cursor-pointer",
+        className,
+        openEdgeClassName &&
+          (isSleepEnd ? "rounded-t-none pt-0" : "rounded-b-none pb-0"),
+      )}
       // So that a long note wraps instead of widening the day
       contentClassName="min-w-0"
     >
-      <div className="relative flex min-w-0 items-center gap-1.5 leading-snug">
-        {isEditing && evening ? (
-          <SleepPlanEditForm
-            evening={evening}
-            field={!isSleepEnd ? "startedAt" : "endedAt"}
-            time={time.replace(".", ":")}
-            isTimeMoved={Boolean(idealTime)}
-            place={toPlaceValue(sleep)}
-            dayLocationChanges={dayLocationChanges}
-            onDismiss={() => setIsEditing(false)}
-          />
-        ) : (
-          <div className="text-center font-semibold tabular-nums">{time}</div>
-        )}{" "}
-        <div className="flex min-w-0 flex-col">
-          <div className="flex items-baseline gap-2">
-            <span className="whitespace-nowrap">
-              {isIdeal
-                ? idealTime
-                  ? isSleepEnd
-                    ? "Wake-up"
-                    : "Bedtime"
-                  : isSleepEnd
-                    ? "Ideal wake-up"
-                    : "Ideal bedtime"
-                : isSleepEnd
-                  ? "Got out of bed"
-                  : "Went to bed"}
-            </span>
-            {isSleepEnd && !isIdeal ? (
-              <span className="text-[0.666rem] whitespace-nowrap tabular-nums opacity-50">
-                {duration ? <>{formatShortDuration(duration)} slept</> : null}
-              </span>
+      {evening ? (
+        <DndContext
+          id={dndContextId}
+          sensors={sensors}
+          autoScroll={false}
+          onDragStart={({ activatorEvent }) => {
+            const pointAt = (e: Event) =>
+              "touches" in e
+                ? (e as TouchEvent).touches[0]
+                : (e as MouseEvent | PointerEvent);
+            const from = pointAt(activatorEvent);
+            if (!from) return;
+            const { clientX, clientY } = from;
+            const onMove = (e: Event) => {
+              const to = pointAt(e);
+              if (!to || !dragRef.current) return;
+              dragRef.current.by = {
+                x: to.clientX - clientX,
+                y: to.clientY - clientY,
+              };
+              setDrag(toDrag(dragRef.current.by));
+            };
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("touchmove", onMove);
+            dragRef.current = {
+              by: { x: 0, y: 0 },
+              stop: () => {
+                window.removeEventListener("mousemove", onMove);
+                window.removeEventListener("touchmove", onMove);
+              },
+            };
+          }}
+          onDragCancel={endDrag}
+          onDragEnd={() => {
+            const by = endDrag();
+            if (!by) return;
+            const { minutes, isSideways } = toDrag(by);
+            if (isSideways || !minutes) return;
+
+            void save({
+              times: {
+                [field]: toTimeValue(
+                  toFiveMinutes(addMinutes(at, minutes)),
+                  timeZone,
+                ),
+              },
+            });
+          }}
+        >
+          <div
+            ref={ref}
+            className={twMerge(
+              "min-w-0 rounded-md border border-black/20 bg-white",
+              !isActive && "cursor-pointer",
+              openEdgeClassName,
+            )}
+            onClick={() => setIsActive(true)}
+          >
+            <TimeDragHandle
+              id={sleep.id + field}
+              disabled={status === "saving"}
+              className={
+                "flex min-w-0 items-center gap-1.5 px-1.5 py-0.5 leading-snug select-none [-webkit-touch-callout:none] " +
+                (drag ? "cursor-ns-resize" : "")
+              }
+            >
+              {content}
+            </TimeDragHandle>
+            {isActive ? (
+              <IdealSleepPanel
+                sleep={sleep}
+                timeZone={timeZone}
+                dayLocationChanges={dayLocationChanges}
+                status={status}
+                save={save}
+              />
             ) : null}
           </div>
-          {note ? (
-            <span className="text-[0.666rem] leading-tight opacity-50">
-              {note}
-            </span>
-          ) : null}
+        </DndContext>
+      ) : (
+        <div className="relative flex min-w-0 items-center gap-1.5 leading-snug">
+          {content}
         </div>
-      </div>
+      )}
     </DiaryAgendaDayEntry>
   );
 }
 
-/**
- * Edits an ideal night's bedtime or wake-up, or back to the ideal time, and
- * says where the night is slept, from the bedtime
- */
-function SleepPlanEditForm({
-  evening,
-  field,
-  time,
-  isTimeMoved,
-  place,
-  dayLocationChanges = [],
-  onDismiss,
+/** Dragged without moving, for how far it's dragged to move the night's time */
+function TimeDragHandle({
+  id,
+  disabled,
+  className,
+  children,
 }: {
-  evening: string;
-  field: "startedAt" | "endedAt";
-  time: string;
-  isTimeMoved: boolean;
-  /** Where the night's slept, as the drop-down's value */
-  place: string;
-  dayLocationChanges?: LocationChange[];
-  onDismiss: () => void;
+  id: string;
+  disabled: boolean;
+  className: string;
+  children: React.ReactNode;
 }) {
-  const [status, setStatus] = useState<"saving" | "failed" | null>(null);
-  const ref = useRef<HTMLFormElement>(null);
-  const isBedtime = field === "startedAt";
-  const client = useApolloClient();
-  const locations = useQuery(
-    UserLocationsDocumentDocument,
-    isBedtime ? {} : skipToken,
-  ).data?.user?.locations;
+  const { setNodeRef, listeners } = useDraggable({ id, disabled });
+  return (
+    <div ref={setNodeRef} {...listeners} className={className}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Moves an ideal night's bedtime, wake-up or how long it's slept, or back to
+ * the ideal times, and says where the night is slept
+ */
+function IdealSleepPanel({
+  sleep,
+  timeZone,
+  dayLocationChanges = [],
+  status,
+  save,
+}: {
+  sleep: GQSleep;
+  timeZone: string;
+  dayLocationChanges?: LocationChange[];
+  status: "saving" | "failed" | null;
+  save: (changes: {
+    times?: { startedAt?: string | null; endedAt?: string | null };
+    place?: string;
+  }) => Promise<boolean>;
+}) {
+  const place = toPlaceValue(sleep);
+  const locations = useQuery(UserLocationsDocumentDocument).data?.user
+    ?.locations;
   // The places of the day first, also those that aren't locations, then the
   // locations where nights have been slept the most, then the others by name
   const places = new Map<string, string>();
@@ -226,121 +492,147 @@ function SleepPlanEditForm({
     const { address } = JSON.parse(place) as { address?: string };
     places.set(place, address ?? "Somewhere");
   }
+  const isSaving = status === "saving";
 
-  const save = async (changes: { time?: string | null; place?: string }) => {
-    if (changes.time === undefined && changes.place === undefined) {
-      onDismiss();
-      return;
-    }
-
-    setStatus("saving");
-    try {
-      if (changes.time !== undefined) {
-        await editSleepPlanTime(evening, field, changes.time);
-      }
-      if (changes.place !== undefined) {
-        await editSleepPlanLocation(
-          evening,
-          changes.place
-            ? (JSON.parse(changes.place) as
-                { locationId: string } | { address: string })
-            : null,
-        );
-        // For the nights slept at each location
-        void client.refetchQueries({
-          include: [UserLocationsDocumentDocument],
-        });
-      }
-      window.dispatchEvent(new Event(REFRESH_DIARY_EVENT));
-      onDismiss();
-    } catch (error) {
-      console.error("Failed to edit sleep:", error);
-      setStatus("failed");
-    }
-  };
-  /** Saves what's been changed, leaving an unchanged time to follow the night's plan */
-  const saveForm = () => {
-    if (!ref.current || status === "saving") return;
-
-    const form = new FormData(ref.current);
-    const newTime = form.get("time");
-    const newPlace = form.get("place");
-    void save({
-      time:
-        typeof newTime === "string" && newTime && newTime !== time
-          ? newTime
-          : undefined,
-      place:
-        typeof newPlace === "string" && newPlace !== place
-          ? newPlace
-          : undefined,
-    });
-  };
-  useClickOutside(ref, saveForm);
+  const bedtime = toTimeValue(sleep.startedAt, timeZone);
+  const wakeUp = toTimeValue(sleep.endedAt, timeZone);
+  const hours = String(Math.round(sleep.totalSleepTime / 36) / 100);
+  const fallAsleepMs =
+    +sleep.endedAt - +sleep.startedAt - sleep.totalSleepTime * 1000;
+  // Sleeping longer or shorter keeps the wake-up when there's something to
+  // get up for and the bedtime hasn't been moved, or the wake-up has, and
+  // otherwise the bedtime
+  const isWakeUpKept = Boolean(
+    sleep.idealEndedAt || (sleep.plan && !sleep.idealStartedAt),
+  );
+  /** Saved when it's changed, on Enter or leaving it, and undone on Escape */
+  const inputProps = (value: string, onChange: (newValue: string) => void) => ({
+    defaultValue: value,
+    readOnly: isSaving,
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+      const newValue = e.currentTarget.value;
+      if (newValue && newValue !== value) onChange(newValue);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Escape") e.currentTarget.value = value;
+      if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+    },
+    className:
+      "rounded-md border border-black/10 bg-white px-1 py-0.5 text-black tabular-nums",
+  });
 
   return (
-    <form
-      ref={ref}
-      className="flex flex-wrap gap-1"
-      // Not to be taken for a click on the night
-      onClick={(e) => e.stopPropagation()}
-      onSubmit={(e) => {
-        e.preventDefault();
-        saveForm();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && status !== "saving") onDismiss();
-        // A time input doesn't submit by itself without a submit button
-        if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
-          e.preventDefault();
-          saveForm();
-        }
-      }}
+    <div
+      ref={scrollIntoView}
+      className="flex flex-col items-center gap-1 rounded-b-[5px] border-t border-black/20 bg-white p-1 text-sm text-black/60"
     >
-      <input
-        type="time"
-        name="time"
-        aria-label={isBedtime ? "Bedtime" : "Wake-up"}
-        title={
-          isBedtime
-            ? "Times before noon are after midnight"
-            : "The morning after"
-        }
-        autoFocus
-        required
-        defaultValue={time}
-        readOnly={status === "saving"}
-        className="rounded border border-black/20 bg-white px-1 py-0.5 tabular-nums"
-      />
-      {isBedtime ? (
-        <select
-          name="place"
-          aria-label="Sleeping at"
-          defaultValue={place}
-          disabled={status === "saving"}
-          className="rounded border border-black/20 bg-white px-1 py-0.5"
-        >
-          <option value="">Home</option>
-          {[...places].map(([value, name]) => (
-            <option key={value} value={value}>
-              {name}
-            </option>
-          ))}
-        </select>
+      {sleep.idealStartedAt || sleep.idealEndedAt || status === "failed" ? (
+        <div className="flex flex-wrap items-center justify-center gap-1">
+          {sleep.idealStartedAt || sleep.idealEndedAt ? (
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() =>
+                void save({ times: { startedAt: null, endedAt: null } })
+              }
+              className="text-md cursor-pointer rounded-xl bg-red-500/80 px-2 py-1 leading-none font-semibold text-white disabled:opacity-50"
+            >
+              Reset
+            </button>
+          ) : null}
+          {status === "failed" ? (
+            <span className="text-xs text-red-600">Failed</span>
+          ) : null}
+        </div>
       ) : null}
-      {status === "failed" ? (
-        <span className="self-center text-xs text-red-600">Failed</span>
-      ) : null}
-      {isTimeMoved ? (
-        <button
-          type="button"
-          disabled={status === "saving"}
-          onClick={() => void save({ time: null })}
-          className="cursor-pointer rounded border border-black/20 px-1 disabled:opacity-50"
-        >
-          Reset
-        </button>
-      ) : null}
-    </form>
+      {/* The inputs are keyed by their values to show them again once the night's been refreshed */}
+      <div className="grid grid-cols-[auto_auto] items-center gap-x-1.5 gap-y-1">
+        <label className="contents">
+          <span className="text-right">Bedtime</span>
+          <input
+            key={bedtime}
+            type="time"
+            required
+            title="Times before noon are after midnight"
+            {...inputProps(bedtime, (startedAt) => {
+              void save({ times: { startedAt } });
+            })}
+          />
+        </label>
+        <label className="contents">
+          <span className="text-right">Sleep</span>
+          <span className="flex items-center gap-1">
+            <input
+              key={hours}
+              type="number"
+              aria-label="Sleep"
+              required
+              min={1}
+              max={20}
+              step={0.25}
+              {...inputProps(hours, (newHours) => {
+                const ms = Number(newHours) * 3_600_000 + fallAsleepMs;
+                if (!(Number(newHours) > 0) || ms >= 86_400_000) return;
+                void save({
+                  times: isWakeUpKept
+                    ? {
+                        startedAt: toTimeValue(
+                          toFiveMinutes(new Date(+sleep.endedAt - ms)),
+                          timeZone,
+                        ),
+                        endedAt: wakeUp,
+                      }
+                    : {
+                        startedAt: bedtime,
+                        endedAt: toTimeValue(
+                          toFiveMinutes(new Date(+sleep.startedAt + ms)),
+                          timeZone,
+                        ),
+                      },
+                });
+              })}
+              className="w-16 rounded-md border border-black/10 bg-white px-1 py-0.5 text-black tabular-nums"
+            />
+            h
+            <Link
+              prefetch={false}
+              href="/user/settings"
+              title="Edit sleep schedule"
+              aria-label="Edit sleep schedule"
+            >
+              ✏️
+            </Link>
+          </span>
+        </label>
+        <label className="contents">
+          <span className="text-right">Wake-up</span>
+          <input
+            key={wakeUp}
+            type="time"
+            required
+            title="The morning after"
+            {...inputProps(wakeUp, (endedAt) => {
+              void save({ times: { endedAt } });
+            })}
+          />
+        </label>
+        <label className="contents">
+          <span className="text-right">Sleeping at</span>
+          <select
+            value={place}
+            disabled={isSaving}
+            onChange={(e) => void save({ place: e.target.value })}
+            className="justify-self-start rounded-md border border-black/10 bg-white px-1 py-0.5 text-black"
+          >
+            <option value="">Home</option>
+            {[...places].map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </div>
   );
 }

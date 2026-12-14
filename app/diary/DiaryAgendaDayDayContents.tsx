@@ -118,19 +118,15 @@ export function DiaryAgendaDayDayContents({
       const precedingJournalEntry = dayJournalEntries[i - 1];
       const followingJournalEntry = dayJournalEntries[i + 1];
 
-      let roundednessClassName = "";
-      if (
+      const isFirstOfDay =
         precedingJournalEntry?.__typename === "DateChange" ||
-        !precedingJournalEntry
-      ) {
-        roundednessClassName += " rounded-t-xl";
-      }
-      if (
+        !precedingJournalEntry;
+      const isLastOfDay =
         followingJournalEntry?.__typename === "DateChange" ||
-        !followingJournalEntry
-      ) {
-        roundednessClassName += " rounded-b-xl";
-      }
+        !followingJournalEntry;
+      let roundednessClassName = "";
+      if (isFirstOfDay) roundednessClassName += " rounded-t-xl";
+      if (isLastOfDay) roundednessClassName += " rounded-b-xl";
 
       const previousEntries = dayJournalEntries
         .slice(0, i)
@@ -247,6 +243,8 @@ export function DiaryAgendaDayDayContents({
             principalDate={principalDate}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             hasSeparatedEnd={!isSeparatedEnd(sleep)}
+            isFirstOfDay={isFirstOfDay}
+            isLastOfDay={isLastOfDay}
             dayLocationChanges={dayJournalEntries.filter(
               (entry): entry is LocationChange =>
                 entry.__typename === "LocationChange",
