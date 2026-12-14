@@ -1214,7 +1214,10 @@ export function DiaryAgendaDay({
       fetchPolicy: "no-cache",
       errorPolicy: journalEntriesErrorPolicy,
     });
-    if (signal.aborted || !page?.user?.journalEntries) return;
+    if (signal.aborted) return;
+    // Like when the session has expired, for the loader to wait before trying
+    // again instead of finding the end still near and asking right away
+    if (!page?.user?.journalEntries) throw new Error("No days loaded");
 
     beforeAdding?.();
     setLoadedRange((loadedRange) => ({

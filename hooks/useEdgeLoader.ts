@@ -19,7 +19,8 @@ const USER_INPUT_EVENTS = [
  * only costs the initial range.
  *
  * @param load Starts a load and returns its promise, or null when it can't
- * start right now, in which case it's tried again shortly. Its signal aborts when
+ * start right now, in which case it's tried again shortly. A load that fails is
+ * tried again later, and later still each time it fails again. Its signal aborts when
  * the list is left, as Next keeps the page around, hidden, where adding content
  * would lose its scroll position.
  */
@@ -43,6 +44,7 @@ export function useEdgeLoader(
     let isNear = false;
     let isLoading = false;
     let hasUserInteracted = false;
+    let failures = 0;
     let retryTimeout: ReturnType<typeof setTimeout> | undefined;
     const abortController = new AbortController();
 
@@ -76,12 +78,14 @@ export function useEdgeLoader(
         () => {
           if (abortController.signal.aborted) return;
           isLoading = false;
+          failures = 0;
           checkAgain();
         },
         () => {
           if (abortController.signal.aborted) return;
           isLoading = false;
-          retryIn(2000);
+          // Up to a minute apart, as with an expired session it keeps failing
+          retryIn(Math.min(2000 * 2 ** failures++, 60000));
         },
       );
     }
