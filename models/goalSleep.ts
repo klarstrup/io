@@ -2,9 +2,13 @@ import { TZDate } from "@date-fns/tz";
 import {
   addDays,
   addSeconds,
+  differenceInMinutes,
   differenceInSeconds,
   min,
   startOfDay,
+  subHours,
+  subMonths,
+  subQuarters,
   subSeconds,
 } from "date-fns";
 import type { GQSleepPlan, GQSleep } from "../graphql.generated/graphql";
@@ -36,19 +40,18 @@ export const getSleepSchedule = (
 
 const DAY_MINUTES = 24 * 60;
 
-/**
- * How long it usually takes to fall asleep, as long as half the nights take,
- * so a night of tossing and turning doesn't count for much
- */
-export function getTypicalFallAsleepSeconds(latencies: number[]) {
-  if (!latencies.length) return 15 * 60;
-
-  const sorted = [...latencies].sort((a, b) => a - b);
+/** What half of them are at most, so one far off doesn't count for much */
+function getMedian(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
   const middle = sorted.length / 2;
   return sorted.length % 2
     ? sorted[Math.floor(middle)]!
     : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
+
+/** How long it usually takes to fall asleep */
+export const getTypicalFallAsleepSeconds = (latencies: number[]) =>
+  latencies.length ? getMedian(latencies) : 15 * 60;
 
 /** A bedtime as the time of day, as a time input shows it */
 export const bedtimeToTime = (bedtime: number) =>
@@ -143,7 +146,7 @@ export function getMorningCommitments<
   return commitments.filter((event) => event.start <= until);
 }
 
-/** What an ideal bedtime earlier than usual is for */
+/** What a goal bedtime earlier than usual is for */
 export function getSleepPlanNote(
   plan: Pick<
     GQSleepPlan,
@@ -189,11 +192,14 @@ export function getSleepPlanNote(
   );
 }
 
-/** Before the date of the evening an ideal sleep is the night after, in its id */
-export const idealSleepIdPrefix = "ideal-sleep-";
+/**
+ * Before the date of the evening a goal sleep is the night after, in its id.
+ * Nights cached with another one would pass for nights that were slept.
+ */
+export const goalSleepIdPrefix = "ideal-sleep-";
 
-export const isIdealSleep = (sleep: Pick<GQSleep, "id">) =>
-  sleep.id.startsWith(idealSleepIdPrefix);
+export const isGoalSleep = (sleep: Pick<GQSleep, "id">) =>
+  sleep.id.startsWith(goalSleepIdPrefix);
 
 /** The time some minutes after the midnight starting an evening's date, like 2026-12-14 */
 export function timeAfterEvening(
@@ -228,6 +234,10 @@ export interface SleepPlanEdit {
 
 const FIVE_MINUTES_SECONDS = 5 * 60;
 
+/** How long a goal night leaves for falling asleep, on the five minutes like its times */
+export const toGoalFallAsleepSeconds = (typicalSeconds: number) =>
+  Math.round(typicalSeconds / FIVE_MINUTES_SECONDS) * FIVE_MINUTES_SECONDS;
+
 /**
  * The night after an evening, like 2026-12-14. It starts at the usual
  * bedtime, or earlier when the morning's plan needs getting up earlier. An end
@@ -235,7 +245,7 @@ const FIVE_MINUTES_SECONDS = 5 * 60;
  * is kept. It's on the five minutes, like the times it's moved to, and so is
  * falling asleep.
  */
-function getIdealNight(
+function getGoalNight(
   evening: string,
   timeZone: string,
   { bedtimes, sleepMinutes, getReadyMinutes }: SleepSchedule,
@@ -244,9 +254,7 @@ function getIdealNight(
   edit?: SleepPlanEdit,
 ): GQSleep {
   const sleepSeconds = sleepMinutes * 60;
-  const fallAsleepSeconds =
-    Math.round(typicalFallAsleepSeconds / FIVE_MINUTES_SECONDS) *
-    FIVE_MINUTES_SECONDS;
+  const fallAsleepSeconds = toGoalFallAsleepSeconds(typicalFallAsleepSeconds);
   const getReadySeconds = getReadyMinutes * 60;
   const usualBedtime = timeAfterEvening(
     evening,
@@ -285,7 +293,7 @@ function getIdealNight(
 
   return {
     __typename: "Sleep",
-    id: idealSleepIdPrefix + evening,
+    id: goalSleepIdPrefix + evening,
     startedAt,
     endedAt,
     totalSleepTime: Math.max(
@@ -304,12 +312,69 @@ function getIdealNight(
   };
 }
 
+/** By the weekday of the evening, the week starting on Monday */
+export const weekdaysFromMonday = [1, 2, 3, 4, 5, 6, 0];
+
+/**
+ * How well the schedule's been kept to in the past month and quarter, over all
+ * nights, whose weekday is null, and over those after each weekday's evening.
+ * Compared to the usual bedtimes, also when the morning needed getting up early.
+ */
+export function getSleepAdherence(
+  nights: Pick<GQSleep, "startedAt" | "endedAt" | "totalSleepTime">[],
+  timeZone: string,
+  schedule: SleepSchedule,
+  typicalFallAsleepSeconds: number,
+  now = new Date(),
+) {
+  const compared = nights.map(({ startedAt, endedAt, totalSleepTime }) => {
+    // A night begun before noon is the one after the evening before
+    const evening = dateToString(subHours(new TZDate(startedAt, timeZone), 12));
+    const goal = getGoalNight(
+      evening,
+      timeZone,
+      schedule,
+      typicalFallAsleepSeconds,
+    );
+    return {
+      weekday: new Date(evening).getUTCDay(),
+      endedAt,
+      totalSleepTime,
+      bedtimeMinutes: differenceInMinutes(startedAt, goal.startedAt),
+      wakeUpMinutes: differenceInMinutes(endedAt, goal.endedAt),
+    };
+  });
+  const summarize = (weekday: number | null, since: Date) => {
+    const those = compared.filter(
+      (night) =>
+        night.endedAt >= since &&
+        (weekday === null || night.weekday === weekday),
+    );
+    if (!those.length) return null;
+
+    const slept = those.reduce((sum, night) => sum + night.totalSleepTime, 0);
+    return {
+      /** How much later than the goal it's usually been gone to bed */
+      bedtimeMinutes: getMedian(those.map((night) => night.bedtimeMinutes)),
+      /** How much later than the goal it's usually been got up */
+      wakeUpMinutes: getMedian(those.map((night) => night.wakeUpMinutes)),
+      /** How much of the sleep there should have been there was */
+      sleepPercent: (slept / (those.length * schedule.sleepMinutes * 60)) * 100,
+    };
+  };
+  return [null, ...weekdaysFromMonday].map((weekday) => ({
+    weekday,
+    month: summarize(weekday, subMonths(now, 1)),
+    quarter: summarize(weekday, subQuarters(now, 1)),
+  }));
+}
+
 /**
  * The nights that overlap the interval, except those already over, so that a
  * night's sleep goes away by itself in the morning, each by the plan for its
  * morning and as edited by hand, by the date of the night's evening
  */
-export function getIdealSleepsBetween(
+export function getGoalSleepsBetween(
   interval: { start: Date; end: Date },
   timeZone: string,
   now = new Date(),
@@ -326,7 +391,7 @@ export function getIdealSleepsBetween(
     evening = addDays(evening, 1)
   ) {
     const eveningDate = dateToString(evening);
-    const night = getIdealNight(
+    const night = getGoalNight(
       eveningDate,
       timeZone,
       schedule,
@@ -345,10 +410,10 @@ export function getIdealSleepsBetween(
 }
 
 /**
- * An ideal night moved to other times, or back to the ideal ones when they're
+ * A goal night moved to other times, or back to the ideal ones when they're
  * null, as it'll be once it's saved, worked out from the night as it is
  */
-export function moveIdealSleep(
+export function moveGoalSleep(
   sleep: Pick<
     GQSleep,
     | "id"
@@ -371,8 +436,8 @@ export function moveIdealSleep(
         ? sleep[field]
         : undefined;
   const { startedAt, endedAt, totalSleepTime, idealStartedAt, idealEndedAt } =
-    getIdealNight(
-      sleep.id.slice(idealSleepIdPrefix.length),
+    getGoalNight(
+      sleep.id.slice(goalSleepIdPrefix.length),
       timeZone,
       schedule,
       differenceInSeconds(sleep.endedAt, sleep.startedAt) -

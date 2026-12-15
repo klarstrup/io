@@ -51,7 +51,7 @@ import {
   rangeToQuery,
   unique,
 } from "../utils";
-import { getUserSleepsBetween } from "./idealSleep.server";
+import { getUserSleepsBetween } from "./goalSleep.server";
 import { type ProxyCollection, proxyCollection } from "../utils.server";
 import { getGoalTodos } from "./todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
@@ -323,7 +323,7 @@ export const getUserJournalEntries = async (
         break;
       case "Sleep":
         hasPreviousPage = true;
-        hasNextPage = true; // The ideal sleeps of the nights to come
+        hasNextPage = true; // The goal sleeps of the nights to come
         promises.push(
           getUserSleepsBetween(user, interval, now).then((sleeps) =>
             entries.push(...sleeps),

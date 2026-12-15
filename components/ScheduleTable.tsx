@@ -95,6 +95,89 @@ export function ScheduleHeaderCells({
   );
 }
 
+/** What a goal is called, whether it's on and how often it's been done */
+export function GoalNameCell({
+  children,
+  enabled = true,
+  stats,
+  onEdit,
+}: {
+  /** Its name */
+  children: ReactNode;
+  enabled?: boolean;
+  /** None when it's never been done */
+  stats?: { lastDoneAt?: Date | null; count: number } | null;
+  onEdit: () => void;
+}) {
+  return (
+    <td className={"px-1 text-left whitespace-nowrap"}>
+      <div
+        className={
+          "flex items-center gap-1 " +
+          (enabled ? "text-gray-900" : "text-gray-500")
+        }
+      >
+        <div className={"flex flex-col items-center leading-snug"}>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="cursor-pointer text-xl text-gray-500"
+          >
+            ✍️
+          </button>
+          <span
+            title={enabled ? "Enabled" : "Disabled"}
+            className={"cursor-help text-xs"}
+          >
+            {enabled ? "✅" : "❌"}
+          </span>
+        </div>
+        <div className={"flex flex-col leading-snug"}>
+          {children}
+          {stats ? (
+            <div className="text-xs text-gray-500">
+              {stats.lastDoneAt ? (
+                <>
+                  ⏳ <DistanceToNowStrict date={stats.lastDoneAt} />{" "}
+                </>
+              ) : null}
+              ({stats.count} total)
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </td>
+  );
+}
+
+export const formatPercent = (percent: number) =>
+  `${percent.toLocaleString("en-DK", { maximumFractionDigits: 0 })}%`;
+
+/** What a goal is and how well it's been kept to, like in percent */
+export function GoalAdherenceCell({
+  children,
+  monthly,
+  quarterly,
+}: {
+  /** The goal, like "every 7 days" */
+  children: ReactNode;
+  monthly?: string | null;
+  quarterly?: string | null;
+}) {
+  return (
+    <td className="leading-none text-gray-500">
+      {children}
+      <br />
+      <small>
+        <small>
+          {monthly ? `${monthly} 1M` : "N/A"} /{" "}
+          {quarterly ? `${quarterly} 1Q` : "N/A"}
+        </small>
+      </small>
+    </td>
+  );
+}
+
 /** What a schedule is of, until when it's snoozed and how well it's kept to */
 export function ScheduleCells({
   children,
@@ -122,55 +205,16 @@ export function ScheduleCells({
 }) {
   const now = useCurrentTime();
   const { days } = schedule.frequency;
-  const formatAdherence = (count: number | undefined, since: Date) =>
+  const getAdherence = (count: number | undefined, since: Date) =>
     count && days
-      ? `${getAdherencePercent(count, since, now, days).toLocaleString(
-          "en-DK",
-          { maximumFractionDigits: 0 },
-        )}%`
+      ? formatPercent(getAdherencePercent(count, since, now, days))
       : null;
-  const monthly = formatAdherence(stats?.monthlyCount, subMonths(now, 1));
-  const quarterly = formatAdherence(stats?.quarterlyCount, subQuarters(now, 1));
 
   return (
     <>
-      <td className={"px-1 text-left whitespace-nowrap"}>
-        <div
-          className={
-            "flex items-center gap-1 " +
-            (schedule.enabled ? "text-gray-900" : "text-gray-500")
-          }
-        >
-          <div className={"flex flex-col items-center leading-snug"}>
-            <button
-              type="button"
-              onClick={onEdit}
-              className="cursor-pointer text-xl text-gray-500"
-            >
-              ✍️
-            </button>
-            <span
-              title={schedule.enabled ? "Enabled" : "Disabled"}
-              className={"cursor-help text-xs"}
-            >
-              {schedule.enabled ? "✅" : "❌"}
-            </span>
-          </div>
-          <div className={"flex flex-col leading-snug"}>
-            {children}
-            {stats ? (
-              <div className="text-xs text-gray-500">
-                {stats.lastDoneAt ? (
-                  <>
-                    ⏳ <DistanceToNowStrict date={stats.lastDoneAt} />{" "}
-                  </>
-                ) : null}
-                ({stats.count} total)
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </td>
+      <GoalNameCell enabled={schedule.enabled} stats={stats} onEdit={onEdit}>
+        {children}
+      </GoalNameCell>
       {anySnoozed ? (
         <td className="text-xs text-gray-500">
           {schedule.snoozedUntil && isFuture(schedule.snoozedUntil)
@@ -178,16 +222,12 @@ export function ScheduleCells({
             : null}
         </td>
       ) : null}
-      <td className="leading-none text-gray-500">
+      <GoalAdherenceCell
+        monthly={getAdherence(stats?.monthlyCount, subMonths(now, 1))}
+        quarterly={getAdherence(stats?.quarterlyCount, subQuarters(now, 1))}
+      >
         every {days ? `${days.toLocaleString("en-DK")} days` : "N/A"}
-        <br />
-        <small>
-          <small>
-            {monthly ? `${monthly} 1M` : "N/A"} /{" "}
-            {quarterly ? `${quarterly} 1Q` : "N/A"}
-          </small>
-        </small>
-      </td>
+      </GoalAdherenceCell>
     </>
   );
 }

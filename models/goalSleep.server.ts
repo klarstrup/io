@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import { addDays, addHours, max, min, startOfDay } from "date-fns";
+import { addDays, addHours, max, min, startOfDay, subQuarters } from "date-fns";
 import type { GQSleep } from "../graphql.generated/graphql";
 import {
   getUserIcalEventsBetween,
@@ -14,12 +14,13 @@ import { dateToString, dayStartHour, DEFAULT_TIMEZONE } from "../utils";
 import { proxyCollection } from "../utils.server";
 import {
   type SleepPlan,
-  getIdealSleepsBetween,
+  getGoalSleepsBetween,
   getMorningCommitments,
+  getSleepAdherence,
   getSleepSchedule,
   getTypicalFallAsleepSeconds,
   type SleepPlanEdit,
-} from "./idealSleep";
+} from "./goalSleep";
 import {
   type Coordinates,
   findLocationAtAddress,
@@ -57,12 +58,14 @@ export async function getUserNightCounts(userId: string) {
   return new Map(counts.map(({ _id, nights }) => [_id, nights]));
 }
 
-/** How long it usually takes the user to fall asleep, going by their latest nights */
-export async function getUserFallAsleepSeconds(user: IUser) {
-  const withingsUserId = user.dataSources?.find(
+const getWithingsUserId = (user: IUser) =>
+  user.dataSources?.find(
     (dataSource) => dataSource.source === DataSource.Withings,
   )?.config?.accessTokenResponse?.userid;
 
+/** How long it usually takes the user to fall asleep, going by their latest nights */
+export async function getUserFallAsleepSeconds(user: IUser) {
+  const withingsUserId = getWithingsUserId(user);
   if (!withingsUserId) return getTypicalFallAsleepSeconds([]);
 
   const nights = await WithingsSleepSummarySeries.find(
@@ -79,6 +82,38 @@ export async function getUserFallAsleepSeconds(user: IUser) {
       .map((night) => night.data.sleep_latency)
       .filter((latency) => typeof latency === "number"),
   );
+}
+
+/** What the sleep goal's table shows, of the nights that were recorded */
+export async function getUserSleepStats(user: IUser) {
+  const _withings_userId = Number(getWithingsUserId(user));
+  const [fallAsleepSeconds, count, latest, nights] = await Promise.all([
+    getUserFallAsleepSeconds(user),
+    WithingsSleepSummarySeries.countDocuments({ _withings_userId }),
+    WithingsSleepSummarySeries.findOne(
+      { _withings_userId },
+      { sort: { endedAt: -1 }, projection: { endedAt: 1 } },
+    ),
+    WithingsSleepSummarySeries.find(
+      { _withings_userId, endedAt: { $gte: subQuarters(new Date(), 1) } },
+      { projection: { startedAt: 1, endedAt: 1, data: 1 } },
+    ).toArray(),
+  ]);
+
+  return {
+    fallAsleepSeconds,
+    total: latest && { lastDoneAt: latest.endedAt, count },
+    adherence: getSleepAdherence(
+      nights.map(({ startedAt, endedAt, data }) => ({
+        startedAt,
+        endedAt,
+        totalSleepTime: data.total_sleep_time,
+      })),
+      user.timeZone || DEFAULT_TIMEZONE,
+      getSleepSchedule(user),
+      fallAsleepSeconds,
+    ),
+  };
 }
 
 const toCoordinates = ({
@@ -227,7 +262,7 @@ export async function getUserSleepPlans(
 }
 
 /**
- * The user's sleeps in the interval, and the ideal ones of the nights no sleep
+ * The user's sleeps in the interval, and the goal ones of the nights no sleep
  * is in for yet, planned for the mornings after them and as edited by hand
  */
 export async function getUserSleepsBetween(
@@ -274,7 +309,7 @@ export async function getUserSleepsBetween(
       getUserSleepPlans(user, interval, now, sleepPlanEditsPromise),
     ]);
 
-  const idealSleeps = getIdealSleepsBetween(
+  const goalSleeps = getGoalSleepsBetween(
     interval,
     timeZone,
     now,
@@ -286,12 +321,12 @@ export async function getUserSleepsBetween(
   return [
     ...sleeps,
     // Not the nights a sleep is in for already
-    ...idealSleeps.filter(
-      (idealSleep) =>
+    ...goalSleeps.filter(
+      (goalSleep) =>
         !sleeps.some(
           (sleep) =>
-            sleep.startedAt < idealSleep.endedAt &&
-            sleep.endedAt > idealSleep.startedAt,
+            sleep.startedAt < goalSleep.endedAt &&
+            sleep.endedAt > goalSleep.startedAt,
         ),
     ),
   ];

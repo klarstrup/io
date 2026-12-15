@@ -56,8 +56,8 @@ import {
   ensureLocation,
   Locations,
 } from "./models/location.server";
-import { getSleepSchedule } from "./models/idealSleep";
-import { getUserNightCounts } from "./models/idealSleep.server";
+import { getSleepSchedule } from "./models/goalSleep";
+import { getUserNightCounts } from "./models/goalSleep.server";
 import { getGoalTodos } from "./models/todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
@@ -143,7 +143,7 @@ async function getBusynessFraction(
         return hours;
       }),
   );
-  const totalHours = 2 * 7 * (24 - getSleepSchedule(user).sleepMinutes / 60); // Total hours in two weeks, subtracting ideal sleep hours
+  const totalHours = 2 * 7 * (24 - getSleepSchedule(user).sleepMinutes / 60); // Total hours in two weeks, subtracting goal sleep hours
   return hoursWithEvents.size / totalHours;
 }
 
@@ -531,10 +531,10 @@ export const resolvers: GQResolvers<
         0,
       );
 
-      const idealSleepTime =
+      const goalSleepTime =
         getSleepSchedule(user).sleepMinutes * 60 * sleepEntries.length;
 
-      return totalSleepTime - idealSleepTime;
+      return totalSleepTime - goalSleepTime;
     },
     sleepDebtFraction: async (_parent, _args, context) => {
       const user = context?.user ?? (await authUser());
@@ -559,10 +559,10 @@ export const resolvers: GQResolvers<
         0,
       );
 
-      const idealSleepTime =
+      const goalSleepTime =
         getSleepSchedule(user).sleepMinutes * 60 * sleepEntries.length;
 
-      return totalSleepTime / idealSleepTime;
+      return totalSleepTime / goalSleepTime;
     },
     sleepDebtFractionTimeSeries: async (_parent, _args, context) => {
       const user = context?.user ?? (await authUser());
@@ -597,12 +597,12 @@ export const resolvers: GQResolvers<
           0,
         );
 
-        const idealSleepTime =
+        const goalSleepTime =
           getSleepSchedule(user).sleepMinutes * 60 * windowEntries.length;
 
         sleepDebtFractionTimeSeries.push({
           timestamp: windowEntries[windowEntries.length - 1]!.endedAt,
-          value: totalSleepTime / idealSleepTime,
+          value: totalSleepTime / goalSleepTime,
           __typename: "FloatTimeSeriesEntry",
         });
       }
@@ -2191,19 +2191,19 @@ export const typeDefs = gql`
     startedAt: Date!
     endedAt: Date!
     totalSleepTime: Float!
-    "Why an ideal sleep's bedtime is earlier than usual"
+    "Why a goal sleep's bedtime is earlier than usual"
     plan: SleepPlan
-    "An ideal sleep's ideal bedtime, when it's been moved by hand"
+    "A goal sleep's ideal bedtime, when it's been moved by hand"
     idealStartedAt: Date
-    "An ideal sleep's ideal wake-up, when it's been moved by hand"
+    "A goal sleep's ideal wake-up, when it's been moved by hand"
     idealEndedAt: Date
-    "Where an ideal sleep is slept, when it's not at home"
+    "Where a goal sleep is slept, when it's not at home"
     locationId: String
-    "Where an ideal sleep is slept, when it's an address that isn't a location"
+    "Where a goal sleep is slept, when it's an address that isn't a location"
     address: String
   }
 
-  "When to go to bed and for how long, for the ideal nights"
+  "When to go to bed and for how long, for the goal nights"
   type SleepSchedule {
     "By the weekday of the evening, 0 being Sunday, in minutes after the evening's midnight"
     bedtimes: [Int!]!
@@ -2211,7 +2211,7 @@ export const typeDefs = gql`
     getReadyMinutes: Int!
   }
 
-  "What has to be set off for in the morning after an ideal sleep"
+  "What has to be set off for in the morning after a goal sleep"
   type SleepPlan {
     summary: String!
     start: Date!

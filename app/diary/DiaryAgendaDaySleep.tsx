@@ -23,12 +23,12 @@ import {
 import { graphql } from "../../graphql.generated/gql";
 import { useClickOutside, useCurrentTime } from "../../hooks";
 import {
-  idealSleepIdPrefix,
+  goalSleepIdPrefix,
   getSleepPlanNote,
-  isIdealSleep,
-  moveIdealSleep,
+  isGoalSleep,
+  moveGoalSleep,
   sleepPlanTimeToDate,
-} from "../../models/idealSleep";
+} from "../../models/goalSleep";
 import { formatShortDuration } from "../../models/workout";
 import { cotemporality, DEFAULT_TIMEZONE } from "../../utils";
 import { editSleepPlanLocation, editSleepPlanTimes } from "./actions";
@@ -71,7 +71,7 @@ const toFiveMinutes = (date: Date) =>
 const toTimeValue = (date: Date, timeZone: string) =>
   formatTime(date, timeZone).replace(".", ":");
 
-/** For moving an ideal night at once, the way it'll be once it's saved */
+/** For moving a goal night at once, the way it'll be once it's saved */
 const UserSleepSchedule = graphql(`
   query UserSleepSchedule {
     user {
@@ -85,7 +85,7 @@ const UserSleepSchedule = graphql(`
   }
 `);
 
-/** How far an ideal night's time is dragged for each step it's moved by */
+/** How far a goal night's time is dragged for each step it's moved by */
 const DRAG_STEP_PIXELS = 10;
 const DRAG_STEP_MINUTES = 5;
 
@@ -126,20 +126,20 @@ export default function DiaryAgendaDaySleep({
   }, [router, sleep.__typename, sleep.id]);
 
   const isSleepEnd = isSeparatedEnd(sleep);
-  // An ideal night's bedtime last in its day and wake-up first in the next
+  // A goal night's bedtime last in its day and wake-up first in the next
   // are open towards each other, for one card through the night, and as wide
   // as the day on small or upright screens, for its halves to line up
-  const openEdgeClassName = isIdealSleep(sleep)
+  const openEdgeClassName = isGoalSleep(sleep)
     ? !isSleepEnd
       ? isLastOfDay && "rounded-b-none border-b-0 max-sm:w-full portrait:w-full"
       : isFirstOfDay &&
         "rounded-t-none border-t-0 max-sm:w-full portrait:w-full"
     : undefined;
   const field = !isSleepEnd ? "startedAt" : "endedAt";
-  // The date of the evening it's the night after, an ideal night being
+  // The date of the evening it's the night after, a goal night being
   // planned at either end, and having no page of its own
-  const evening = isIdealSleep(sleep)
-    ? sleep.id.slice(idealSleepIdPrefix.length)
+  const evening = isGoalSleep(sleep)
+    ? sleep.id.slice(goalSleepIdPrefix.length)
     : undefined;
   // Only when it's been moved from it
   const idealTime = !isSleepEnd ? sleep.idealStartedAt : sleep.idealEndedAt;
@@ -186,7 +186,7 @@ export default function DiaryAgendaDaySleep({
         if (time === null || time === undefined) return time;
         return sleepPlanTimeToDate(evening, field, time, timeZone);
       };
-      const toCache = (night: ReturnType<typeof moveIdealSleep>) => ({
+      const toCache = (night: ReturnType<typeof moveGoalSleep>) => ({
         id,
         fields: Object.fromEntries(
           Object.entries(night).map(([name, value]) => [
@@ -205,7 +205,7 @@ export default function DiaryAgendaDaySleep({
       });
       client.cache.modify(
         toCache(
-          moveIdealSleep(
+          moveGoalSleep(
             sleep,
             { startedAt: toDate("startedAt"), endedAt: toDate("endedAt") },
             timeZone,
@@ -286,8 +286,8 @@ export default function DiaryAgendaDaySleep({
                   ? "Wake-up"
                   : "Bedtime"
                 : isSleepEnd
-                  ? "Ideal wake-up"
-                  : "Ideal bedtime"
+                  ? "Goal wake-up"
+                  : "Goal bedtime"
               : isSleepEnd
                 ? "Got out of bed"
                 : "Went to bed"}
@@ -405,7 +405,7 @@ export default function DiaryAgendaDaySleep({
               {content}
             </TimeDragHandle>
             {isActive ? (
-              <IdealSleepPanel
+              <GoalSleepPanel
                 sleep={sleep}
                 timeZone={timeZone}
                 dayLocationChanges={dayLocationChanges}
@@ -445,10 +445,10 @@ function TimeDragHandle({
 }
 
 /**
- * Moves an ideal night's bedtime, wake-up or how long it's slept, or back to
+ * Moves a goal night's bedtime, wake-up or how long it's slept, or back to
  * the ideal times, and says where the night is slept
  */
-function IdealSleepPanel({
+function GoalSleepPanel({
   sleep,
   timeZone,
   dayLocationChanges = [],
@@ -596,7 +596,7 @@ function IdealSleepPanel({
             h
             <Link
               prefetch={false}
-              href="/user/settings"
+              href="/user/goals"
               title="Edit sleep schedule"
               aria-label="Edit sleep schedule"
             >

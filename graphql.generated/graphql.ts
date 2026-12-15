@@ -775,24 +775,24 @@ export type GQSetNextSetLocationPayload = {
 
 export type GQSleep = GQJournalEntry & {
   __typename: 'Sleep';
-  /** Where an ideal sleep is slept, when it's an address that isn't a location */
+  /** Where a goal sleep is slept, when it's an address that isn't a location */
   address?: Maybe<Scalars['String']['output']>;
   deviceId?: Maybe<Scalars['String']['output']>;
   endedAt: Scalars['Date']['output'];
   id: Scalars['ID']['output'];
-  /** An ideal sleep's ideal wake-up, when it's been moved by hand */
+  /** A goal sleep's ideal wake-up, when it's been moved by hand */
   idealEndedAt?: Maybe<Scalars['Date']['output']>;
-  /** An ideal sleep's ideal bedtime, when it's been moved by hand */
+  /** A goal sleep's ideal bedtime, when it's been moved by hand */
   idealStartedAt?: Maybe<Scalars['Date']['output']>;
-  /** Where an ideal sleep is slept, when it's not at home */
+  /** Where a goal sleep is slept, when it's not at home */
   locationId?: Maybe<Scalars['String']['output']>;
-  /** Why an ideal sleep's bedtime is earlier than usual */
+  /** Why a goal sleep's bedtime is earlier than usual */
   plan?: Maybe<GQSleepPlan>;
   startedAt: Scalars['Date']['output'];
   totalSleepTime: Scalars['Float']['output'];
 };
 
-/** What has to be set off for in the morning after an ideal sleep */
+/** What has to be set off for in the morning after a goal sleep */
 export type GQSleepPlan = {
   __typename: 'SleepPlan';
   /** The address it's at, when that isn't a location's */
@@ -807,7 +807,7 @@ export type GQSleepPlan = {
   travelSeconds: Scalars['Float']['output'];
 };
 
-/** When to go to bed and for how long, for the ideal nights */
+/** When to go to bed and for how long, for the goal nights */
 export type GQSleepSchedule = {
   __typename: 'SleepSchedule';
   /** By the weekday of the evening, 0 being Sunday, in minutes after the evening's midnight */

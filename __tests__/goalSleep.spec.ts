@@ -4,25 +4,26 @@ import type { GQLocation, GQSleep } from "../graphql.generated/graphql";
 import {
   bedtimeToTime,
   defaultSleepSchedule,
-  getIdealSleepsBetween,
+  getGoalSleepsBetween,
+  getSleepAdherence,
   getMorningCommitments,
   getSleepPlanNote,
   getTypicalFallAsleepSeconds,
-  isIdealSleep,
-  moveIdealSleep,
+  isGoalSleep,
+  moveGoalSleep,
   parseSleepSchedule,
   timeAfterEvening,
   timeToBedtime,
   timeToMinutes,
-} from "../models/idealSleep";
+} from "../models/goalSleep";
 
 const timeZone = "Europe/Copenhagen";
 const starts = (sleeps: { startedAt: Date }[]) =>
   sleeps.map((sleep) => sleep.startedAt.toISOString());
 
-describe("getIdealSleepsBetween", () => {
+describe("getGoalSleepsBetween", () => {
   test("puts each night at its late bedtime, later still before the weekend", () => {
-    const sleeps = getIdealSleepsBetween(
+    const sleeps = getGoalSleepsBetween(
       {
         start: new Date("2026-12-14T05:00+01:00"),
         end: new Date("2026-12-21T05:00+01:00"),
@@ -46,7 +47,7 @@ describe("getIdealSleepsBetween", () => {
         __typename: "Sleep",
         totalSleepTime: 8 * 60 * 60,
       });
-      expect(isIdealSleep(sleep)).toBe(true);
+      expect(isGoalSleep(sleep)).toBe(true);
     }
   });
 
@@ -60,20 +61,12 @@ describe("getIdealSleepsBetween", () => {
 
     expect(
       starts(
-        getIdealSleepsBetween(
-          day,
-          timeZone,
-          new Date("2026-12-14T08:59+01:00"),
-        ),
+        getGoalSleepsBetween(day, timeZone, new Date("2026-12-14T08:59+01:00")),
       ),
     ).toEqual([sundayNight, mondayNight]);
     expect(
       starts(
-        getIdealSleepsBetween(
-          day,
-          timeZone,
-          new Date("2026-12-14T09:00+01:00"),
-        ),
+        getGoalSleepsBetween(day, timeZone, new Date("2026-12-14T09:00+01:00")),
       ),
     ).toEqual([mondayNight]);
   });
@@ -87,7 +80,7 @@ describe("the next morning", () => {
   const now = new Date("2026-12-14T12:00+01:00");
 
   test("moves bedtime earlier to get ready and get to the first thing in time", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -116,7 +109,7 @@ describe("the next morning", () => {
   });
 
   test("keeps the usual bedtime when the morning starts late", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -177,7 +170,7 @@ describe("the sleep schedule", () => {
   const now = new Date("2026-12-14T12:00+01:00");
 
   test("sets the usual bedtime and how long the night is", () => {
-    const [sleep] = getIdealSleepsBetween(night, timeZone, now, undefined, {
+    const [sleep] = getGoalSleepsBetween(night, timeZone, now, undefined, {
       ...defaultSleepSchedule,
       // Monday evening at half past midnight
       bedtimes: [1500, 24 * 60 + 30, 1500, 1500, 1500, 1560, 1560],
@@ -190,7 +183,7 @@ describe("the sleep schedule", () => {
   });
 
   test("gives as long to get ready as it says", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -321,7 +314,7 @@ describe("falling asleep", () => {
   const fallAsleepSeconds = 27 * 60;
 
   test("goes to bed early enough to fall asleep and still sleep enough", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -347,7 +340,7 @@ describe("falling asleep", () => {
   });
 
   test("wakes up later after the usual bedtime, having fallen asleep later", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -388,7 +381,7 @@ describe("a night edited by hand", () => {
     ],
   ]);
   const edited = (times: { startedAt?: string; endedAt?: string }) =>
-    getIdealSleepsBetween(
+    getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -448,7 +441,7 @@ describe("a night edited by hand", () => {
   });
 
   test("slept elsewhere, it says where, and still what for", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -466,7 +459,7 @@ describe("a night edited by hand", () => {
   });
 
   test("the others are left as they were", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -495,12 +488,12 @@ describe("a night edited by hand", () => {
   });
 });
 
-describe("where an ideal night is slept, for the diary's location changes", () => {
+describe("where a goal night is slept, for the diary's location changes", () => {
   const locations = [
     { id: "home", name: "Home" },
     { id: "mums", name: "Mum's" },
   ] as GQLocation[];
-  const [sleep] = getIdealSleepsBetween(
+  const [sleep] = getGoalSleepsBetween(
     {
       start: new Date("2026-12-14T05:00+01:00"),
       end: new Date("2026-12-15T05:00+01:00"),
@@ -551,7 +544,7 @@ describe("on the five minutes, however long falling asleep or getting there take
   const fallAsleepSeconds = 14 * 60 + 23;
 
   test("wakes up on the five minutes", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -566,7 +559,7 @@ describe("on the five minutes, however long falling asleep or getting there take
   });
 
   test("goes to bed on the five minutes before, to be in time", () => {
-    const [sleep] = getIdealSleepsBetween(
+    const [sleep] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -590,7 +583,7 @@ describe("on the five minutes, however long falling asleep or getting there take
   });
 
   test("moving either end keeps the other on the five minutes", () => {
-    const [bedtimeMoved] = getIdealSleepsBetween(
+    const [bedtimeMoved] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -601,7 +594,7 @@ describe("on the five minutes, however long falling asleep or getting there take
         ["2026-12-14", { startedAt: new Date("2026-12-14T23:30+01:00") }],
       ]),
     );
-    const [wakeUpMoved] = getIdealSleepsBetween(
+    const [wakeUpMoved] = getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -643,7 +636,7 @@ describe("moved on the client, as it'll be once it's saved", () => {
     ],
   ]);
   const saved = (edit?: { startedAt?: Date; endedAt?: Date }) =>
-    getIdealSleepsBetween(
+    getGoalSleepsBetween(
       night,
       timeZone,
       now,
@@ -684,7 +677,7 @@ describe("moved on the client, as it'll be once it's saved", () => {
     expect(
       times({
         ...saved(before),
-        ...moveIdealSleep(saved(before), move, timeZone, schedule),
+        ...moveGoalSleep(saved(before), move, timeZone, schedule),
       }),
     ).toEqual(times(saved({ ...before, ...move })));
   });
@@ -695,7 +688,7 @@ describe("moved on the client, as it'll be once it's saved", () => {
     expect(
       times({
         ...moved,
-        ...moveIdealSleep(
+        ...moveGoalSleep(
           moved,
           { startedAt: null, endedAt: null },
           timeZone,
@@ -703,5 +696,68 @@ describe("moved on the client, as it'll be once it's saved", () => {
         ),
       }),
     ).toEqual(times(saved()));
+  });
+});
+
+describe("getSleepAdherence", () => {
+  const now = new Date("2026-12-15T12:00+01:00");
+  // Goes to bed at 01:00, or 02:00 on Fridays and Saturdays, for 8 hours
+  const night = (startedAt: string, endedAt: string, hours: number) => ({
+    startedAt: new Date(startedAt),
+    endedAt: new Date(endedAt),
+    totalSleepTime: hours * 60 * 60,
+  });
+  const adherence = getSleepAdherence(
+    [
+      // The night after Monday 14 December, half an hour late and up on time
+      night("2026-12-15T01:30+01:00", "2026-12-15T09:15+01:00", 6),
+      // After Monday 7 December, but begun before midnight
+      night("2026-12-07T23:30+01:00", "2026-12-08T07:15+01:00", 8),
+      // After Friday 11 December
+      night("2026-12-12T02:00+01:00", "2026-12-12T10:45+01:00", 8),
+      // After Monday 12 October, in summer time, over a month ago
+      night("2026-10-13T03:00+02:00", "2026-10-13T11:15+02:00", 4),
+    ],
+    "Europe/Copenhagen",
+    defaultSleepSchedule,
+    15 * 60,
+    now,
+  );
+  const of = (weekday: number | null) =>
+    adherence.find((row) => row.weekday === weekday)!;
+
+  test("is of every night, then of each evening from Monday", () => {
+    expect(adherence.map(({ weekday }) => weekday)).toEqual([
+      null,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      0,
+    ]);
+  });
+
+  test("goes by the bedtime of the evening a night is after", () => {
+    // 30 minutes late and 90 early, and then 2 hours late as well
+    expect(of(1).month?.bedtimeMinutes).toBe(-30);
+    expect(of(1).quarter?.bedtimeMinutes).toBe(30);
+    expect(of(5).month?.bedtimeMinutes).toBe(0);
+  });
+
+  test("has how much later than the goal it's been got up", () => {
+    expect(of(1).month?.wakeUpMinutes).toBe(-60);
+    expect(of(5).month?.wakeUpMinutes).toBe(30);
+  });
+
+  test("has how much of the sleep there should have been there was", () => {
+    expect(of(1).month?.sleepPercent).toBe(87.5);
+    expect(of(1).quarter?.sleepPercent).toBe(75);
+    expect(of(null).quarter?.sleepPercent).toBe(81.25);
+  });
+
+  test("has nothing for evenings without nights", () => {
+    expect(of(2)).toEqual({ weekday: 2, month: null, quarter: null });
   });
 });

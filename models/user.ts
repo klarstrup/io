@@ -1,7 +1,7 @@
 import { User } from "better-auth/types";
 import type { Duration } from "../sources/fitocracy";
 import type { UserDataSource } from "../sources/utils";
-import type { SleepSchedule } from "./idealSleep";
+import type { SleepSchedule } from "./goalSleep";
 
 export interface IUser extends User {
   timeZone?: string | null;

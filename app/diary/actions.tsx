@@ -7,11 +7,15 @@ import { v4 as uuid } from "uuid";
 import { authUser } from "../../auth";
 import { exercisesById } from "../../models/exercises";
 import { geocodeLocation } from "../../models/geocode.server";
-import { sleepPlanTimeToDate, timeAfterEvening } from "../../models/idealSleep";
+import {
+  parseSleepSchedule,
+  sleepPlanTimeToDate,
+  timeAfterEvening,
+} from "../../models/goalSleep";
 import {
   type SleepPlanEditData,
   SleepPlanEdits,
-} from "../../models/idealSleep.server";
+} from "../../models/goalSleep.server";
 import { type LocationData, toPoint } from "../../models/location";
 import { assertUserLocation, Locations } from "../../models/location.server";
 import { getTodoMatchKey } from "../../models/todoSchedules";
@@ -278,6 +282,20 @@ export async function updateUserTodoSchedule(
     /** When it's next due, unless it's turned off */
     dueOn: goalTodo?.dueOn ?? null,
   };
+}
+
+/** Throws if the form has something its inputs don't allow */
+export async function updateUserSleepSchedule(formData: FormData) {
+  const user = await authUser();
+  if (!user) throw new Error("Unauthorized");
+
+  await Users.updateOne(
+    { _id: new ObjectId(user.id) },
+    { $set: { sleepSchedule: parseSleepSchedule(formData) } },
+  );
+
+  // The goal sleeps in open diaries change with it
+  emitIoUpdate(user.id);
 }
 
 export async function deleteUserTodoSchedule(
