@@ -2,7 +2,6 @@
 const nextConfig = {
   experimental: {
     turbopackRustReactCompiler: true,
-    turbopackGc: true,
     turbopackLazyDynamicImports: true,
     turbopackPluginRuntimeStrategy: "workerThreads",
     turbopackChunking: {
