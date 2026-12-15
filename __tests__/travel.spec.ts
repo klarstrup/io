@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { googleRoutes, travelSlot } from "../models/travel.server";
+import {
+  getTravelSeconds,
+  googleRoutes,
+  travelSlot,
+} from "../models/travel.server";
+import { mongoClient } from "../mongodb";
 
 const home = { latitude: 55.6761, longitude: 12.5683 };
 const office = { latitude: 55.6794, longitude: 12.5794 };
@@ -68,5 +73,39 @@ describe("travelSlot", () => {
     expect(travelSlot(new Date("2026-12-19T10:05+01:00"), timeZone)).toBe(
       "weekend 10:00",
     );
+  });
+});
+
+describe("getTravelSeconds", () => {
+  test("asks about a journey once, when it's asked about twice at the same time", async () => {
+    // Nothing cached, without a database
+    const connect = spyOn(mongoClient, "connect").mockResolvedValue({
+      db: () => ({
+        collection: () => ({
+          findOne: () => Promise.resolve(null),
+          updateOne: () => Promise.resolve({}),
+        }),
+      }),
+    } as never);
+    let asked = 0;
+    const provider = {
+      name: "test",
+      getTravelSeconds: async () => {
+        asked++;
+        await Bun.sleep(1);
+        return 600;
+      },
+    };
+    const arriveBy = new Date("2026-12-15T08:00+01:00");
+
+    expect(
+      await Promise.all([
+        getTravelSeconds(home, office, arriveBy, "Europe/Copenhagen", provider),
+        getTravelSeconds(home, office, arriveBy, "Europe/Copenhagen", provider),
+      ]),
+    ).toEqual([600, 600]);
+    expect(asked).toBe(1);
+
+    connect.mockRestore();
   });
 });

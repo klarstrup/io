@@ -78,6 +78,9 @@ interface TravelTime {
 
 const TravelTimes = proxyCollection<TravelTime>("travel_times");
 
+/** The lookups still going on, so a journey asked about again meanwhile is looked up once */
+const lookups = new Map<string, Promise<number | null>>();
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long a journey's time is trusted, and how long one that failed isn't retried */
 const KEEP_MS = 30 * DAY_MS;
@@ -106,27 +109,39 @@ export async function getTravelSeconds(
   // Already there
   if (key.from === key.to) return 0;
 
-  const now = Date.now();
-  const known = await TravelTimes.findOne({
-    ...key,
-    $or: [
-      { seconds: { $ne: null }, fetchedAt: { $gte: new Date(now - KEEP_MS) } },
-      { seconds: null, fetchedAt: { $gte: new Date(now - RETRY_MS) } },
-    ],
-  });
-  if (known) return known.seconds;
+  const id = JSON.stringify(key);
+  let lookup = lookups.get(id);
+  if (!lookup) {
+    lookup = (async () => {
+      const now = Date.now();
+      const known = await TravelTimes.findOne({
+        ...key,
+        $or: [
+          {
+            seconds: { $ne: null },
+            fetchedAt: { $gte: new Date(now - KEEP_MS) },
+          },
+          { seconds: null, fetchedAt: { $gte: new Date(now - RETRY_MS) } },
+        ],
+      });
+      if (known) return known.seconds;
 
-  const seconds = await provider
-    .getTravelSeconds(from, to, arriveBy)
-    .catch((error: unknown) => {
-      console.error("Failed to get travel time:", error);
-      return null;
-    });
-  await TravelTimes.updateOne(
-    key,
-    { $set: { seconds, fetchedAt: new Date(now) } },
-    { upsert: true },
-  );
+      const seconds = await provider
+        .getTravelSeconds(from, to, arriveBy)
+        .catch((error: unknown) => {
+          console.error("Failed to get travel time:", error);
+          return null;
+        });
+      await TravelTimes.updateOne(
+        key,
+        { $set: { seconds, fetchedAt: new Date(now) } },
+        { upsert: true },
+      );
 
-  return seconds;
+      return seconds;
+    })().finally(() => lookups.delete(id));
+    lookups.set(id, lookup);
+  }
+
+  return lookup;
 }

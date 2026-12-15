@@ -97,7 +97,10 @@ export async function getUserSleepPlans(
   user: IUser,
   interval: { start: Date; end: Date },
   now = new Date(),
-  sleepPlanEdits = new Map<string, SleepPlanEdit>(),
+  // A promise of them, to fetch them while the events and locations are
+  sleepPlanEditsPromise:
+    | Map<string, SleepPlanEdit>
+    | Promise<Map<string, SleepPlanEdit>> = new Map(),
 ) {
   const sleepPlans = new Map<string, SleepPlan>();
   const timeZone = user.timeZone || DEFAULT_TIMEZONE;
@@ -116,7 +119,7 @@ export async function getUserSleepPlans(
   }
   if (!mornings.length) return sleepPlans;
 
-  const [events, locations] = await Promise.all([
+  const [events, locations, sleepPlanEdits] = await Promise.all([
     Array.fromAsync(
       getUserIcalEventsBetween(user, {
         start: max([mornings[0]!.start, now]),
@@ -127,6 +130,7 @@ export async function getUserSleepPlans(
       { userId: user.id, deletedAt: { $exists: false } },
       { projection: { name: 1, knownAddresses: 1, point: 1 } },
     ).toArray(),
+    sleepPlanEditsPromise,
   ]);
   const home = locations.find(
     (location) => location.name.toLowerCase() === "home",
@@ -178,39 +182,46 @@ export async function getUserSleepPlans(
   };
 
   const attending = events.filter((event) => !isDeclinedByIo(event));
-  for (const { evening, start, end } of mornings) {
-    const edit = sleepPlanEdits.get(evening);
-    // Not on the map when it's an address that isn't a location
-    const origin = edit?.address
-      ? findLocationAtAddress(locations, edit.address)
-      : (locations.find(
-          (location) => String(location._id) === edit?.locationId,
-        ) ?? home);
-    // The one that has to be set off for first, like a later one further
-    // away, and of those as early the one that's somewhere, which says more
-    let plan: SleepPlan | undefined;
-    // One at a time, so that a journey asked about twice is looked up once
-    for (const event of getMorningCommitments(attending, { start, end })) {
-      const candidate: SleepPlan = {
-        summary: event.summary || "the first thing",
-        start: event.start,
-        ...(await getWayTo(event.location, event.start, origin)),
-      };
-      const leaving = +candidate.start - candidate.travelSeconds * 1000;
-      const planLeaving = plan && +plan.start - plan.travelSeconds * 1000;
-      if (
-        !plan ||
-        leaving < planLeaving! ||
-        (leaving === planLeaving &&
-          (candidate.placeLocationId || candidate.address) &&
-          !(plan.placeLocationId || plan.address))
-      ) {
-        plan = candidate;
+  // All the ways there at once: getTravelSeconds looks up a journey asked
+  // about twice meanwhile only once
+  await Promise.all(
+    mornings.map(async ({ evening, start, end }) => {
+      const edit = sleepPlanEdits.get(evening);
+      // Not on the map when it's an address that isn't a location
+      const origin = edit?.address
+        ? findLocationAtAddress(locations, edit.address)
+        : (locations.find(
+            (location) => String(location._id) === edit?.locationId,
+          ) ?? home);
+      const candidates = await Promise.all(
+        getMorningCommitments(attending, { start, end }).map(
+          async (event): Promise<SleepPlan> => ({
+            summary: event.summary || "the first thing",
+            start: event.start,
+            ...(await getWayTo(event.location, event.start, origin)),
+          }),
+        ),
+      );
+      // The one that has to be set off for first, like a later one further
+      // away, and of those as early the one that's somewhere, which says more
+      let plan: SleepPlan | undefined;
+      for (const candidate of candidates) {
+        const leaving = +candidate.start - candidate.travelSeconds * 1000;
+        const planLeaving = plan && +plan.start - plan.travelSeconds * 1000;
+        if (
+          !plan ||
+          leaving < planLeaving! ||
+          (leaving === planLeaving &&
+            (candidate.placeLocationId || candidate.address) &&
+            !(plan.placeLocationId || plan.address))
+        ) {
+          plan = candidate;
+        }
       }
-    }
 
-    if (plan) sleepPlans.set(evening, plan);
-  }
+      if (plan) sleepPlans.set(evening, plan);
+    }),
+  );
 
   return sleepPlans;
 }
@@ -225,7 +236,26 @@ export async function getUserSleepsBetween(
   now = new Date(),
 ) {
   const timeZone = user.timeZone || DEFAULT_TIMEZONE;
-  const [sleeps, fallAsleepSeconds, [sleepPlanEdits, sleepPlans]] =
+  const sleepPlanEditsPromise = SleepPlanEdits.find({
+    userId: user.id,
+    // The night before the interval can still be going on at its start
+    evening: {
+      $gte: startOfDay(addDays(new TZDate(interval.start, timeZone), -1)),
+      $lt: interval.end,
+    },
+  })
+    .toArray()
+    .then(
+      (edits) =>
+        // By the date of their evening
+        new Map<string, SleepPlanEdit>(
+          edits.map(({ evening, startedAt, endedAt, locationId, address }) => [
+            dateToString(new TZDate(evening, timeZone)),
+            { startedAt, endedAt, locationId, address },
+          ]),
+        ),
+    );
+  const [sleeps, fallAsleepSeconds, sleepPlanEdits, sleepPlans] =
     await Promise.all([
       Array.fromAsync(
         getUserWithingsSleepSummarySeriesBetween(user, interval),
@@ -239,31 +269,9 @@ export async function getUserSleepsBetween(
           }) satisfies GQSleep,
       ),
       getUserFallAsleepSeconds(user),
-      SleepPlanEdits.find({
-        userId: user.id,
-        // The night before the interval can still be going on at its start
-        evening: {
-          $gte: startOfDay(addDays(new TZDate(interval.start, timeZone), -1)),
-          $lt: interval.end,
-        },
-      })
-        .toArray()
-        .then(async (edits) => {
-          // By the date of their evening
-          const sleepPlanEdits = new Map<string, SleepPlanEdit>(
-            edits.map(
-              ({ evening, startedAt, endedAt, locationId, address }) => [
-                dateToString(new TZDate(evening, timeZone)),
-                { startedAt, endedAt, locationId, address },
-              ],
-            ),
-          );
-          // The mornings set off from where the nights are slept
-          return [
-            sleepPlanEdits,
-            await getUserSleepPlans(user, interval, now, sleepPlanEdits),
-          ] as const;
-        }),
+      sleepPlanEditsPromise,
+      // The mornings set off from where the nights are slept
+      getUserSleepPlans(user, interval, now, sleepPlanEditsPromise),
     ]);
 
   const idealSleeps = getIdealSleepsBetween(
