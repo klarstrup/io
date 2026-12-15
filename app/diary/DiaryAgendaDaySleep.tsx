@@ -33,6 +33,7 @@ import { formatShortDuration } from "../../models/workout";
 import { cotemporality, DEFAULT_TIMEZONE } from "../../utils";
 import { editSleepPlanLocation, editSleepPlanTimes } from "./actions";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
+import { GoalIndicator } from "./GoalIndicator";
 import type { LocationChange, WithOrWithoutSeparatedEnd } from "./diaryUtils";
 import {
   getJournalEntryPrincipalDate,
@@ -268,7 +269,18 @@ export default function DiaryAgendaDaySleep({
     setDrag(null);
     return by;
   };
-  const shownMinutes = drag && !drag.isSideways ? drag.minutes : 0;
+  // Shown where it was dropped until its new time gets here, which is a render
+  // later, instead of back at the old time in between
+  const [drop, setDrop] = useState<{ from: number; minutes: number } | null>(
+    null,
+  );
+  const shownMinutes = drag
+    ? drag.isSideways
+      ? 0
+      : drag.minutes
+    : drop?.from === +at
+      ? drop.minutes
+      : 0;
   const time = formatTime(
     shownMinutes ? toFiveMinutes(addMinutes(at, shownMinutes)) : at,
     timeZone,
@@ -281,13 +293,9 @@ export default function DiaryAgendaDaySleep({
         <div className="flex items-baseline gap-2">
           <span className="whitespace-nowrap">
             {evening
-              ? isMoved
-                ? isSleepEnd
-                  ? "Wake-up"
-                  : "Bedtime"
-                : isSleepEnd
-                  ? "Goal wake-up"
-                  : "Goal bedtime"
+              ? isSleepEnd
+                ? "Wake-up"
+                : "Bedtime"
               : isSleepEnd
                 ? "Got out of bed"
                 : "Went to bed"}
@@ -334,7 +342,7 @@ export default function DiaryAgendaDaySleep({
           (isSleepEnd ? "rounded-t-none pt-0" : "rounded-b-none pb-0"),
       )}
       // So that a long note wraps instead of widening the day
-      contentClassName="min-w-0"
+      contentClassName="min-w-0 gap-1"
     >
       {evening ? (
         <DndContext
@@ -375,6 +383,7 @@ export default function DiaryAgendaDaySleep({
             const { minutes, isSideways } = toDrag(by);
             if (isSideways || !minutes) return;
 
+            setDrop({ from: +at, minutes });
             void save({
               times: {
                 [field]: toTimeValue(
@@ -382,7 +391,7 @@ export default function DiaryAgendaDaySleep({
                   timeZone,
                 ),
               },
-            });
+            }).then(() => setDrop(null));
           }}
         >
           <div
@@ -414,6 +423,9 @@ export default function DiaryAgendaDaySleep({
               />
             ) : null}
           </div>
+          {/* Its room is kept when hidden, for the halves of the card through
+          the night to stay equally wide when only one of them's been moved */}
+          <GoalIndicator className={isMoved ? "invisible" : "mt-1"} />
         </DndContext>
       ) : (
         <div className="relative flex min-w-0 items-center gap-1.5 leading-snug">

@@ -14,6 +14,7 @@ import { useClickOutside, useCurrentTime, useEvent } from "../../hooks";
 import { ObjectId } from "../../vendor/objectid";
 import { addTodoToCache } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
+import { GoalIndicator } from "./GoalIndicator";
 import { SnoozeButton } from "./SnoozeButton";
 import {
   getCyclesOverdue,
@@ -192,7 +193,7 @@ export function DiaryAgendaDayGoalTodo({
         onClick={() => setIsActive(true)}
       >
         <div className="px-1.5 py-0.5 text-[1rem] font-medium wrap-break-word">
-          {todoSchedule.name} <span title="From a goal">🎯</span>
+          {todoSchedule.name}
         </div>
         {isActive && (
           <div
@@ -239,6 +240,7 @@ export function DiaryAgendaDayGoalTodo({
           </div>
         )}
       </div>
+      <GoalIndicator />
       {cyclesOverdue !== null && cyclesOverdue >= 1 && (
         <span className="text-[0.666rem] whitespace-nowrap text-red-400 tabular-nums opacity-75">
           {Math.floor(cyclesOverdue)}x overdue
