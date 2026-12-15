@@ -7,7 +7,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import { isEqual } from "date-fns";
-import { memo, ReactElement, useMemo } from "react";
+import { memo, ReactElement, useMemo, useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { DEFAULT_TIMEZONE } from "../../utils";
 import {
@@ -83,9 +83,16 @@ export function DiaryAgendaDayEntry({
     disabled: !isDraggable,
   });
 
+  // An entry let go of glides back to its place. When its time's been changed,
+  // which gets here a render later, that's stopped, as it'd otherwise go on from
+  // as far from its new place as it was from its old one
+  const [draggedDate, setDraggedDate] = useState<number | null>(null);
+  if (isDragging && draggedDate !== +date) setDraggedDate(+date);
+  const isMoved = draggedDate !== null && draggedDate !== +date;
+
   const style = useMemo(
     () => ({
-      transition,
+      transition: isMoved ? "none" : transition,
       ...(transform && isDragging
         ? {
             transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
@@ -94,7 +101,7 @@ export function DiaryAgendaDayEntry({
         : undefined),
       ...(isDragging ? { zIndex: 10 } : {}),
     }),
-    [isDragging, transform, transition],
+    [isDragging, isMoved, transform, transition],
   );
 
   return (
