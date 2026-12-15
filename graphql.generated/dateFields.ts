@@ -28,6 +28,10 @@ export const dateFields: Record<string, string[]> = {
   "FoodEntry": [
     "datetime"
   ],
+  "GoalTodo": [
+    "dueOn",
+    "lastDoneAt"
+  ],
   "Location": [
     "createdAt",
     "mostRecentVisit",
@@ -53,6 +57,9 @@ export const dateFields: Record<string, string[]> = {
     "completed",
     "created",
     "due"
+  ],
+  "TodoSchedule": [
+    "snoozedUntil"
   ],
   "Trip": [
     "end",

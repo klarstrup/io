@@ -37,6 +37,7 @@ export type ProxyCollection<TSchema extends Document> = Pick<
   Collection<TSchema>,
   | "distinct"
   | "findOne"
+  | "findOneAndUpdate"
   | "updateOne"
   | "insertOne"
   | "countDocuments"

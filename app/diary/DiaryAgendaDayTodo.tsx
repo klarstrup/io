@@ -14,7 +14,11 @@ import {
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useCurrentTime, useEvent } from "../../hooks";
 import { omitUndefined } from "../../utils";
-import { addTodoToCache, useCreateTodo } from "./DiaryAgendaDayCreateTodo";
+import {
+  addTodoToCache,
+  removeTodoFromCache,
+  useCreateTodo,
+} from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayTodoMarkdown } from "./DiaryAgendaDayTodoMarkdown";
 import { SnoozeButton } from "./SnoozeButton";
@@ -28,6 +32,7 @@ gql`
     due
     completed
     summary
+    todoScheduleId
   }
 `;
 
@@ -54,14 +59,17 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             due
             completed
             summary
+            todoScheduleId
           }
         }
       }
     ` as unknown as TypedDocumentNode<UpdateTodoMutation>,
     {
       update(cache, { data }) {
-        const updatedTodo = data?.updateTodo?.todo;
+        if (!data?.updateTodo) return;
+        const updatedTodo = data.updateTodo.todo;
         if (updatedTodo) addTodoToCache(cache, updatedTodo);
+        else removeTodoFromCache(cache, todo.id);
       },
     },
   );
@@ -100,7 +108,11 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       optimisticResponse: {
         updateTodo: {
           __typename: "UpdateTodoPayload",
-          todo: { ...omitUndefined(todo), ...changes },
+          // A goal's todo is deleted when it's unticked, the goal is due again
+          todo:
+            todo.todoScheduleId && !summary && changes.completed === null
+              ? null
+              : { ...omitUndefined(todo), ...changes },
         },
       },
     });
@@ -313,6 +325,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                         created: now,
                         due: now,
                         completed: null,
+                        todoScheduleId: null,
                       },
                     },
                   },
@@ -331,13 +344,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                   variables: { id: todo.id },
                   optimisticResponse: { deleteTodo: todo.id },
                   update(cache, { data }) {
-                    if (!data?.deleteTodo) return;
-
-                    // Not evict(), which does nothing until the server answers
-                    cache.modify({
-                      id: cache.identify({ __typename: "Todo", id: todo.id }),
-                      fields: (_value, { DELETE }) => DELETE,
-                    });
+                    if (data?.deleteTodo) removeTodoFromCache(cache, todo.id);
                   },
                 })
               }

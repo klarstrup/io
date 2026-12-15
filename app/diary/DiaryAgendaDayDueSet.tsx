@@ -24,7 +24,6 @@ import {
   type cotemporality,
   dateToString,
   dayStartHour,
-  endOfDayButItRespectsDayStartHour,
   epoch,
   isUTCMidnight,
   startOfDayButItRespectsDayStartHour,
@@ -32,6 +31,7 @@ import {
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { SnoozeButton } from "./SnoozeButton";
 import {
+  getCyclesOverdue,
   getJournalEntryPrincipalDate,
   getSnoozedExerciseSchedule,
   scrollIntoView,
@@ -316,23 +316,12 @@ export function DiaryAgendaDayDueSet({
     [dueSet, exerciseInfo.isHidden, router, dayRange.start],
   );
 
-  const frequency = dueSet.exerciseSchedule.frequency;
-  const cyclesOverdue =
-    frequency &&
-    dueSet.lastWorkedOutAt &&
-    (max([
-      endOfDayButItRespectsDayStartHour(dayRange.start),
-      dueSet.dueOn,
-    ]).getTime() -
-      new Date(dueSet.lastWorkedOutAt).getTime()) /
-      ((frequency.years ?? 0) * 365 * 24 * 60 * 60 * 1000 +
-        (frequency.months ?? 0) * 30 * 24 * 60 * 60 * 1000 +
-        (frequency.weeks ?? 0) * 7 * 24 * 60 * 60 * 1000 +
-        (frequency.days ?? 0) * 24 * 60 * 60 * 1000 +
-        (frequency.hours ?? 0) * 60 * 60 * 1000 +
-        (frequency.minutes ?? 0) * 60 * 1000 +
-        (frequency.seconds ?? 0) * 1000) -
-      1;
+  const cyclesOverdue = getCyclesOverdue({
+    lastDoneAt: dueSet.lastWorkedOutAt,
+    dueOn: dueSet.dueOn,
+    frequency: dueSet.exerciseSchedule.frequency,
+    dayStart: dayRange.start,
+  });
 
   return (
     <DiaryAgendaDayEntry
@@ -586,7 +575,7 @@ export function DiaryAgendaDayDueSet({
           </div>
         )}
       </div>
-      {cyclesOverdue != undefined && cyclesOverdue >= 1 && (
+      {cyclesOverdue !== null && cyclesOverdue >= 1 && (
         <span className="text-[0.666rem] whitespace-nowrap text-red-400 tabular-nums opacity-75">
           {Math.floor(cyclesOverdue)}x overdue
         </span>

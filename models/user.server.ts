@@ -53,6 +53,7 @@ import {
 } from "../utils";
 import { getUserSleepsBetween } from "./idealSleep.server";
 import { type ProxyCollection, proxyCollection } from "../utils.server";
+import { getGoalTodos } from "./todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
 
@@ -230,6 +231,7 @@ export const getUserJournalEntries = async (
               entries.push({
                 ...todo,
                 id: todo.uid,
+                todoScheduleId: todo._io_todoScheduleId,
                 __typename: "Todo",
               } satisfies GQTodo),
           ),
@@ -367,6 +369,14 @@ export const getUserJournalEntries = async (
                 },
               } satisfies GQNextSet);
             },
+          ),
+        );
+        break;
+      case "GoalTodo":
+        hasNextPage = true; // Goal todos are only in the future
+        promises.push(
+          getGoalTodos(userId, user.todoSchedules ?? [], { interval }).then(
+            (goalTodos) => entries.push(...goalTodos),
           ),
         );
         break;

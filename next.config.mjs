@@ -28,7 +28,14 @@ const nextConfig = {
       ],
     },
   ],
-  redirects: () => [{ source: "/", destination: "/diary", permanent: false }],
+  redirects: () => [
+    { source: "/", destination: "/diary", permanent: false },
+    {
+      source: "/user/workout-schedules",
+      destination: "/user/goals",
+      permanent: false,
+    },
+  ],
   turbopack: {
     rules: {
       // Imported as just their URLs. As images they'd each come with a blurred

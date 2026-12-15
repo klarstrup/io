@@ -14,13 +14,23 @@ import {
 } from "../../models/idealSleep.server";
 import { type LocationData, toPoint } from "../../models/location";
 import { assertUserLocation, Locations } from "../../models/location.server";
-import type { ITodoScheduleWithExerciseProgram } from "../../models/user";
+import { getTodoMatchKey } from "../../models/todoSchedules";
+import {
+  getGoalTodos,
+  linkPastTodosToSchedule,
+} from "../../models/todoSchedules.server";
+import type {
+  ITodoSchedule,
+  ITodoScheduleWithExerciseProgram,
+  IUser,
+} from "../../models/user";
 import { Users } from "../../models/user.server";
 import {
   updateLocationCounts,
   updateWorkoutCounts,
   Workouts,
 } from "../../models/workout.server";
+import { IcalEvents } from "../../sources/ical.server";
 import type { DataSource, UserDataSource } from "../../sources/utils";
 import { notifyUserDataChanged } from "../../sources/utils.server";
 import {
@@ -167,6 +177,129 @@ export async function createUserExerciseSchedule(
   emitIoUpdate(user.id);
 
   return exerciseSchedule;
+}
+
+/** What's wrong with a todo goal's name and frequency, or what they are */
+const parseTodoSchedule = (
+  user: IUser,
+  data: { name: string; frequencyDays: number },
+  /** The goal being edited, whose name is its own to keep */
+  todoScheduleId?: string,
+) => {
+  const name = data.name.trim();
+  if (!name) return { error: "It needs a name" };
+  const days = data.frequencyDays;
+  if (!(days > 0)) return { error: "It needs a frequency" };
+  const matchKey = getTodoMatchKey(name);
+  const existing = user.todoSchedules?.find(
+    (s) =>
+      !s.exerciseProgram &&
+      s.id !== todoScheduleId &&
+      (s.name === name || (matchKey && getTodoMatchKey(s.name) === matchKey)),
+  );
+  if (existing)
+    return { error: `There's already a goal for "${existing.name}"` };
+  return { name, frequency: { days } };
+};
+
+// These return what's wrong, as Next hides the messages of errors they throw
+
+export async function createUserTodoSchedule(
+  userId: string,
+  data: { name: string; frequencyDays: number },
+) {
+  const user = await authUser();
+  if (!user || user.id !== userId) throw new Error("Unauthorized");
+
+  const parsed = parseTodoSchedule(user, data);
+  if (parsed.error !== undefined) return { error: parsed.error };
+
+  const todoSchedule: ITodoSchedule = {
+    ...parsed,
+    id: uuid(),
+    enabled: true,
+    snoozedUntil: null,
+  };
+  await Users.updateOne(
+    { _id: new ObjectId(user.id) },
+    { $push: { todoSchedules: todoSchedule } },
+  );
+  await linkPastTodosToSchedule(user.id, todoSchedule);
+
+  emitIoUpdate(user.id);
+
+  return { id: todoSchedule.id };
+}
+
+export async function updateUserTodoSchedule(
+  userId: string,
+  todoScheduleId: string,
+  data: {
+    name: string;
+    frequencyDays: number;
+    enabled: boolean;
+    snoozedUntil: string | null;
+  },
+) {
+  const user = await authUser();
+  if (!user || user.id !== userId) throw new Error("Unauthorized");
+
+  const parsed = parseTodoSchedule(user, data, todoScheduleId);
+  if (parsed.error !== undefined) return { error: parsed.error };
+
+  const updatedUser = await Users.findOneAndUpdate(
+    {
+      _id: new ObjectId(user.id),
+      todoSchedules: {
+        $elemMatch: { id: todoScheduleId, exerciseProgram: null },
+      },
+    },
+    {
+      $set: {
+        "todoSchedules.$.name": parsed.name,
+        "todoSchedules.$.frequency": parsed.frequency,
+        "todoSchedules.$.enabled": data.enabled,
+        "todoSchedules.$.snoozedUntil": toDateOrNull(data.snoozedUntil),
+      },
+    },
+    { returnDocument: "after" },
+  );
+  const todoSchedule = updatedUser?.todoSchedules?.find(
+    (s) => s.id === todoScheduleId,
+  );
+  if (!todoSchedule) return { error: "It's been deleted" };
+
+  emitIoUpdate(user.id);
+
+  const [goalTodo] = await getGoalTodos(user.id, [todoSchedule]);
+  return {
+    ...parsed,
+    snoozedUntil: todoSchedule.snoozedUntil ?? null,
+    /** When it's next due, unless it's turned off */
+    dueOn: goalTodo?.dueOn ?? null,
+  };
+}
+
+export async function deleteUserTodoSchedule(
+  userId: string,
+  todoScheduleId: string,
+) {
+  const user = await authUser();
+  if (!user || user.id !== userId) throw new Error("Unauthorized");
+
+  await Users.updateOne(
+    { _id: new ObjectId(user.id) },
+    {
+      $pull: { todoSchedules: { id: todoScheduleId, exerciseProgram: null } },
+    },
+  );
+  // They stay in the diary, and are its history again if it's made again
+  await IcalEvents.updateMany(
+    { _io_userId: user.id, _io_todoScheduleId: todoScheduleId },
+    { $unset: { _io_todoScheduleId: "" } },
+  );
+
+  emitIoUpdate(user.id);
 }
 
 export async function createUserDataSource<

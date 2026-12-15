@@ -1,5 +1,5 @@
 import type { TZDate } from "@date-fns/tz";
-import { add, isAfter, type Duration as DateFnsDuration } from "date-fns";
+import { add, isAfter, max, type Duration as DateFnsDuration } from "date-fns";
 import type { WithId } from "mongodb";
 import Grade from "../grades";
 import type {
@@ -9,7 +9,7 @@ import type {
   GQWorkoutSet,
 } from "../graphql.generated/graphql";
 import type { Duration } from "../sources/fitocracy";
-import { endOfDayButItRespectsDayStartHour } from "../utils";
+import { endOfDayButItRespectsDayStartHour, epoch } from "../utils";
 import {
   InputType,
   SendType,
@@ -164,6 +164,31 @@ export const addDurationToDate = (
     hours: hours + (days - wholeDays) * 24,
   });
 };
+
+/**
+ * When something done every so often is next due: that long after it was last
+ * done, or when it's snoozed to, if that's later. Never earlier than now, so
+ * something overdue or never done is due now.
+ */
+export const getDueOn = ({
+  lastDoneAt,
+  frequency,
+  snoozedUntil,
+  now = new Date(),
+}: {
+  lastDoneAt: Date | null;
+  frequency: Duration | GQDuration;
+  snoozedUntil?: Date | null;
+  now?: Date;
+}) =>
+  max([
+    snoozedUntil &&
+    snoozedUntil > now &&
+    (!lastDoneAt || lastDoneAt < snoozedUntil)
+      ? snoozedUntil
+      : addDurationToDate(lastDoneAt || epoch, frequency),
+    now,
+  ]);
 
 export const formatShortDuration = (
   duration: Duration,

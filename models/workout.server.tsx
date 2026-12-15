@@ -3,9 +3,7 @@ import {
   compareAsc,
   type Interval,
   isBefore,
-  isFuture,
   isWithinInterval,
-  max,
   subDays,
   subMonths,
   subQuarters,
@@ -13,7 +11,7 @@ import {
 } from "date-fns";
 import { ObjectId, type WithId } from "mongodb";
 import type { PRType } from "../lib";
-import { dayStartHour, epoch, isUTCMidnight } from "../utils";
+import { dayStartHour, isUTCMidnight } from "../utils";
 import { proxyCollection } from "../utils.server";
 import { exercisesById } from "./exercises";
 import {
@@ -28,7 +26,7 @@ import type { LocationData } from "./location";
 import { Locations } from "./location.server";
 import type { ITodoScheduleWithExerciseProgram } from "./user";
 import {
-  addDurationToDate,
+  getDueOn,
   getSetGrade,
   isClimbingExercise,
   type WorkoutData,
@@ -144,21 +142,11 @@ export function computeNextSetFromWorkout(
       ? addHours(workout.workedOutAt, dayStartHour)
       : workout.workedOutAt);
 
-  let dueOn = addDurationToDate(
-    adjustedWorkedOutAt || epoch,
-    exerciseSchedule.frequency,
-  );
-
-  if (
-    exerciseSchedule.snoozedUntil &&
-    isFuture(exerciseSchedule.snoozedUntil) &&
-    (!adjustedWorkedOutAt ||
-      adjustedWorkedOutAt < exerciseSchedule.snoozedUntil)
-  ) {
-    dueOn = exerciseSchedule.snoozedUntil;
-  }
-
-  dueOn = max([dueOn, new Date()]);
+  const dueOn = getDueOn({
+    lastDoneAt: adjustedWorkedOutAt,
+    frequency: exerciseSchedule.frequency,
+    snoozedUntil: exerciseSchedule.snoozedUntil,
+  });
 
   // Where it's been done most often lately, and of those the latest
   const count = (id: string) =>

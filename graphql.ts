@@ -26,6 +26,7 @@ import { materializeIoWorkouts } from "./app/api/materialize_workouts/materializ
 import { isValidJournalEntryType } from "./app/diary/diaryUtils";
 import { authUser, ensureGoogleAuth } from "./auth";
 import type {
+  GQCompleteTodoSchedulePayload,
   GQCreateTodoPayload,
   GQExerciseInfo,
   GQExerciseSchedule,
@@ -36,6 +37,7 @@ import type {
   GQResolvers,
   GQSleep,
   GQSnoozeExerciseSchedulePayload,
+  GQSnoozeTodoSchedulePayload,
   GQUnsnoozeExerciseSchedulePayload,
   GQSetNextSetLocationPayload,
   GQUpdateTodoPayload,
@@ -56,6 +58,7 @@ import {
 } from "./models/location.server";
 import { getSleepSchedule } from "./models/idealSleep";
 import { getUserNightCounts } from "./models/idealSleep.server";
+import { getGoalTodos } from "./models/todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
   getUserJournalEntries,
@@ -148,19 +151,31 @@ async function getBusynessFraction(
 const emitGraphQLUpdate = (
   userId: string,
   graphQlResponse: {
-    query: OperationDefinitionNode;
+    query?: OperationDefinitionNode;
     fragment: DocumentNode;
     data: unknown;
   },
 ) => {
   const message = JSON.stringify({
-    query: print({ kind: Kind.DOCUMENT, definitions: [graphQlResponse.query] }),
+    query:
+      graphQlResponse.query &&
+      print({ kind: Kind.DOCUMENT, definitions: [graphQlResponse.query] }),
     fragment: print(graphQlResponse.fragment),
     data: graphQlResponse.data,
   });
 
   waitUntil(publishToUser(userId, { data: message }));
 };
+
+const emitTodoDeleted = (userId: string, id: string) =>
+  emitGraphQLUpdate(userId, {
+    fragment: gql`
+      fragment DeletedTodo on Todo {
+        id
+      }
+    `,
+    data: { deleteTodo: id },
+  });
 
 /** Counts the saved workout before open pages refresh, without keeping the mutation waiting for it */
 const updateCountsAndNotify = (userId: string) =>
@@ -667,7 +682,12 @@ export const resolvers: GQResolvers<
 
       return Array.fromAsync(
         getUserIcalTodosBetween(user, args.interval),
-        (todo) => ({ ...todo, id: todo.uid, __typename: "Todo" }),
+        (todo) => ({
+          ...todo,
+          id: todo.uid,
+          todoScheduleId: todo._io_todoScheduleId,
+          __typename: "Todo",
+        }),
       );
     },
     events: async (_parent, args, context) => {
@@ -1000,6 +1020,22 @@ export const resolvers: GQResolvers<
 
       if (!todo) throw new Error("Todo not found");
 
+      // Unticked, a goal's todo isn't left over, as the goal itself is due again
+      const { summary, due, completed } = args.input.data;
+      if (
+        todo._io_todoScheduleId &&
+        todo.completed &&
+        completed === null &&
+        !due &&
+        summary == null
+      ) {
+        await IcalEvents.deleteMany({ uid: todo.uid, _io_userId: user.id });
+        emitTodoDeleted(user.id, todo.uid);
+        waitUntil(notifyUserDataChanged(user.id, "io"));
+
+        return { __typename: "UpdateTodoPayload", todo: null };
+      }
+
       const updateResult = await IcalEvents.updateOne(
         { uid: args.input.id, _io_userId: user.id },
         { $set: pick(args.input.data, ...editableTodoFields) },
@@ -1023,6 +1059,7 @@ export const resolvers: GQResolvers<
         todo: {
           __typename: "Todo",
           id: updatedTodo.uid,
+          todoScheduleId: updatedTodo._io_todoScheduleId,
           ...updatedTodo,
         },
       } satisfies GQUpdateTodoPayload;
@@ -1040,13 +1077,21 @@ export const resolvers: GQResolvers<
         `,
         data: result.todo,
       });
+      // When its goal is due next may have changed
+      if (todo._io_todoScheduleId) {
+        waitUntil(notifyUserDataChanged(user.id, "io"));
+      }
 
       return result;
     },
-    deleteTodo: async (_parent, args, context, info) => {
+    deleteTodo: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
 
+      const todo = await IcalEvents.findOne<MongoVTodo>({
+        uid: args.id,
+        _io_userId: user.id,
+      });
       const result = await IcalEvents.deleteMany({
         uid: args.id,
         _io_userId: user.id,
@@ -1054,17 +1099,109 @@ export const resolvers: GQResolvers<
 
       if (result.deletedCount === 0) throw new Error("Failed to delete todo");
 
-      emitGraphQLUpdate(user.id, {
-        query: info.operation,
-        fragment: gql`
-          fragment DeletedTodo on Todo {
-            id
-          }
-        `,
-        data: { deleteTodo: args.id },
-      });
+      emitTodoDeleted(user.id, args.id);
+      // When its goal is due next may have changed
+      if (todo?._io_todoScheduleId) {
+        waitUntil(notifyUserDataChanged(user.id, "io"));
+      }
 
       return args.id;
+    },
+    completeTodoSchedule: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      const { todoScheduleId, todoId, completedAt } = args.input;
+      const updatedUser = await Users.findOneAndUpdate(
+        {
+          _id: new ObjectId(user.id),
+          todoSchedules: {
+            $elemMatch: { id: todoScheduleId, exerciseProgram: null },
+          },
+        },
+        { $set: { "todoSchedules.$.snoozedUntil": null } },
+        { returnDocument: "after" },
+      );
+      const todoSchedule = updatedUser?.todoSchedules?.find(
+        (s) => s.id === todoScheduleId,
+      );
+      if (!todoSchedule) throw new Error("Todo schedule not found");
+
+      const todo = (await IcalEvents.findOneAndUpdate(
+        { uid: todoId, _io_userId: user.id },
+        {
+          $setOnInsert: {
+            type: "VTODO",
+            summary: todoSchedule.name,
+            completed: completedAt,
+            created: new Date(),
+            dtstamp: new Date(),
+            lastmodified: new Date(),
+            params: [],
+            _io_source: WorkoutSource.Self,
+            _io_todoScheduleId: todoScheduleId,
+          },
+        },
+        { upsert: true, returnDocument: "after" },
+      )) as MongoVTodo | null;
+      if (!todo) throw new Error("Failed to create todo");
+
+      const [goalTodo] = await getGoalTodos(user.id, [todoSchedule]);
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
+
+      return {
+        __typename: "CompleteTodoSchedulePayload",
+        todo: { __typename: "Todo", id: todo.uid, todoScheduleId, ...todo },
+        goalTodo,
+      } satisfies GQCompleteTodoSchedulePayload;
+    },
+    snoozeTodoSchedule: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      const { todoScheduleId, snoozedUntil, undoneTodoId } = args.input;
+      const updatedUser = await Users.findOneAndUpdate(
+        {
+          _id: new ObjectId(user.id),
+          todoSchedules: {
+            $elemMatch: {
+              id: todoScheduleId,
+              exerciseProgram: null,
+              enabled: true,
+            },
+          },
+        },
+        {
+          $set: {
+            "todoSchedules.$.snoozedUntil":
+              snoozedUntil && max([snoozedUntil, new Date()]),
+          },
+        },
+        { returnDocument: "after" },
+      );
+      const todoSchedule = updatedUser?.todoSchedules?.find(
+        (s) => s.id === todoScheduleId,
+      );
+      if (!todoSchedule) throw new Error("Todo schedule not found");
+
+      if (undoneTodoId) {
+        const { deletedCount } = await IcalEvents.deleteMany({
+          uid: undoneTodoId,
+          _io_userId: user.id,
+          _io_todoScheduleId: todoScheduleId,
+        });
+        if (deletedCount) emitTodoDeleted(user.id, undoneTodoId);
+      }
+
+      const [goalTodo] = await getGoalTodos(user.id, [todoSchedule]);
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
+
+      return {
+        __typename: "SnoozeTodoSchedulePayload",
+        goalTodo,
+      } satisfies GQSnoozeTodoSchedulePayload;
     },
     snoozeExerciseSchedule: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
@@ -1764,6 +1901,7 @@ export const typeDefs = gql`
   }
 
   type UpdateTodoPayload {
+    "None if it was a goal's and got unticked, which deletes it"
     todo: Todo
   }
 
@@ -1787,6 +1925,28 @@ export const typeDefs = gql`
   }
   type SetNextSetLocationPayload {
     exerciseSchedule: ExerciseSchedule
+  }
+
+  input CompleteTodoScheduleInput {
+    todoScheduleId: ID!
+    "The id its completed todo gets, so that sending it again doesn't make another"
+    todoId: ID!
+    completedAt: Date!
+  }
+  type CompleteTodoSchedulePayload {
+    todo: Todo!
+    "When it's next due, unless it's turned off"
+    goalTodo: GoalTodo
+  }
+  input SnoozeTodoScheduleInput {
+    todoScheduleId: ID!
+    "None unsnoozes it"
+    snoozedUntil: Date
+    "A done todo of it to delete, for when it's snoozed instead of done"
+    undoneTodoId: ID
+  }
+  type SnoozeTodoSchedulePayload {
+    goalTodo: GoalTodo
   }
 
   input UpdateWorkoutWorkedOutAtInput {
@@ -1891,6 +2051,13 @@ export const typeDefs = gql`
       input: SetNextSetLocationInput!
     ): SetNextSetLocationPayload
 
+    completeTodoSchedule(
+      input: CompleteTodoScheduleInput!
+    ): CompleteTodoSchedulePayload
+    snoozeTodoSchedule(
+      input: SnoozeTodoScheduleInput!
+    ): SnoozeTodoSchedulePayload
+
     createWorkout(input: CreateWorkoutInput!): UpdateWorkoutPayload
     updateWorkout(input: UpdateWorkoutInput!): UpdateWorkoutPayload
     updateWorkoutWorkedOutAt(
@@ -1918,6 +2085,7 @@ export const typeDefs = gql`
     | Workout
     | Sleep
     | NextSet
+    | GoalTodo
     | Trip
     | Meal
     | Delivery
@@ -2189,12 +2357,30 @@ export const typeDefs = gql`
     exerciseSchedule: ExerciseSchedule!
   }
 
+  type TodoSchedule {
+    id: ID!
+    name: String!
+    enabled: Boolean!
+    frequency: Duration!
+    snoozedUntil: Date
+  }
+
+  type GoalTodo implements JournalEntry {
+    # This is just the schedule's ID prefixed with "goal-", so normalizing works
+    id: ID!
+    lastDoneAt: Date
+    dueOn: Date!
+    todoSchedule: TodoSchedule!
+  }
+
   type Todo implements JournalEntry {
     id: ID!
     created: Date
     summary: String
     due: Date
     completed: Date
+    "The goal it was done for"
+    todoScheduleId: ID
   }
 
   type Event implements JournalEntry {

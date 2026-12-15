@@ -40,6 +40,7 @@ import {
 import { DiaryAgendaDayCreateExpander } from "./DiaryAgendaDayCreateExpander";
 import { DiaryAgendaDayCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayDueSet } from "./DiaryAgendaDayDueSet";
+import { DiaryAgendaDayGoalTodo } from "./DiaryAgendaDayGoalTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayEvent } from "./DiaryAgendaDayEvent";
 import { DiaryAgendaDayLocationChange } from "./DiaryAgendaDayLocationChange";
@@ -351,6 +352,17 @@ export function DiaryAgendaDayDayContents({
             todo={todo}
             key={entryId}
             className={roundednessClassName}
+            cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
+            timeZone={timeZone}
+          />,
+        );
+      } else if (journalEntry.__typename === "GoalTodo") {
+        dayJournalEntryElements.push(
+          <DiaryAgendaDayGoalTodo
+            key={entryId}
+            className={roundednessClassName}
+            dayRange={dayRange}
+            goalTodo={journalEntry}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             timeZone={timeZone}
           />,

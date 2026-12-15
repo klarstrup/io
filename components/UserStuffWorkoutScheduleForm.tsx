@@ -1,19 +1,11 @@
 "use client";
 import { useApolloClient, useQuery } from "@apollo/client/react";
-import {
-  addHours,
-  compareDesc,
-  differenceInDays,
-  isFuture,
-  isValid,
-  subMonths,
-  subQuarters,
-} from "date-fns";
+import { compareDesc, isFuture } from "date-fns";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
-import Select, { components, OnChangeValue } from "react-select";
+import Select, { OnChangeValue } from "react-select";
 import {
   createUserExerciseSchedule,
   updateUserExerciseSchedule,
@@ -28,38 +20,22 @@ import type {
 } from "../models/user";
 import { IWorkoutExercisesView } from "../models/workout.server";
 import type { ExerciseSchedule } from "../sources/fitocracy";
-import { dayStartHour, epoch, stringToDate } from "../utils";
-import { DistanceToNowStrict } from "./DistanceToNowStrict";
+import { epoch } from "../utils";
 import { ExerciseName } from "./ExerciseName";
 import { FieldSetY } from "./FieldSet";
-
-const ExerciseScheduleInput = (props) => (
-  <components.Input {...props} aria-activedescendant={undefined} />
-);
-
-/**
- * Create a date YYYY-MM-DD date string that is typecasted as a `Date`.
- * Hack when using `defaultValues` in `react-hook-form`
- * This is because `react-hook-form` doesn't support `defaultValue` of type `Date` even if the types say so
- */
-function dateToInputDate(date?: Date) {
-  if (!date || !isValid(date)) return undefined;
-
-  return date.toJSON().slice(0, 10) as unknown as Date;
-}
+import {
+  dateToInputDate,
+  FrequencySelect,
+  ScheduleCells,
+  ScheduleHeaderCells,
+  ScheduleSelectInput,
+  startOfDayOrNull,
+} from "./ScheduleTable";
 
 /** Unlike `valueAsNumber`, which makes an empty input NaN, which GraphQL rejects */
 const numberOrNull = {
   setValueAs: (value: string | number | null) =>
     value === "" || value === null ? null : Number(value),
-};
-
-/** The start of the day, which `valueAsDate`, midnight UTC, is before */
-const startOfDayOrNull = {
-  setValueAs: (value: string | Date | null | undefined) =>
-    typeof value === "string" && value
-      ? addHours(stringToDate(value), dayStartHour)
-      : value || null,
 };
 
 const exerciseScheduleForForm = (
@@ -186,31 +162,10 @@ function UserStuffWorkoutScheduleForm({
           ) : null}
           <label className="col-[span_2] flex gap-1">
             Frequency:
-            <select
-              {...register(`frequency.days`, {
-                valueAsNumber: true,
-              })}
-              className="w-full"
-            >
-              <option value={7 / 14}>Biseptantweekly</option>
-              <option value={7 / 12}>Unciweekly</option>
-              <option value={7 / 8}>Octantweekly</option>
-              <option value={7 / 7}>Septantweekly</option>
-              <option value={7 / 6}>Sextantweekly</option>
-              <option value={7 / 5}>Quinqueweekly</option>
-              <option value={7 / 4}>Quadrantweekly</option>
-              <option value={7 / 3}>Trientweekly</option>
-              <option value={7 / 2}>Semiweekly</option>
-              <option value={7 / 1.5}>Sesquiweekly</option>
-              <option value={7 / 1.25}>Quasquiweekly</option>
-              <option value={7}>Weekly</option>
-              <option value={7 * 2}>Biweekly</option>
-              <option value={7 * 3}>Triweekly</option>
-              <option value={7 * 4}>Quadriweekly</option>
-              <option value={365 / 4}>Quarterly</option>
-              <option value={365 / 2}>Semiannually</option>
-              <option value={365}>Annually</option>
-            </select>
+            <FrequencySelect
+              {...register(`frequency.days`, { valueAsNumber: true })}
+              currentDays={exerciseSchedule.frequency.days}
+            />
           </label>
           <label className="flex gap-1">
             Sets:
@@ -355,7 +310,7 @@ export default function UserStuffWorkoutSchedulesForm({
     >
       <div className="flex w-full max-w-full flex-col gap-1 overflow-x-scroll">
         <h1 className="text-lg font-bold">
-          {exerciseId ? `Workout Schedule` : `Exercise Schedules`}
+          {exerciseId ? `Workout Schedule` : `Exercise Goals`}
         </h1>
         {exerciseScheduleBeingEdited ? (
           <UserStuffWorkoutScheduleForm
@@ -371,17 +326,9 @@ export default function UserStuffWorkoutSchedulesForm({
           >
             <thead>
               <tr className={"border-b-2 border-gray-200 whitespace-nowrap"}>
-                <th className="px-1 text-left text-sm font-semibold">
-                  Exercise <small>(count)</small>
-                </th>
-                {anySnoozed ? (
-                  <th className="px-1 text-left text-sm font-semibold">
-                    Snoozed Until
-                  </th>
-                ) : null}
-                <th className="px-1 text-left text-sm font-semibold">
-                  Frequency
-                </th>
+                <ScheduleHeaderCells anySnoozed={anySnoozed}>
+                  Exercise
+                </ScheduleHeaderCells>
                 <th className="px-1 text-left text-sm font-semibold">Sets</th>
                 <th className="px-1 text-left text-sm font-semibold">Reps</th>
                 <th className="px-1 text-left text-sm font-semibold">
@@ -436,105 +383,27 @@ export default function UserStuffWorkoutSchedulesForm({
 
                   return (
                     <tr key={schedule.id}>
-                      <td className={"px-1 text-left whitespace-nowrap"}>
-                        <div
-                          className={
-                            "flex items-center gap-1 " +
-                            (schedule.enabled
-                              ? "text-gray-900"
-                              : "text-gray-500")
+                      <ScheduleCells
+                        schedule={schedule}
+                        stats={
+                          stats && {
+                            ...stats,
+                            lastDoneAt: stats.workedOutAt,
+                            count: stats.exerciseCount,
                           }
+                        }
+                        anySnoozed={anySnoozed}
+                        onEdit={() =>
+                          setExerciseScheduleBeingEditedId(schedule.id)
+                        }
+                      >
+                        <Link
+                          href={`/diary/exercises/${exercise.id}`}
+                          className="block font-semibold"
                         >
-                          <div
-                            className={
-                              "flex flex-col items-center leading-snug"
-                            }
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExerciseScheduleBeingEditedId(schedule.id)
-                              }
-                              className="cursor-pointer text-xl text-gray-500"
-                            >
-                              ✍️
-                            </button>
-                            <span
-                              title={schedule.enabled ? "Enabled" : "Disabled"}
-                              className={"cursor-help text-xs"}
-                            >
-                              {schedule.enabled ? "✅" : "❌"}
-                            </span>
-                          </div>
-                          <div className={"flex flex-col leading-snug"}>
-                            <Link
-                              href={`/diary/exercises/${exercise.id}`}
-                              className="block font-semibold"
-                            >
-                              <ExerciseName exerciseInfo={exercise} />
-                            </Link>
-                            {stats ? (
-                              <div className="text-xs text-gray-500">
-                                {stats?.workedOutAt ? (
-                                  <>
-                                    ⏳{" "}
-                                    <DistanceToNowStrict
-                                      date={stats.workedOutAt}
-                                    />{" "}
-                                  </>
-                                ) : null}
-                                ({stats.exerciseCount} total)
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-                      </td>
-                      {anySnoozed ? (
-                        <td className="text-xs text-gray-500">
-                          {schedule.snoozedUntil &&
-                          isFuture(schedule.snoozedUntil)
-                            ? schedule.snoozedUntil.toJSON().slice(0, 10)
-                            : null}
-                        </td>
-                      ) : null}
-                      <td className="leading-none text-gray-500">
-                        every{" "}
-                        {schedule.frequency.days
-                          ? `${schedule.frequency.days.toLocaleString("en-DK")} days`
-                          : "N/A"}
-                        <br />
-                        <small>
-                          <small>
-                            {stats?.monthlyCount && schedule.frequency.days
-                              ? `${(
-                                  (stats.monthlyCount /
-                                    differenceInDays(
-                                      new Date(),
-                                      subMonths(new Date(), 1),
-                                    ) /
-                                    (1 / schedule.frequency.days)) *
-                                  100
-                                ).toLocaleString("en-DK", {
-                                  maximumFractionDigits: 0,
-                                })}% 1M`
-                              : "N/A"}{" "}
-                            /{" "}
-                            {stats?.quarterlyCount && schedule.frequency.days
-                              ? `${(
-                                  (stats.quarterlyCount /
-                                    differenceInDays(
-                                      new Date(),
-                                      subQuarters(new Date(), 1),
-                                    ) /
-                                    (1 / schedule.frequency.days)) *
-                                  100
-                                ).toLocaleString("en-DK", {
-                                  maximumFractionDigits: 0,
-                                })}% 1Q`
-                              : "N/A"}
-                          </small>
-                        </small>
-                      </td>
+                          <ExerciseName exerciseInfo={exercise} />
+                        </Link>
+                      </ScheduleCells>
                       <td className="text-xs text-gray-500">
                         {schedule.exerciseProgram.workingSets
                           ? schedule.exerciseProgram.workingSets
@@ -595,7 +464,7 @@ export default function UserStuffWorkoutSchedulesForm({
         )}
         {!exerciseScheduleBeingEdited && !exerciseId ? (
           <Select
-            components={{ Input: ExerciseScheduleInput }}
+            components={{ Input: ScheduleSelectInput }}
             instanceId={selectId}
             placeholder="Add exercise schedule..."
             options={exercises

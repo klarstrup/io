@@ -7,6 +7,8 @@ import {
 import type {
   GQAchievement,
   GQDelivery,
+  GQGoalTodo,
+  GQDuration,
   GQEvent,
   GQJournalEntryUnion,
   GQLocation,
@@ -19,10 +21,11 @@ import type {
   GQWorkoutExercise,
   GQWorkoutSet,
 } from "../../graphql.generated/graphql";
-import type {
-  WorkoutData,
-  WorkoutExercise,
-  WorkoutExerciseSet,
+import {
+  getDueOn,
+  type WorkoutData,
+  type WorkoutExercise,
+  type WorkoutExerciseSet,
 } from "../../models/workout";
 import {
   endOfDayButItRespectsDayStartHour,
@@ -46,6 +49,7 @@ export type JournalEntry =
   | WithOrWithoutSeparatedEnd<GQEvent>
   | GQTodo
   | GQNextSet
+  | GQGoalTodo
   | GQWorkout
   | WithOrWithoutSeparatedEnd<GQSleep>
   | GQMeal
@@ -75,6 +79,7 @@ export const journalEntryTypes = [
   "Workout",
   "Sleep",
   "NextSet",
+  "GoalTodo",
   "Trip",
   "Meal",
   "Delivery",
@@ -238,6 +243,10 @@ export const getJournalEntryPrincipalDate = (
       start: max([effectiveDueDate, slightlyIntoTheFuture]),
       end: max([effectiveDueDate, slightlyIntoTheFuture]),
     };
+  }
+  if (entry.__typename === "GoalTodo") {
+    const dueOn = max([entry.dueOn, slightlyIntoTheFuture]);
+    return { start: dueOn, end: dueOn };
   }
   if ("exercises" in entry) {
     const isTimeless =
@@ -414,6 +423,59 @@ export function getDateTimeFormat(
 /** Ref for an opened entry's buttons, which can otherwise end up below the edge of the day or screen */
 export const scrollIntoView = (element: HTMLElement | null) =>
   element?.scrollIntoView({ block: "nearest", inline: "nearest" });
+
+/**
+ * How many times the frequency has passed since something due was last done,
+ * beyond the one it's due after, by the end of the day it's shown on
+ */
+export const getCyclesOverdue = ({
+  lastDoneAt,
+  dueOn,
+  frequency,
+  dayStart,
+}: {
+  lastDoneAt?: Date | null;
+  dueOn: Date;
+  frequency: GQDuration;
+  dayStart: Date;
+}) =>
+  lastDoneAt
+    ? (max([endOfDayButItRespectsDayStartHour(dayStart), dueOn]).getTime() -
+        new Date(lastDoneAt).getTime()) /
+        ((frequency.years ?? 0) * 365 * 24 * 60 * 60 * 1000 +
+          (frequency.months ?? 0) * 30 * 24 * 60 * 60 * 1000 +
+          (frequency.weeks ?? 0) * 7 * 24 * 60 * 60 * 1000 +
+          (frequency.days ?? 0) * 24 * 60 * 60 * 1000 +
+          (frequency.hours ?? 0) * 60 * 60 * 1000 +
+          (frequency.minutes ?? 0) * 60 * 1000 +
+          (frequency.seconds ?? 0) * 1000) -
+      1
+    : null;
+
+/** A goal todo as doing, snoozing or unsnoozing it makes it, for the optimistic response */
+export const getUpdatedGoalTodo = (
+  { lastDoneAt: previouslyDoneAt, todoSchedule, ...goalTodo }: GQGoalTodo,
+  { doneAt, snoozedUntil }: { doneAt?: Date; snoozedUntil: Date | null },
+) => {
+  // It can be done at a time before it was last done
+  const doneTimes = [previouslyDoneAt, doneAt].filter(Boolean);
+  const lastDoneAt = doneTimes.length ? max(doneTimes) : null;
+  return {
+    ...goalTodo,
+    lastDoneAt,
+    dueOn: getDueOn({
+      lastDoneAt,
+      frequency: todoSchedule.frequency,
+      snoozedUntil,
+    }),
+    todoSchedule: {
+      ...todoSchedule,
+      // The cache has all of its fields, though its type says they're optional
+      frequency: todoSchedule.frequency as Required<GQDuration>,
+      snoozedUntil,
+    },
+  };
+};
 
 /**
  * A due set's exercise schedule as snoozing or unsnoozing it makes it, for the

@@ -23,6 +23,7 @@ gql`
         summary
         due
         completed
+        todoScheduleId
       }
     }
   }
@@ -41,10 +42,32 @@ export type CachedTodo = NonNullable<
 >;
 
 /**
+ * Adds an entry to the cached diary entries, unless it's already there. The diary
+ * places entries by their dates, so it goes in every range of entries, and shows
+ * in whichever day it falls on.
+ */
+export function addEntryToDiaryCache(
+  cache: ApolloCache,
+  entry: { __typename: string; id: string },
+) {
+  const userId = cache.readQuery({ query: CachedUserIdQuery })?.user?.id;
+  if (!userId) return;
+  cache.modify({
+    id: cache.identify({ __typename: "User", id: userId }),
+    fields: {
+      journalEntries(existing: { nodes: Reference[] }, { toReference }) {
+        const ref = toReference(entry);
+        if (!ref || existing.nodes.some((n) => n.__ref === ref.__ref))
+          return existing;
+        return { ...existing, nodes: [...existing.nodes, ref] };
+      },
+    },
+  });
+}
+
+/**
  * Adds a created or updated todo to the cached todos and diary entries, unless
- * it's already there, like it isn't when it was in the backlog. The diary places
- * entries by their dates, so it goes in every range of entries, and shows in
- * whichever day it falls on.
+ * it's already there, like it isn't when it was in the backlog.
  */
 export function addTodoToCache(cache: ApolloCache, todo: CachedTodo) {
   cache.updateQuery({ query: ListPageUserDocument }, (existing) => {
@@ -56,21 +79,15 @@ export function addTodoToCache(cache: ApolloCache, todo: CachedTodo) {
     };
   });
 
-  const userId = cache.readQuery({ query: CachedUserIdQuery })?.user?.id;
-  if (!userId || !(todo.due || todo.completed)) return;
-  cache.modify({
-    id: cache.identify({ __typename: "User", id: userId }),
-    fields: {
-      journalEntries(existing: { nodes: Reference[] }, { toReference }) {
-        const todoRef = toReference(todo);
-        if (!todoRef || existing.nodes.some((n) => n.__ref === todoRef.__ref)) {
-          return existing;
-        }
-        return { ...existing, nodes: [...existing.nodes, todoRef] };
-      },
-    },
-  });
+  if (todo.due || todo.completed) addEntryToDiaryCache(cache, todo);
 }
+
+export const removeTodoFromCache = (cache: ApolloCache, id: string) =>
+  // Not evict(), which does nothing until the server answers
+  cache.modify({
+    id: cache.identify({ __typename: "Todo", id }),
+    fields: (_value, { DELETE }) => DELETE as never,
+  });
 
 /**
  * Creates a todo and puts it straight into the cache instead of refetching
@@ -123,6 +140,7 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
                 summary: data.summary,
                 due: data.due ?? null,
                 completed: data.completed ?? null,
+                todoScheduleId: null,
               },
             },
           },

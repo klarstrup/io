@@ -22,12 +22,15 @@ import {
 import { addMinutes, isDate, isFuture, isPast, max, min } from "date-fns";
 import gql from "graphql-tag";
 import { type ReactNode, useId } from "react";
+import { graphql } from "../../graphql.generated/gql";
 import {
+  type GQGoalTodo,
   type GQNextSet,
   type GQTodo,
   type GQUpdateTodoInput,
   type GQWorkout,
   SnoozeExerciseScheduleDocument,
+  SnoozeTodoScheduleDocument,
   UpdateTodoDocument,
   UpdateWorkoutWorkedOutAtDocument,
 } from "../../graphql.generated/graphql";
@@ -41,8 +44,14 @@ import {
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
 import {
+  addEntryToDiaryCache,
+  removeTodoFromCache,
+} from "./DiaryAgendaDayCreateTodo";
+import { useCompleteGoalTodo } from "./DiaryAgendaDayGoalTodo";
+import {
   getJournalEntryPrincipalDate,
   getSnoozedExerciseSchedule,
+  getUpdatedGoalTodo,
   type JournalEntry,
   type NowDividerEntry,
 } from "./diaryUtils";
@@ -85,6 +94,29 @@ gql`
   }
 `;
 
+const CachedGoalTodoFragment = graphql(`
+  fragment CachedGoalTodo on GoalTodo {
+    id
+    lastDoneAt
+    dueOn
+    todoSchedule {
+      id
+      name
+      enabled
+      frequency {
+        years
+        months
+        weeks
+        days
+        hours
+        minutes
+        seconds
+      }
+      snoozedUntil
+    }
+  }
+`);
+
 const customCollisionDetectionAlgorithm: CollisionDetection = ({
   droppableContainers,
   ...args
@@ -105,6 +137,8 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
   const client = useApolloClient();
   const [updateTodo] = useMutation(UpdateTodoDocument);
   const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument);
+  const [completeGoalTodo] = useCompleteGoalTodo();
+  const [snoozeTodoSchedule] = useMutation(SnoozeTodoScheduleDocument);
   const [updateWorkoutWorkedOutAt] = useMutation(
     UpdateWorkoutWorkedOutAtDocument,
   );
@@ -274,10 +308,67 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         },
       });
       return;
+    } else if (activeTypename === "GoalTodo") {
+      const goalTodo = activeCurrent.entry as GQGoalTodo;
+
+      if (isPast(targetDate)) {
+        completeGoalTodo(goalTodo, targetDate);
+        return;
+      }
+
+      void snoozeTodoSchedule({
+        variables: {
+          input: {
+            todoScheduleId: goalTodo.todoSchedule.id,
+            snoozedUntil: targetDate,
+          },
+        },
+        optimisticResponse: {
+          snoozeTodoSchedule: {
+            __typename: "SnoozeTodoSchedulePayload",
+            goalTodo: getUpdatedGoalTodo(goalTodo, {
+              snoozedUntil: targetDate,
+            }),
+          },
+        },
+      });
+      return;
     } else if (activeTypename === "Todo") {
       const todo = activeCurrent.entry as GQTodo;
+      const { todoScheduleId } = todo;
 
-      if (isFuture(targetDate)) {
+      if (isFuture(targetDate) && todo.completed && todoScheduleId) {
+        // A goal's done todo, which is the goal not being done but snoozed
+        const goalTodo = client.cache.readFragment({
+          id: `GoalTodo:goal-${todoScheduleId}`,
+          fragment: CachedGoalTodoFragment,
+        });
+
+        void snoozeTodoSchedule({
+          variables: {
+            input: {
+              todoScheduleId,
+              snoozedUntil: targetDate,
+              undoneTodoId: todo.id,
+            },
+          },
+          optimisticResponse: {
+            snoozeTodoSchedule: {
+              __typename: "SnoozeTodoSchedulePayload",
+              // It's not cached if it's due later than the loaded days
+              goalTodo:
+                goalTodo &&
+                getUpdatedGoalTodo(goalTodo, { snoozedUntil: targetDate }),
+            },
+          },
+          update(cache, { data }) {
+            if (!data?.snoozeTodoSchedule) return;
+            removeTodoFromCache(cache, todo.id);
+            const { goalTodo } = data.snoozeTodoSchedule;
+            if (goalTodo) addEntryToDiaryCache(cache, goalTodo);
+          },
+        });
+      } else if (isFuture(targetDate)) {
         const updatedTodo = {
           due: targetDate,
           completed: null,

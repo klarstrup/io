@@ -278,6 +278,7 @@ export async function* getUserIcalTodosBetween(
         start: 1,
         completed: 1,
         summary: 1,
+        _io_todoScheduleId: 1,
       },
     },
   )) {

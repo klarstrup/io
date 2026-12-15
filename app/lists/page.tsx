@@ -21,6 +21,7 @@ gql`
         due
         completed
         summary
+        todoScheduleId
       }
     }
   }

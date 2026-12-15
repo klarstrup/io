@@ -68,7 +68,11 @@ function messageToGraphQLUpdate(
                   // The message leaves these out if they were never set
                   due: null,
                   completed: null,
-                  ...(data2.data as Omit<CachedTodo, "due" | "completed">),
+                  todoScheduleId: null,
+                  ...(data2.data as Omit<
+                    CachedTodo,
+                    "due" | "completed" | "todoScheduleId"
+                  >),
                 });
               }
             }

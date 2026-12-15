@@ -29,7 +29,7 @@ const screenshots: [
   ["location", `/diary/locations/${gymId}`, tablet],
   ["workout", workoutPath, phone],
   ["next-sets", workoutPath, phone, scrollToNextSets],
-  ["workout-schedules", "/user/workout-schedules", phone],
+  ["workout-schedules", "/user/goals", phone],
   ["sources", "/user/sources", phone],
   ["source-token", "/user/sources", phone, edit("Kilter Board")],
   ["source-geohash", "/user/sources", phone, edit("Home")],

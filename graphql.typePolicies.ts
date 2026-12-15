@@ -71,7 +71,8 @@ const getRefetchableEntryInterval = (node: object, readField: ReadField) => {
     case "Achievement":
       start = end = readTime("unlockedAt");
       break;
-    case "NextSet": {
+    case "NextSet":
+    case "GoalTodo": {
       // An overdue one is due now, the server never has it due earlier
       const dueOn = readTime("dueOn");
       start = end = dueOn && max([dueOn, new Date()]);
@@ -106,6 +107,12 @@ const getCertainlyFetchedInterval = (args: Record<string, unknown> | null) =>
 
 /** The schema's date fields get theirs below */
 export const typePolicies: TypePolicies = {
+  Todo: {
+    fields: {
+      // Todos cached before it existed don't have it
+      todoScheduleId: { read: (id: string | null = null) => id },
+    },
+  },
   UserDataSource: {
     fields: {
       config: {

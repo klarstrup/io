@@ -1,5 +1,6 @@
 "use client";
 import type { ErrorPolicy } from "@apollo/client";
+import { useDndMonitor } from "@dnd-kit/core";
 import { useApolloClient, useQuery } from "@apollo/client/react";
 import {
   addDays,
@@ -216,6 +217,26 @@ export const UserJournalEntriesDocument = graphql(`
               originLocationId
             }
           }
+          ... on GoalTodo {
+            id
+            lastDoneAt
+            dueOn
+            todoSchedule {
+              id
+              name
+              enabled
+              frequency {
+                years
+                months
+                weeks
+                days
+                hours
+                minutes
+                seconds
+              }
+              snoozedUntil
+            }
+          }
           ... on NextSet {
             id
             lastWorkedOutAt
@@ -278,6 +299,7 @@ export const UserJournalEntriesDocument = graphql(`
             summary
             due
             completed
+            todoScheduleId
           }
           ... on Trip {
             id
@@ -591,12 +613,13 @@ const insertLocationChanges = (
 
         // if the previous entry has the same start time as the current entry and no location change associated, this location should be considered the same as the previous one
         // and be inserted before the previous entry in the list
-        // A due set is where it says, though, even when it's nowhere in particular
+        // A due set is where it says, though, even when it's nowhere in particular, like goals' todos are
         if (
           previousEntryPrincipalDate &&
           !previousEntryIsEnd &&
           previousEntry?.__typename !== "LocationChange" &&
           previousEntry?.__typename !== "NextSet" &&
+          previousEntry?.__typename !== "GoalTodo" &&
           isEqual(previousEntryPrincipalDate.start, entryPricipalDate.start)
         ) {
           dayJournalEntriesIncludingLocationChanges.splice(
@@ -657,6 +680,7 @@ const getPlacementBounds = (
 ): [number, number] | null => {
   switch (entry.__typename) {
     case "NextSet":
+    case "GoalTodo":
       return null;
     case "Todo":
       return entry.completed
@@ -718,7 +742,7 @@ const placeJournalEntry = (
     });
   };
 
-  if (entry.__typename === "NextSet") {
+  if (entry.__typename === "NextSet" || entry.__typename === "GoalTodo") {
     addEntryToDate(entry, max([entry.dueOn, now]));
     return { placements, now };
   } else if (entry.__typename === "Sleep") {
@@ -1242,6 +1266,20 @@ export function DiaryAgendaDay({
     left: number;
     top: number;
   } | null>(null);
+  // Scrolling it back counts as moving whatever is being dragged, which would be
+  // dropped days away, so earlier days aren't added until it has been
+  const isDraggingRef = useRef(false);
+  useDndMonitor({
+    onDragStart: () => {
+      isDraggingRef.current = true;
+    },
+    onDragEnd: () => {
+      isDraggingRef.current = false;
+    },
+    onDragCancel: () => {
+      isDraggingRef.current = false;
+    },
+  });
   const captureScrollAnchor = () => {
     const dayInView =
       document
@@ -1372,7 +1410,7 @@ export function DiaryAgendaDay({
   const loadDays = async (
     range: { after: string; before: string },
     signal: AbortSignal,
-    beforeAdding?: () => void,
+    beforeAdding?: () => Promise<void>,
   ) => {
     const pageQuery = {
       query: UserJournalEntriesDocument,
@@ -1387,12 +1425,12 @@ export function DiaryAgendaDay({
       fetchPolicy: "no-cache",
       errorPolicy: journalEntriesErrorPolicy,
     });
-    if (signal.aborted) return;
     // Like when the session has expired, for the loader to wait before trying
     // again instead of finding the end still near and asking right away
     if (!page?.user?.journalEntries) throw new Error("No days loaded");
 
-    beforeAdding?.();
+    await beforeAdding?.();
+    if (signal.aborted) return;
     setLoadedRange((loadedRange) => ({
       after: earlierCursor(loadedRange.after, range.after),
       before: laterCursor(loadedRange.before, range.before),
@@ -1401,10 +1439,11 @@ export function DiaryAgendaDay({
     client.cache.writeQuery({ ...pageQuery, data: page });
   };
 
-  // Pages continue from the range already asked for, which the data covers a
-  // moment later
+  // Pages continue from the range already asked for, once the data covers it. It
+  // doesn't while a mutation's optimistic response has the entries from before,
+  // and the end would stay near however many were loaded.
   const loadEarlierDays = (signal: AbortSignal) => {
-    if (loading) return null;
+    if (loading || startCursor !== loadedRange.after) return null;
     if (!daysJournalEntriesIncludingLocationChanges2[0]) return null;
 
     const before = loadedRange.after || dateToString(new Date());
@@ -1414,11 +1453,22 @@ export function DiaryAgendaDay({
         before,
       },
       signal,
-      captureScrollAnchor,
+      async () => {
+        while (isDraggingRef.current) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        captureScrollAnchor();
+      },
     );
   };
   const loadLaterDays = (signal: AbortSignal) => {
-    if (loading) return null;
+    if (
+      loading ||
+      earlierCursor(loadedRange.before, dataPageInfo?.endCursor) !==
+        loadedRange.before
+    ) {
+      return null;
+    }
     if (!daysJournalEntriesIncludingLocationChanges2.slice(-1)[0]) return null;
 
     const after = loadedRange.before || dateToString(new Date());

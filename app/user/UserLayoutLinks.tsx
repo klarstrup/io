@@ -29,7 +29,7 @@ export function UserLayoutLinks({ className }: { className?: string }) {
           "👤"
         )}
       </UserStuffLink>
-      <UserStuffLink href="/user/workout-schedules">⚙️</UserStuffLink>
+      <UserStuffLink href="/user/goals">⚙️</UserStuffLink>
       <UserStuffLink href="/user/sources">📡</UserStuffLink>
       <UserStuffLink href="/user/locations">📍</UserStuffLink>
       <div className="h-7 w-[0.5px] rounded-full bg-[yellow]/50" />
