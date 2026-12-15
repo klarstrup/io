@@ -14,7 +14,13 @@ const server = new ApolloServer({
   allowBatchedHttpRequests: true,
   // Without a key the reporting keeps the server from starting
   plugins: process.env.APOLLO_KEY
-    ? [ApolloServerPluginUsageReporting({ sendVariableValues: { all: true } })]
+    ? [
+        ApolloServerPluginUsageReporting({
+          sendVariableValues: { all: true },
+          // Masked by default, which only says that something failed
+          sendErrors: { unmodified: true },
+        }),
+      ]
     : [],
 });
 
