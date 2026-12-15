@@ -6,4 +6,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun ci
+      # Also writes the route types the type check and lint need
       - run: bun run build
+      # The build ignores type errors
+      - run: bun check
+      - run: bun run static:lint
+      - run: bun test
