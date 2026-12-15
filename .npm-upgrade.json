@@ -1,8 +1,0 @@
-{
-  "ignore": {
-    "eslint": {
-      "versions": "^10",
-      "reason": ""
-    }
-  }
-}

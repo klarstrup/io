@@ -27,7 +27,6 @@ describe("googleRoutes", () => {
     ).toBe(2100);
 
     const [url, init] = fetchSpy.mock.calls[0]!;
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     expect(String(url as URL)).toBe(
       "https://routes.googleapis.com/directions/v2:computeRoutes",
     );

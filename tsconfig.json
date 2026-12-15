@@ -25,7 +25,6 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     "lib.es5.d.ts",
-    "eslint.config.mjs",
     "tailwind.config.js",
     "postcss.config.js",
     "next.config.mjs",

@@ -688,7 +688,6 @@ const objectHandlers = {
         }
         return curr;
       }
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
       curr = curr as VEvent;
 
       const parent = stack.pop()!;
@@ -801,7 +800,6 @@ const objectHandlers = {
         component === "VALARM" &&
         (parent.type === "VEVENT" || parent.type === "VTODO")
       ) {
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
         curr = curr as unknown as VAlarm;
         parent.alarms ??= [];
         parent.alarms.push(curr);
@@ -833,7 +831,6 @@ const objectHandlers = {
       (value === "VEVENT" || value === "VTODO" || value === "VJOURNAL") &&
       "rrule" in curr
     ) {
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
       curr = curr as VEvent;
       let rule = curr.rrule as unknown as string;
       if (!rule.includes("DTSTART") && curr.start) {
@@ -909,7 +906,6 @@ function handleObject(
   line: string,
 ): CalendarResponse {
   if (name in objectHandlers) {
-    // eslint-disable-next-line @typescript-eslint/unbound-method
     const objectHandler = objectHandlers[name as keyof typeof objectHandlers];
     // @ts-expect-error - this is the rat king
     return objectHandler(value, parameters, ctx, stack, line);
@@ -934,7 +930,7 @@ function parseLines(
   let limitCounter = 0;
 
   let i = lastIndex;
-  for (let ii = lines.length; i < ii; i++) {
+  for (const ii = lines.length; i < ii; i++) {
     let l = lines[i]!;
     // Unfold : RFC#3.1
     while (lines[i + 1] && /[ \t]/.test(lines[i + 1]![0]!)) {

@@ -33,17 +33,15 @@ export function useEvent<TCallback extends AnyFunction>(
     latestRef.current = callback;
   }, [callback]);
 
-  // Create a stable callback that always calls the latest callback:
-  // using useRef instead of useCallback avoids creating and empty array on every render
-  const stableRef = useRef(null as unknown as TCallback);
-  if (!stableRef.current) {
-    stableRef.current = function (this: unknown) {
-      // eslint-disable-next-line prefer-rest-params
-      return latestRef.current.apply(this, arguments) as unknown;
-    } as TCallback;
-  }
+  // Create a stable callback that always calls the latest callback
+  const [stableCallback] = useState(
+    () =>
+      function (this: unknown, ...args: unknown[]) {
+        return latestRef.current.apply(this, args) as unknown;
+      } as TCallback,
+  );
 
-  return stableRef.current;
+  return stableCallback;
 }
 
 /**

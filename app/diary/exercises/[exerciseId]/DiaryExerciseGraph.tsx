@@ -1,7 +1,7 @@
 "use client";
 import { LineCustomSvgLayer, LineSeries, ResponsiveLine } from "@nivo/line";
 import { differenceInDays, getISOWeek, min } from "date-fns";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Grade, { frenchRounded } from "../../../../grades";
 import { getSchemeCategory10Color } from "../../../../utils";
 
@@ -62,7 +62,7 @@ export default function DiaryExerciseGraph({
     trend?: boolean;
   }[];
 }) {
-  const now = useMemo(() => new Date(), []);
+  const [now] = useState(() => new Date());
 
   const minY = data.reduce(
     (min, serie) =>
