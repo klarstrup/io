@@ -4,7 +4,7 @@ import type { WithId } from "mongodb";
 import Grade from "../grades";
 import type {
   GQDuration,
-  GQNextSet,
+  GQGoalSet,
   GQWorkout,
   GQWorkoutSet,
 } from "../graphql.generated/graphql";
@@ -225,7 +225,7 @@ export const isDurationGreaterOrEqual = (a: Duration, b: Duration) =>
   durationToMs(a) >= durationToMs(b);
 
 /** Whether the next set is due by the end of the day. An overdue set's dueOn is now. */
-export const isNextSetDue = (tzDate: Date | TZDate, nextSet: GQNextSet) =>
+export const isNextSetDue = (tzDate: Date | TZDate, nextSet: GQGoalSet) =>
   !isAfter(nextSet.dueOn, endOfDayButItRespectsDayStartHour(tzDate));
 
 // Copy of the exercise 2001 inputs for climbing exercises, to avoid loading all exercises when we just need climbing inputs

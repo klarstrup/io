@@ -33,7 +33,7 @@ import type {
   GQFloatTimeSeriesEntry,
   GQFoodEntry,
   GQJournalEntriesConnection,
-  GQNextSet,
+  GQGoalSet,
   GQResolvers,
   GQSleep,
   GQSnoozeExerciseSchedulePayload,
@@ -938,7 +938,7 @@ export const resolvers: GQResolvers<
         (nextSet) =>
           ({
             ...nextSet,
-            __typename: "NextSet",
+            __typename: "GoalSet",
             nextWorkingSetInputs: nextSet.nextWorkingSetInputs?.map(
               (input) => ({ ...input, __typename: "WorkoutSetInput" }),
             ),
@@ -957,7 +957,7 @@ export const resolvers: GQResolvers<
               // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
               exerciseInfo: undefined as unknown as GQExerciseInfo,
             },
-          }) satisfies GQNextSet,
+          }) satisfies GQGoalSet,
       );
     },
   },
@@ -1843,7 +1843,7 @@ export const resolvers: GQResolvers<
       for await (const nextSet of getNextSets(user.id, [exerciseSchedule])) {
         return {
           ...nextSet,
-          __typename: "NextSet",
+          __typename: "GoalSet",
           nextWorkingSetInputs: nextSet.nextWorkingSetInputs?.map((input) => ({
             ...input,
             __typename: "WorkoutSetInput",
@@ -1863,7 +1863,7 @@ export const resolvers: GQResolvers<
             // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
             exerciseInfo: undefined as unknown as GQExerciseInfo,
           },
-        } satisfies GQNextSet;
+        } satisfies GQGoalSet;
       }
 
       return null;
@@ -2084,7 +2084,7 @@ export const typeDefs = gql`
     | Event
     | Workout
     | Sleep
-    | NextSet
+    | GoalSet
     | GoalTodo
     | Trip
     | Meal
@@ -2127,7 +2127,7 @@ export const typeDefs = gql`
     events(interval: IntervalInput!): [Event!]
     workouts(interval: IntervalInput!): [Workout!]
     workout(id: ID!): Workout
-    nextSets(exerciseIds: [Int!], asOf: Date): [NextSet!]
+    nextSets(exerciseIds: [Int!], asOf: Date): [GoalSet!]
     exerciseSchedules: [ExerciseSchedule!]
     exerciseStats: [ExerciseStat!]
     foodEntries(interval: IntervalInput!): [FoodEntry!]
@@ -2336,10 +2336,10 @@ export const typeDefs = gql`
     snoozedUntil: Date
     "Where its sets are done, unless the one that's due is moved"
     locationId: String
-    nextSet: NextSet
+    nextSet: GoalSet
   }
 
-  type NextSet implements JournalEntry {
+  type GoalSet implements JournalEntry {
     # This is just the schedule entry ID prefixed with "next-", so normalizing works
     id: ID!
     lastWorkedOutAt: Date

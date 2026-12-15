@@ -61,8 +61,8 @@ const makeOtherEntries = (day: number) => {
   ];
 };
 
-const makeNextSet = (id: string, dueOn: Date) => ({
-  __typename: "NextSet" as const,
+const makeGoalSet = (id: string, dueOn: Date) => ({
+  __typename: "GoalSet" as const,
   id,
   lastWorkedOutAt: null,
   dueOn: dueOn.toISOString(),
@@ -108,7 +108,7 @@ const makeNextSet = (id: string, dueOn: Date) => ({
 });
 
 type Entry =
-  | ReturnType<typeof makeNextSet>
+  | ReturnType<typeof makeGoalSet>
   | ReturnType<typeof makeEvents>[number]
   | ReturnType<typeof makeOtherEntries>[number];
 
@@ -123,7 +123,7 @@ const entryTime = (entry: Entry) => {
       return new Date(entry.timestamp);
     case "Achievement":
       return new Date(entry.unlockedAt);
-    case "NextSet":
+    case "GoalSet":
       return new Date(entry.dueOn);
   }
 };
@@ -292,10 +292,10 @@ describe("journalEntries cache", () => {
     subscription.unsubscribe();
   });
 
-  it("drops a due set once it's been done", async () => {
+  it("drops a goal set once it's been done", async () => {
     const entries: Entry[] = [
-      makeNextSet("next-done", new Date("2026-12-09T09:00:00Z")),
-      makeNextSet("next-remaining", new Date("2026-12-09T09:00:00Z")),
+      makeGoalSet("next-done", new Date("2026-12-09T09:00:00Z")),
+      makeGoalSet("next-remaining", new Date("2026-12-09T09:00:00Z")),
     ];
     const client = makeClient(entries);
     setSystemTime(new Date("2026-12-09T09:00:00Z"));
@@ -308,7 +308,7 @@ describe("journalEntries cache", () => {
     await client.refetchObservableQueries();
     expect(cachedEntryIds(client)).toEqual(["next-done", "next-remaining"]);
 
-    // Loading days in the past doesn't return due sets, but they're still due
+    // Loading days in the past doesn't return goal sets, but they're still due
     await client.query({
       query: UserJournalEntriesDocument,
       variables: { after: "2026-12-1", before: "2026-12-8" },
@@ -321,8 +321,8 @@ describe("journalEntries cache", () => {
     entries.splice(
       0,
       entries.length,
-      makeNextSet("next-done", new Date("2026-12-13T21:00:00Z")),
-      makeNextSet("next-remaining", new Date("2026-12-10T09:00:00Z")),
+      makeGoalSet("next-done", new Date("2026-12-13T21:00:00Z")),
+      makeGoalSet("next-remaining", new Date("2026-12-10T09:00:00Z")),
     );
     await client.refetchObservableQueries();
 
@@ -330,9 +330,9 @@ describe("journalEntries cache", () => {
     subscription.unsubscribe();
   });
 
-  it("drops a due set from before the refetched days", async () => {
+  it("drops a goal set from before the refetched days", async () => {
     const entries: Entry[] = [
-      makeNextSet("next-done", new Date("2026-12-05T09:00:00Z")),
+      makeGoalSet("next-done", new Date("2026-12-05T09:00:00Z")),
     ];
     const client = makeClient(entries);
     await client.query({

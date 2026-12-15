@@ -11,7 +11,7 @@ import SourceWidget from "../../components/SourceWidget";
 import {
   type GQExerciseInfo,
   type GQLocation,
-  type GQNextSet,
+  type GQGoalSet,
   type GQWorkout,
   SetNextSetLocationDocument,
   SnoozeExerciseScheduleDocument,
@@ -177,13 +177,13 @@ gql`
   }
 `;
 
-/** Where a due set's done, for a new workout to start out at */
-const toLocationSearch = (dueSet: GQNextSet) =>
-  dueSet.locationId ? `&locationId=${dueSet.locationId}` : "";
+/** Where a goal set's done, for a new workout to start out at */
+const toLocationSearch = (goalSet: GQGoalSet) =>
+  goalSet.locationId ? `&locationId=${goalSet.locationId}` : "";
 
 /** How often it's done, to what goal, and how that goes up or down */
-function DueSetProgram({ dueSet }: { dueSet: GQNextSet }) {
-  const { frequency, workingSets, workingReps } = dueSet.exerciseSchedule;
+function GoalSetProgram({ goalSet }: { goalSet: GQGoalSet }) {
+  const { frequency, workingSets, workingReps } = goalSet.exerciseSchedule;
   const { days } = frequency;
   const isOnlyDays =
     days &&
@@ -220,7 +220,7 @@ function DueSetProgram({ dueSet }: { dueSet: GQNextSet }) {
             ? `${Math.round(14 / days)} times every 2 weeks`
             : `Every ${+days.toFixed(1)} days`;
 
-  const isClimbing = isClimbingExercise(dueSet.exerciseId);
+  const isClimbing = isClimbingExercise(goalSet.exerciseId);
   const goal = isClimbing
     ? workingSets && `${workingSets} sends`
     : workingSets && workingReps
@@ -230,8 +230,10 @@ function DueSetProgram({ dueSet }: { dueSet: GQNextSet }) {
         : workingReps && `${workingReps} reps in all`;
 
   // How much this one's up or down from the last one
-  const change = dueSet.effortChange?.value;
-  const unit = dueSet.effortChange?.unit ? ` ${dueSet.effortChange.unit}` : "";
+  const change = goalSet.effortChange?.value;
+  const unit = goalSet.effortChange?.unit
+    ? ` ${goalSet.effortChange.unit}`
+    : "";
   const trend = change
     ? change > 0
       ? `📈 +${change}${unit}`
@@ -244,7 +246,7 @@ function DueSetProgram({ dueSet }: { dueSet: GQNextSet }) {
       {trend ? ` ${trend}` : ""}{" "}
       <Link
         prefetch={false}
-        href={`/diary/exercises/${dueSet.exerciseId}?scheduleId=${dueSet.exerciseSchedule.id}`}
+        href={`/diary/exercises/${goalSet.exerciseId}?scheduleId=${goalSet.exerciseSchedule.id}`}
         title="Edit schedule"
         aria-label="Edit schedule"
       >
@@ -254,9 +256,9 @@ function DueSetProgram({ dueSet }: { dueSet: GQNextSet }) {
   );
 }
 
-export function DiaryAgendaDayDueSet({
+export function DiaryAgendaDayGoalSet({
   dayRange,
-  dueSet,
+  goalSet,
   exerciseInfo,
   workouts,
   locations,
@@ -265,7 +267,7 @@ export function DiaryAgendaDayDueSet({
   ...props
 }: {
   dayRange: { start: Date; end: Date };
-  dueSet: GQNextSet;
+  goalSet: GQGoalSet;
   exerciseInfo: GQExerciseInfo;
   workouts?: GQWorkout[];
   locations?: GQLocation[];
@@ -289,12 +291,12 @@ export function DiaryAgendaDayDueSet({
   );
   // Where it's done unless it's moved
   const defaultLocationId =
-    dueSet.exerciseSchedule.locationId ?? dueSet.usualLocationId;
+    goalSet.exerciseSchedule.locationId ?? goalSet.usualLocationId;
   // Its own places first: where it's scheduled, usually done and moved to
   const topLocationIds = [
-    dueSet.exerciseSchedule.locationId,
-    dueSet.usualLocationId,
-    dueSet.locationId,
+    goalSet.exerciseSchedule.locationId,
+    goalSet.usualLocationId,
+    goalSet.locationId,
   ];
   const locationRank = (id: string) =>
     topLocationIds.indexOf(id) + 1 || topLocationIds.length + 1;
@@ -306,20 +308,20 @@ export function DiaryAgendaDayDueSet({
       if (exerciseInfo.isHidden) return;
 
       // Done now, even if it's due later: a workout dated later doesn't count
-      // until then, so the due set would stay
+      // until then, so the goal set would stay
       const dateStr = dateToString(
         startOfDayButItRespectsDayStartHour(min([dayRange.start, new Date()])),
       );
-      const searchStr = `exerciseScheduleId=${dueSet.exerciseSchedule.id}${toLocationSearch(dueSet)}`;
+      const searchStr = `exerciseScheduleId=${goalSet.exerciseSchedule.id}${toLocationSearch(goalSet)}`;
       router.push(`/diary/${dateStr}/workout?${searchStr}`);
     },
-    [dueSet, exerciseInfo.isHidden, router, dayRange.start],
+    [goalSet, exerciseInfo.isHidden, router, dayRange.start],
   );
 
   const cyclesOverdue = getCyclesOverdue({
-    lastDoneAt: dueSet.lastWorkedOutAt,
-    dueOn: dueSet.dueOn,
-    frequency: dueSet.exerciseSchedule.frequency,
+    lastDoneAt: goalSet.lastWorkedOutAt,
+    dueOn: goalSet.dueOn,
+    frequency: goalSet.exerciseSchedule.frequency,
     dayStart: dayRange.start,
   });
 
@@ -327,8 +329,8 @@ export function DiaryAgendaDayDueSet({
     <DiaryAgendaDayEntry
       userTimeZone={timeZone}
       isDraggable
-      date={getJournalEntryPrincipalDate(dueSet).start}
-      entry={dueSet}
+      date={getJournalEntryPrincipalDate(goalSet).start}
+      entry={goalSet}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       {...props}
       icon={faDumbbell}
@@ -349,7 +351,7 @@ export function DiaryAgendaDayDueSet({
             (isActive
               ? "rounded-l-[5px] rounded-b-none "
               : "rounded-l-[5px] ") +
-            (dueSet.nextWorkingSetInputs?.length || dueSet.nextWorkingSets
+            (goalSet.nextWorkingSetInputs?.length || goalSet.nextWorkingSets
               ? ""
               : " rounded-r-[5px]")
           }
@@ -366,7 +368,7 @@ export function DiaryAgendaDayDueSet({
             </Link>
           )}
         </div>
-        {dueSet.nextWorkingSetInputs?.length || dueSet.nextWorkingSets ? (
+        {goalSet.nextWorkingSetInputs?.length || goalSet.nextWorkingSets ? (
           <div
             className={
               "flex items-center justify-center self-stretch border-l border-l-black/20 px-1.5 text-xs " +
@@ -379,10 +381,10 @@ export function DiaryAgendaDayDueSet({
                   exercise={exerciseInfo}
                   set={{
                     __typename: "WorkoutSet",
-                    id: dueSet.id,
-                    inputs: dueSet.nextWorkingSetInputs ?? [],
+                    id: goalSet.id,
+                    inputs: goalSet.nextWorkingSetInputs ?? [],
                   }}
-                  repeatCount={dueSet.nextWorkingSets}
+                  repeatCount={goalSet.nextWorkingSets}
                 />
               </tbody>
             </table>
@@ -393,7 +395,7 @@ export function DiaryAgendaDayDueSet({
             ref={scrollIntoView}
             className="col-span-full flex flex-col gap-1 rounded-b-[5px] border-t border-black/20 bg-white p-1"
           >
-            <DueSetProgram dueSet={dueSet} />
+            <GoalSetProgram goalSet={goalSet} />
             <div className="flex flex-wrap items-center justify-center gap-1">
               {exerciseInfo.isHidden ? null : (
                 <button
@@ -408,11 +410,11 @@ export function DiaryAgendaDayDueSet({
                     const dateStr = dateToString(
                       startOfDayButItRespectsDayStartHour(new Date()),
                     );
-                    const searchStr = `exerciseScheduleId=${dueSet.exerciseSchedule.id}`;
+                    const searchStr = `exerciseScheduleId=${goalSet.exerciseSchedule.id}`;
                     router.push(
                       selectedExistingWorkout
                         ? `/diary/${dateStr}/workout/${selectedExistingWorkout}?${searchStr}`
-                        : `/diary/${dateStr}/workout?${searchStr}${toLocationSearch(dueSet)}`,
+                        : `/diary/${dateStr}/workout?${searchStr}${toLocationSearch(goalSet)}`,
                     );
                   }}
                   className={
@@ -423,9 +425,9 @@ export function DiaryAgendaDayDueSet({
                   <select
                     // The workout already started where it's done
                     defaultValue={
-                      (dueSet.locationId &&
+                      (goalSet.locationId &&
                         workouts?.find(
-                          ({ locationId }) => locationId === dueSet.locationId,
+                          ({ locationId }) => locationId === goalSet.locationId,
                         )?.id) ||
                       ""
                     }
@@ -451,12 +453,12 @@ export function DiaryAgendaDayDueSet({
                 </button>
               )}
               <SnoozeButton
-                from={max([dueSet.dueOn, now])}
+                from={max([goalSet.dueOn, now])}
                 onSnooze={(snoozedUntil) =>
                   void snoozeExerciseSchedule({
                     variables: {
                       input: {
-                        exerciseScheduleId: dueSet.exerciseSchedule.id,
+                        exerciseScheduleId: goalSet.exerciseSchedule.id,
                         snoozedUntil,
                       },
                     },
@@ -465,7 +467,7 @@ export function DiaryAgendaDayDueSet({
                         __typename: "SnoozeExerciseSchedulePayload",
                         // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
                         exerciseSchedule: getSnoozedExerciseSchedule(
-                          dueSet,
+                          goalSet,
                           snoozedUntil,
                           snoozedUntil,
                         ),
@@ -477,15 +479,15 @@ export function DiaryAgendaDayDueSet({
                   "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
                 }
               />
-              {dueSet.exerciseSchedule.snoozedUntil &&
-              dueSet.exerciseSchedule.snoozedUntil > now ? (
+              {goalSet.exerciseSchedule.snoozedUntil &&
+              goalSet.exerciseSchedule.snoozedUntil > now ? (
                 <button
                   type="button"
                   onClick={() =>
                     void unsnoozeExerciseSchedule({
                       variables: {
                         input: {
-                          exerciseScheduleId: dueSet.exerciseSchedule.id,
+                          exerciseScheduleId: goalSet.exerciseSchedule.id,
                         },
                       },
                       optimisticResponse: {
@@ -493,14 +495,17 @@ export function DiaryAgendaDayDueSet({
                           __typename: "UnsnoozeExerciseSchedulePayload",
                           // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
                           exerciseSchedule: getSnoozedExerciseSchedule(
-                            dueSet,
+                            goalSet,
                             null,
                             addDurationToDate(
-                              (dueSet?.lastWorkedOutAt &&
-                              isUTCMidnight(dueSet.lastWorkedOutAt)
-                                ? addHours(dueSet.lastWorkedOutAt, dayStartHour)
-                                : dueSet.lastWorkedOutAt) || epoch,
-                              dueSet.exerciseSchedule.frequency,
+                              (goalSet?.lastWorkedOutAt &&
+                              isUTCMidnight(goalSet.lastWorkedOutAt)
+                                ? addHours(
+                                    goalSet.lastWorkedOutAt,
+                                    dayStartHour,
+                                  )
+                                : goalSet.lastWorkedOutAt) || epoch,
+                              goalSet.exerciseSchedule.frequency,
                             ),
                           ),
                         },
@@ -519,8 +524,8 @@ export function DiaryAgendaDayDueSet({
                 <select
                   aria-label="Done at"
                   value={
-                    dueSet.locationId !== defaultLocationId
-                      ? (dueSet.locationId ?? "")
+                    goalSet.locationId !== defaultLocationId
+                      ? (goalSet.locationId ?? "")
                       : ""
                   }
                   disabled={isMoving}
@@ -528,7 +533,7 @@ export function DiaryAgendaDayDueSet({
                     void setNextSetLocation({
                       variables: {
                         input: {
-                          exerciseScheduleId: dueSet.exerciseSchedule.id,
+                          exerciseScheduleId: goalSet.exerciseSchedule.id,
                           locationId: e.target.value || null,
                         },
                       },
@@ -545,9 +550,9 @@ export function DiaryAgendaDayDueSet({
                     .sort((a, b) => locationRank(a.id) - locationRank(b.id))
                     .map(({ id, name }) => {
                       const marks = [
-                        id === dueSet.exerciseSchedule.locationId &&
+                        id === goalSet.exerciseSchedule.locationId &&
                           "scheduled",
-                        id === dueSet.usualLocationId && "usual",
+                        id === goalSet.usualLocationId && "usual",
                       ].filter(Boolean);
                       return (
                         <option
@@ -562,10 +567,10 @@ export function DiaryAgendaDayDueSet({
                 </select>
               </label>
             ) : null}
-            {dueSet.exerciseId in exerciseIdToDataSourceMapping &&
-            exerciseIdToDataSourceMapping[dueSet.exerciseId] ? (
+            {goalSet.exerciseId in exerciseIdToDataSourceMapping &&
+            exerciseIdToDataSourceMapping[goalSet.exerciseId] ? (
               <div className="border-t border-black/10 pt-1 empty:hidden">
-                {exerciseIdToDataSourceMapping[dueSet.exerciseId]?.map(
+                {exerciseIdToDataSourceMapping[goalSet.exerciseId]?.map(
                   (source) => (
                     <SourceWidget key={source} dataSource={source} />
                   ),

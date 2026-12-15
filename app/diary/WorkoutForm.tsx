@@ -31,7 +31,7 @@ import {
   type GQCreateWorkoutDataInput,
   type GQExerciseStat,
   type GQLocation,
-  type GQNextSet,
+  type GQGoalSet,
   type GQUpdateWorkoutDataInput,
   type GQWorkout,
 } from "../../graphql.generated/graphql";
@@ -443,19 +443,19 @@ export function WorkoutForm<R extends string>({
     [nextSets, tzDate, getValues],
   );
 
-  const handleAddExercise = useEvent((dueSet: GQNextSet) => {
-    const exerciseSchedule = dueSet.exerciseSchedule;
+  const handleAddExercise = useEvent((goalSet: GQGoalSet) => {
+    const exerciseSchedule = goalSet.exerciseSchedule;
 
-    const exerciseDefinition = exercisesById.get(dueSet.exerciseId)!;
+    const exerciseDefinition = exercisesById.get(goalSet.exerciseId)!;
 
     const weightInputIndex = exerciseDefinition.inputs.findIndex(isWeightInput);
     const goalWeight =
-      dueSet.nextWorkingSetInputs?.[weightInputIndex]?.value ?? NaN;
+      goalSet.nextWorkingSetInputs?.[weightInputIndex]?.value ?? NaN;
     const warmupIncrement = (goalWeight - 20) / 10 >= 2 ? 20 : 10;
 
     const setWeights = new Array<number>(
       // Climbing goals are for problems, of which there can be many
-      (!isClimbingExercise(dueSet.exerciseId) &&
+      (!isClimbingExercise(goalSet.exerciseId) &&
         exerciseSchedule.workingSets) ||
         1,
     ).fill(goalWeight);
@@ -482,18 +482,18 @@ export function WorkoutForm<R extends string>({
 
     append({
       id: new ObjectId().toString(),
-      exerciseId: dueSet.exerciseId,
+      exerciseId: goalSet.exerciseId,
       sets,
     });
   });
 
-  const handleSnoozeDueSet = useEvent(
-    async (dueSet: GQNextSet, snoozedUntil: Date) => {
+  const handleSnoozeGoalSet = useEvent(
+    async (goalSet: GQGoalSet, snoozedUntil: Date) => {
       if (!user) return;
 
       await snoozeUserExerciseSchedule(
         user.id,
-        dueSet.exerciseSchedule.id,
+        goalSet.exerciseSchedule.id,
         snoozedUntil.toISOString(),
       );
 
@@ -915,7 +915,7 @@ export function WorkoutForm<R extends string>({
               user={user}
               nextSets={dueSets}
               onAddExerciseAction={handleAddExercise}
-              onSnoozeDueSetAction={handleSnoozeDueSet}
+              onSnoozeGoalSetAction={handleSnoozeGoalSet}
             />
           </div>
         ) : null}

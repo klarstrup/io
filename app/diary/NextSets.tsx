@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { ExerciseName } from "../../components/ExerciseName";
 import { StealthButton } from "../../components/StealthButton";
-import { GQNextSet } from "../../graphql.generated/graphql";
+import { GQGoalSet } from "../../graphql.generated/graphql";
 import { exercisesById } from "../../models/exercises";
 import { DEFAULT_TIMEZONE } from "../../utils";
 import { SnoozeButton } from "./SnoozeButton";
@@ -16,14 +16,14 @@ export function NextSets({
   user,
   nextSets,
   onAddExerciseAction,
-  onSnoozeDueSetAction,
+  onSnoozeGoalSetAction,
   showDetails = true,
   showDueDate = false,
 }: {
   user?: IUser;
-  nextSets: GQNextSet[];
-  onAddExerciseAction?: (dueSet: GQNextSet) => void;
-  onSnoozeDueSetAction?: (dueSet: GQNextSet, until: Date) => void;
+  nextSets: GQGoalSet[];
+  onAddExerciseAction?: (goalSet: GQGoalSet) => void;
+  onSnoozeGoalSetAction?: (goalSet: GQGoalSet, until: Date) => void;
   showDetails?: boolean;
   showDueDate?: boolean;
 }) {
@@ -34,11 +34,11 @@ export function NextSets({
       window.location.search,
     ).get("exerciseScheduleId");
     if (queryExerciseScheduleId) {
-      const dueSet = nextSets.find(
+      const goalSet = nextSets.find(
         (ds) => ds.exerciseSchedule.id === queryExerciseScheduleId,
       );
-      if (dueSet && onAddExerciseAction) {
-        onAddExerciseAction(dueSet);
+      if (goalSet && onAddExerciseAction) {
+        onAddExerciseAction(goalSet);
 
         // Remove the query param from the URL
         const url = new URL(window.location.href);
@@ -54,7 +54,7 @@ export function NextSets({
         "flex gap-1 " + (showDetails ? "flex-col" : "flex-row flex-wrap")
       }
     >
-      {nextSets.map((dueSet, i) => {
+      {nextSets.map((goalSet, i) => {
         const {
           exerciseId,
           successful,
@@ -62,22 +62,22 @@ export function NextSets({
           nextWorkingSets,
           nextWorkingSetInputs,
           lastWorkedOutAt,
-        } = dueSet;
+        } = goalSet;
         const exercise = exercisesById.get(exerciseId)!;
 
         return (
-          <li key={dueSet.id} className="flex items-start gap-2">
+          <li key={goalSet.id} className="flex items-start gap-2">
             <div className="flex flex-col leading-tight">
               {onAddExerciseAction && !exercise.is_hidden ? (
-                <StealthButton onClick={() => onAddExerciseAction(dueSet)}>
+                <StealthButton onClick={() => onAddExerciseAction(goalSet)}>
                   ➕
                 </StealthButton>
               ) : null}
-              {onSnoozeDueSetAction && !exercise.is_hidden ? (
+              {onSnoozeGoalSetAction && !exercise.is_hidden ? (
                 <SnoozeButton
                   compact
-                  from={max([dueSet.dueOn, now])}
-                  onSnooze={(until) => onSnoozeDueSetAction(dueSet, until)}
+                  from={max([goalSet.dueOn, now])}
+                  onSnooze={(until) => onSnoozeGoalSetAction(goalSet, until)}
                 >
                   💤
                 </SnoozeButton>
@@ -110,7 +110,7 @@ export function NextSets({
                         exercise={exercise}
                         set={{
                           __typename: "WorkoutSet",
-                          id: dueSet.id,
+                          id: goalSet.id,
                           inputs: nextWorkingSetInputs ?? [],
                         }}
                         repeatCount={nextWorkingSets}
@@ -143,7 +143,7 @@ export function NextSets({
                   lastWorkedOutAt ? (
                     <span className="text-xs">
                       , due{" "}
-                      {formatDistanceStrict(dueSet.dueOn, now, {
+                      {formatDistanceStrict(goalSet.dueOn, now, {
                         addSuffix: true,
                         roundingMethod: "floor",
                       })}

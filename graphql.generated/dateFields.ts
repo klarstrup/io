@@ -28,6 +28,10 @@ export const dateFields: Record<string, string[]> = {
   "FoodEntry": [
     "datetime"
   ],
+  "GoalSet": [
+    "dueOn",
+    "lastWorkedOutAt"
+  ],
   "GoalTodo": [
     "dueOn",
     "lastDoneAt"
@@ -39,10 +43,6 @@ export const dateFields: Record<string, string[]> = {
   ],
   "Meal": [
     "datetime"
-  ],
-  "NextSet": [
-    "dueOn",
-    "lastWorkedOutAt"
   ],
   "Sleep": [
     "endedAt",

@@ -237,7 +237,7 @@ export const UserJournalEntriesDocument = graphql(`
               snoozedUntil
             }
           }
-          ... on NextSet {
+          ... on GoalSet {
             id
             lastWorkedOutAt
             dueOn
@@ -395,7 +395,7 @@ const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
 const nextSetLocationKey = (entry: JournalEntry) =>
-  (entry.__typename === "NextSet" && entry.locationId) || "";
+  (entry.__typename === "GoalSet" && entry.locationId) || "";
 
 const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
   [...entries]
@@ -418,7 +418,7 @@ const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
       }
       return 0;
     })
-    // Due sets at the same place together, so it doesn't change back and forth
+    // Goal sets at the same place together, so it doesn't change back and forth
     .sort((a, b) => nextSetLocationKey(a).localeCompare(nextSetLocationKey(b)))
     .sort((a, b) => a.__typename.localeCompare(b.__typename)) // Sort by typename to ensure consistent order for entries with the same start time
     .sort((a, b) =>
@@ -613,12 +613,12 @@ const insertLocationChanges = (
 
         // if the previous entry has the same start time as the current entry and no location change associated, this location should be considered the same as the previous one
         // and be inserted before the previous entry in the list
-        // A due set is where it says, though, even when it's nowhere in particular, like goals' todos are
+        // A goal set is where it says, though, even when it's nowhere in particular, like goals' todos are
         if (
           previousEntryPrincipalDate &&
           !previousEntryIsEnd &&
           previousEntry?.__typename !== "LocationChange" &&
-          previousEntry?.__typename !== "NextSet" &&
+          previousEntry?.__typename !== "GoalSet" &&
           previousEntry?.__typename !== "GoalTodo" &&
           isEqual(previousEntryPrincipalDate.start, entryPricipalDate.start)
         ) {
@@ -679,7 +679,7 @@ const getPlacementBounds = (
   entry: JournalEntryNode,
 ): [number, number] | null => {
   switch (entry.__typename) {
-    case "NextSet":
+    case "GoalSet":
     case "GoalTodo":
       return null;
     case "Todo":
@@ -742,7 +742,7 @@ const placeJournalEntry = (
     });
   };
 
-  if (entry.__typename === "NextSet" || entry.__typename === "GoalTodo") {
+  if (entry.__typename === "GoalSet" || entry.__typename === "GoalTodo") {
     addEntryToDate(entry, max([entry.dueOn, now]));
     return { placements, now };
   } else if (entry.__typename === "Sleep") {
@@ -974,7 +974,7 @@ export function DiaryAgendaDay({
   };
   // Next keeps the diary around, hidden, while another page is open, and its
   // DiaryPoller doesn't hear of the changes made there, such as the workout
-  // logged from a due set, so the days are refreshed when it's shown again
+  // logged from a goal set, so the days are refreshed when it's shown again
   const refreshShownDays = useEffectEvent(refreshDays);
   const hasBeenShownRef = useRef(false);
   useEffect(() => {

@@ -18,7 +18,7 @@ import type {
   GQExerciseInfo,
   GQJournalEntryUnion,
   GQMeal,
-  GQNextSet,
+  GQGoalSet,
   GQTodo,
   GQTrip,
   GQWorkout,
@@ -330,7 +330,7 @@ export const getUserJournalEntries = async (
           ),
         );
         break;
-      case "NextSet":
+      case "GoalSet":
         hasNextPage = true; // Next sets are only in the future
         promises.push(
           Array.fromAsync(
@@ -345,7 +345,7 @@ export const getUserJournalEntries = async (
             (nextSet) => {
               entries.push({
                 ...nextSet,
-                __typename: "NextSet",
+                __typename: "GoalSet",
                 nextWorkingSetInputs: nextSet.nextWorkingSetInputs?.map(
                   (input) => ({
                     ...input,
@@ -367,7 +367,7 @@ export const getUserJournalEntries = async (
                   // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
                   exerciseInfo: undefined as unknown as GQExerciseInfo,
                 },
-              } satisfies GQNextSet);
+              } satisfies GQGoalSet);
             },
           ),
         );

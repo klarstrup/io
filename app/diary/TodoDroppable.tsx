@@ -25,7 +25,7 @@ import { type ReactNode, useId } from "react";
 import { graphql } from "../../graphql.generated/gql";
 import {
   type GQGoalTodo,
-  type GQNextSet,
+  type GQGoalSet,
   type GQTodo,
   type GQUpdateTodoInput,
   type GQWorkout,
@@ -282,8 +282,8 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
     // Ensure targetDate is within the day boundaries
     targetDate = min([max([targetDate, dayStart]), dayEnd]);
 
-    if (activeTypename === "NextSet") {
-      const nextSet = activeCurrent.entry as GQNextSet;
+    if (activeTypename === "GoalSet") {
+      const nextSet = activeCurrent.entry as GQGoalSet;
 
       // Exercise schedules can only be snoozed into the future, so if the target date is in the past, we set it to now
       targetDate = max([targetDate, addMinutes(new Date(), 2)]);

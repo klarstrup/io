@@ -39,7 +39,7 @@ import {
 } from "../../utils";
 import { DiaryAgendaDayCreateExpander } from "./DiaryAgendaDayCreateExpander";
 import { DiaryAgendaDayCreateTodo } from "./DiaryAgendaDayCreateTodo";
-import { DiaryAgendaDayDueSet } from "./DiaryAgendaDayDueSet";
+import { DiaryAgendaDayGoalSet } from "./DiaryAgendaDayGoalSet";
 import { DiaryAgendaDayGoalTodo } from "./DiaryAgendaDayGoalTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayEvent } from "./DiaryAgendaDayEvent";
@@ -368,16 +368,16 @@ export function DiaryAgendaDayDayContents({
           />,
         );
       } else if ("exerciseSchedule" in journalEntry) {
-        const dueSet = journalEntry;
+        const goalSet = journalEntry;
 
         dayJournalEntryElements.push(
-          <DiaryAgendaDayDueSet
+          <DiaryAgendaDayGoalSet
             key={entryId}
             className={roundednessClassName}
             dayRange={dayRange}
-            dueSet={dueSet}
+            goalSet={goalSet}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
-            exerciseInfo={dueSet.exerciseSchedule.exerciseInfo}
+            exerciseInfo={goalSet.exerciseSchedule.exerciseInfo}
             workouts={ownWorkouts}
             locations={dayLocations}
             timeZone={timeZone}

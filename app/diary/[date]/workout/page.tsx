@@ -15,7 +15,7 @@ export default async function DiaryNewWorkoutModal(props: {
   searchParams: Promise<{ locationId?: string | string[] }>;
 }) {
   const { date } = await props.params;
-  // Where the due set it's for is done, from "Do now"
+  // Where the goal set it's for is done, from "Do now"
   const { locationId } = await props.searchParams;
   const user = await authUser();
 

@@ -6,7 +6,7 @@ import {
   getSnoozedExerciseSchedule,
 } from "../app/diary/diaryUtils";
 import {
-  type GQNextSet,
+  type GQGoalSet,
   SnoozeExerciseScheduleDocument,
   UnsnoozeExerciseScheduleDocument,
 } from "../graphql.generated/graphql";
@@ -38,10 +38,10 @@ const exerciseSchedule = {
   deloadFactor: 0.9,
   baseWeight: null,
   snoozedUntil: null,
-} as unknown as GQNextSet["exerciseSchedule"];
+} as unknown as GQGoalSet["exerciseSchedule"];
 
 const nextSet = {
-  __typename: "NextSet",
+  __typename: "GoalSet",
   id: "next-set-1",
   lastWorkedOutAt: new Date("2099-01-03T12:00Z"),
   dueOn,
@@ -50,7 +50,7 @@ const nextSet = {
   nextWorkingSets: 3,
   nextWorkingSetInputs: [],
   exerciseSchedule,
-} as unknown as GQNextSet;
+} as unknown as GQGoalSet;
 
 /** The set as the diary has it once it's snoozed until then */
 const snoozedSet = (until: Date) =>
@@ -58,10 +58,10 @@ const snoozedSet = (until: Date) =>
     ...nextSet,
     dueOn: until,
     exerciseSchedule: { ...exerciseSchedule, snoozedUntil: until },
-  }) as GQNextSet;
+  }) as GQGoalSet;
 
 /** What a mutation's optimistic response does to the cache */
-const writeSnooze = (cache: InMemoryCache, set: GQNextSet, until: Date) =>
+const writeSnooze = (cache: InMemoryCache, set: GQGoalSet, until: Date) =>
   cache.write({
     dataId: "ROOT_MUTATION",
     query: SnoozeExerciseScheduleDocument,
@@ -83,10 +83,10 @@ const writeSnooze = (cache: InMemoryCache, set: GQNextSet, until: Date) =>
 
 /** Where the diary puts the set, going by the cache */
 const placedAt = (cache: InMemoryCache) => {
-  const set = cache.readFragment<GQNextSet>({
-    id: "NextSet:next-set-1",
+  const set = cache.readFragment<GQGoalSet>({
+    id: "GoalSet:next-set-1",
     fragment: gql`
-      fragment PlacedNextSet on NextSet {
+      fragment PlacedGoalSet on GoalSet {
         dueOn
         exerciseSchedule {
           id
@@ -97,7 +97,7 @@ const placedAt = (cache: InMemoryCache) => {
   })!;
   return getJournalEntryPrincipalDate({
     ...set,
-    __typename: "NextSet",
+    __typename: "GoalSet",
     dueOn: new Date(set.dueOn),
     exerciseSchedule: {
       ...set.exerciseSchedule,
@@ -108,7 +108,7 @@ const placedAt = (cache: InMemoryCache) => {
   }).start;
 };
 
-describe("a snoozed due set's optimistic response", () => {
+describe("a snoozed goal set's optimistic response", () => {
   test("moves it later right away", () => {
     const cache = new InMemoryCache({ typePolicies, possibleTypes });
     writeSnooze(cache, nextSet, earlier);

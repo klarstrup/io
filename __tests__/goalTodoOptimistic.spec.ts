@@ -135,10 +135,17 @@ describe("a goal todo's optimistic response", () => {
   });
 });
 
-test("a todo that was cached before todos had goals can still be read", () => {
+test("a todo from another screen can be read, though it comes without a goal", () => {
   const cache = new InMemoryCache({ typePolicies, possibleTypes });
-  cache.restore({
-    "Todo:todo-1": { __typename: "Todo", id: "todo-1", summary: "Vacuum" },
+  cache.writeFragment({
+    id: "Todo:todo-1",
+    fragment: gql`
+      fragment NewTodo on Todo {
+        id
+        summary
+      }
+    `,
+    data: { __typename: "Todo", id: "todo-1", summary: "Vacuum" },
   });
 
   expect(

@@ -13,7 +13,7 @@ import type {
   GQJournalEntryUnion,
   GQLocation,
   GQMeal,
-  GQNextSet,
+  GQGoalSet,
   GQSleep,
   GQTodo,
   GQTrip,
@@ -48,7 +48,7 @@ export interface NowDividerEntry {
 export type JournalEntry =
   | WithOrWithoutSeparatedEnd<GQEvent>
   | GQTodo
-  | GQNextSet
+  | GQGoalSet
   | GQGoalTodo
   | GQWorkout
   | WithOrWithoutSeparatedEnd<GQSleep>
@@ -78,7 +78,7 @@ export const journalEntryTypes = [
   "Event",
   "Workout",
   "Sleep",
-  "NextSet",
+  "GoalSet",
   "GoalTodo",
   "Trip",
   "Meal",
@@ -232,7 +232,7 @@ export const getJournalEntryPrincipalDate = (
   if (entry.__typename === "Sleep") {
     return { start: entry.startedAt, end: entry.endedAt };
   }
-  if (entry.__typename === "NextSet") {
+  if (entry.__typename === "GoalSet") {
     const nextSet = entry;
 
     const effectiveDueDate = nextSet.exerciseSchedule.snoozedUntil
@@ -329,7 +329,7 @@ export const getLocationFromJournalEntry = (
 
     return { id: entry.locationId, name: entry.locationId };
   }
-  if (entry.__typename === "NextSet" && entry.locationId) {
+  if (entry.__typename === "GoalSet" && entry.locationId) {
     return (
       locations.find((location) => location.id === entry.locationId) ?? {
         id: entry.locationId,
@@ -478,7 +478,7 @@ export const getUpdatedGoalTodo = (
 };
 
 /**
- * A due set's exercise schedule as snoozing or unsnoozing it makes it, for the
+ * A goal set's exercise schedule as snoozing or unsnoozing it makes it, for the
  * optimistic response. The set's own schedule is snoozed too: it's the same one
  * in the cache, and of two dates for a field in one response Apollo keeps the
  * one it writes first, which is the set's.
