@@ -50,6 +50,7 @@ import { DiaryAgendaDayDayContents } from "../diary/DiaryAgendaDayDayContents";
 import { DiaryPoller } from "../diary/DiaryPoller";
 import {
   getJournalEntryPrincipalDate,
+  getGoalOrTodoLocationId,
   getLocationFromJournalEntry,
   isSeparatedEnd,
   isVisuallyIdenticalEvent,
@@ -323,9 +324,11 @@ export default function TimelinePage({
           // if the previous entry has the same start time as the current entry and no location change associated, this location should be considered the same as the previous one
           // and be inserted before the previous entry in the list
           if (
+            previousEntry &&
             previousEntryPrincipalDate &&
             !previousEntryIsEnd &&
-            previousEntry?.__typename !== "LocationChange" &&
+            previousEntry.__typename !== "LocationChange" &&
+            getGoalOrTodoLocationId(previousEntry) === undefined &&
             isEqual(previousEntryPrincipalDate.start, entryPricipalDate.start)
           ) {
             dayJournalEntriesIncludingLocationChanges.splice(

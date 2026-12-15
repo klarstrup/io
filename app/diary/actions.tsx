@@ -243,6 +243,8 @@ export async function updateUserTodoSchedule(
     frequencyDays: number;
     enabled: boolean;
     snoozedUntil: string | null;
+    /** Left as it is when undefined, and anywhere when empty */
+    locationId?: string;
   },
 ) {
   const user = await authUser();
@@ -250,6 +252,7 @@ export async function updateUserTodoSchedule(
 
   const parsed = parseTodoSchedule(user, data, todoScheduleId);
   if (parsed.error !== undefined) return { error: parsed.error };
+  if (data.locationId) await assertUserLocation(user.id, data.locationId);
 
   const updatedUser = await Users.findOneAndUpdate(
     {
@@ -264,6 +267,9 @@ export async function updateUserTodoSchedule(
         "todoSchedules.$.frequency": parsed.frequency,
         "todoSchedules.$.enabled": data.enabled,
         "todoSchedules.$.snoozedUntil": toDateOrNull(data.snoozedUntil),
+        ...(data.locationId === undefined
+          ? undefined
+          : { "todoSchedules.$.locationId": data.locationId || null }),
       },
     },
     { returnDocument: "after" },
@@ -279,6 +285,7 @@ export async function updateUserTodoSchedule(
   return {
     ...parsed,
     snoozedUntil: todoSchedule.snoozedUntil ?? null,
+    locationId: todoSchedule.locationId ?? null,
     /** When it's next due, unless it's turned off */
     dueOn: goalTodo?.dueOn ?? null,
   };

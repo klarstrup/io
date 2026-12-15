@@ -92,6 +92,7 @@ describe("a goal todo's optimistic response", () => {
             completed: now,
             summary: "Vacuum",
             todoScheduleId: "vacuum",
+            locationId: null,
           },
           goalTodo: getUpdatedGoalTodo(goalTodo, {
             doneAt: now,

@@ -1,5 +1,5 @@
 "use client";
-import { addSeconds } from "date-fns";
+import { addSeconds, max } from "date-fns";
 import Link from "next/link";
 import { useMemo } from "react";
 import { twMerge } from "tailwind-merge";
@@ -39,11 +39,12 @@ export function DiaryAgendaDayNow({
     [now],
   );
 
-  const newTodoDate = useMemo(
-    () =>
-      nextEntryDate ? dateMidpoint(nextEntryDate, now) : addSeconds(now, 69),
-    [nextEntryDate, now],
-  );
+  const newTodoDate = useMemo(() => {
+    // Not past already, like halfway to something that was just ticked off can
+    // be as `now` is up to a minute old, or it'd be created as done
+    const soon = addSeconds(now, 69);
+    return nextEntryDate ? max([dateMidpoint(nextEntryDate, now), soon]) : soon;
+  }, [nextEntryDate, now]);
 
   return (
     <DiaryAgendaDayEntry

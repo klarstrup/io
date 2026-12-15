@@ -150,6 +150,8 @@ export interface MongoVTodo
   extends Omit<VTodo, "recurrences">, ScrapedAt, IcalIoMeta {
   /** The todo goal it was done for, see getGoalTodos */
   _io_todoScheduleId?: string;
+  /** Where it's done, when that's somewhere in particular */
+  _io_locationId?: string | null;
   /** Without DTSTAMP, see the iCal scraper */
   recurrences?: Omit<VTodo, "recurrences" | "dtstamp">[];
 }

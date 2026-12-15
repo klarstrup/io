@@ -40,6 +40,8 @@ import type {
   GQSnoozeTodoSchedulePayload,
   GQUnsnoozeExerciseSchedulePayload,
   GQSetNextSetLocationPayload,
+  GQSetTodoScheduleLocationPayload,
+  GQTodoInput,
   GQUpdateTodoPayload,
   GQWorkout,
   GQWorkoutExercise,
@@ -221,7 +223,15 @@ const dateScalar = new GraphQLScalarType({
   },
 });
 
-const editableTodoFields = ["summary", "due", "completed"] as const;
+/** A todo's edited fields as they're stored, once its location is checked */
+const toTodoFields = async (userId: string, data: GQTodoInput) => {
+  const { locationId } = data;
+  if (locationId) await assertUserLocation(userId, locationId);
+  return {
+    ...pick(data, "summary", "due", "completed"),
+    ...(locationId === undefined ? undefined : { _io_locationId: locationId }),
+  };
+};
 
 export const resolvers: GQResolvers<
   { user: NonNullable<Awaited<ReturnType<typeof authUser>>> | null } | undefined
@@ -267,6 +277,13 @@ export const resolvers: GQResolvers<
                   exerciseInfo: undefined as unknown as GQExerciseInfo,
                 }) satisfies GQExerciseSchedule,
             ) || null,
+        todoSchedules: user.todoSchedules
+          ?.filter((schedule) => !schedule.exerciseProgram)
+          .map((schedule) => ({
+            ...schedule,
+            __typename: "TodoSchedule",
+            frequency: { ...schedule.frequency, __typename: "Duration" },
+          })),
       };
     },
   },
@@ -686,6 +703,7 @@ export const resolvers: GQResolvers<
           ...todo,
           id: todo.uid,
           todoScheduleId: todo._io_todoScheduleId,
+          locationId: todo._io_locationId,
           __typename: "Todo",
         }),
       );
@@ -975,7 +993,7 @@ export const resolvers: GQResolvers<
         params: [],
         _io_source: WorkoutSource.Self,
         _io_userId: user.id,
-        ...pick(args.input.data, ...editableTodoFields),
+        ...(await toTodoFields(user.id, args.input.data)),
       });
 
       const newTodo = await IcalEvents.findOne<MongoVTodo>({
@@ -989,6 +1007,7 @@ export const resolvers: GQResolvers<
         todo: {
           __typename: "Todo",
           id: newTodo.uid,
+          locationId: newTodo._io_locationId,
           ...newTodo,
         },
       } satisfies GQCreateTodoPayload;
@@ -1002,6 +1021,7 @@ export const resolvers: GQResolvers<
             summary
             due
             completed
+            locationId
           }
         `,
         data: result.todo,
@@ -1038,7 +1058,7 @@ export const resolvers: GQResolvers<
 
       const updateResult = await IcalEvents.updateOne(
         { uid: args.input.id, _io_userId: user.id },
-        { $set: pick(args.input.data, ...editableTodoFields) },
+        { $set: await toTodoFields(user.id, args.input.data) },
       );
 
       if (updateResult.matchedCount === 0) {
@@ -1060,6 +1080,7 @@ export const resolvers: GQResolvers<
           __typename: "Todo",
           id: updatedTodo.uid,
           todoScheduleId: updatedTodo._io_todoScheduleId,
+          locationId: updatedTodo._io_locationId,
           ...updatedTodo,
         },
       } satisfies GQUpdateTodoPayload;
@@ -1073,6 +1094,7 @@ export const resolvers: GQResolvers<
             summary
             due
             completed
+            locationId
           }
         `,
         data: result.todo,
@@ -1140,6 +1162,7 @@ export const resolvers: GQResolvers<
             params: [],
             _io_source: WorkoutSource.Self,
             _io_todoScheduleId: todoScheduleId,
+            _io_locationId: todoSchedule.locationId ?? null,
           },
         },
         { upsert: true, returnDocument: "after" },
@@ -1152,7 +1175,13 @@ export const resolvers: GQResolvers<
 
       return {
         __typename: "CompleteTodoSchedulePayload",
-        todo: { __typename: "Todo", id: todo.uid, todoScheduleId, ...todo },
+        todo: {
+          __typename: "Todo",
+          id: todo.uid,
+          todoScheduleId,
+          locationId: todo._io_locationId,
+          ...todo,
+        },
         goalTodo,
       } satisfies GQCompleteTodoSchedulePayload;
     },
@@ -1202,6 +1231,37 @@ export const resolvers: GQResolvers<
         __typename: "SnoozeTodoSchedulePayload",
         goalTodo,
       } satisfies GQSnoozeTodoSchedulePayload;
+    },
+    setTodoScheduleLocation: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      const { todoScheduleId, locationId } = args.input;
+      if (locationId) await assertUserLocation(user.id, locationId);
+
+      const updatedUser = await Users.findOneAndUpdate(
+        {
+          _id: new ObjectId(user.id),
+          todoSchedules: {
+            $elemMatch: { id: todoScheduleId, exerciseProgram: null },
+          },
+        },
+        { $set: { "todoSchedules.$.locationId": locationId ?? null } },
+        { returnDocument: "after" },
+      );
+      const todoSchedule = updatedUser?.todoSchedules?.find(
+        (s) => s.id === todoScheduleId,
+      );
+      if (!todoSchedule) throw new Error("Todo schedule not found");
+
+      const [goalTodo] = await getGoalTodos(user.id, [todoSchedule]);
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
+
+      return {
+        __typename: "SetTodoScheduleLocationPayload",
+        goalTodo,
+      } satisfies GQSetTodoScheduleLocationPayload;
     },
     snoozeExerciseSchedule: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
@@ -1885,6 +1945,7 @@ export const typeDefs = gql`
     summary: String
     due: Date
     completed: Date
+    locationId: String
   }
 
   input CreateTodoInput {
@@ -1920,6 +1981,16 @@ export const typeDefs = gql`
   type UnsnoozeExerciseSchedulePayload {
     exerciseSchedule: ExerciseSchedule
   }
+  input SetTodoScheduleLocationInput {
+    todoScheduleId: ID!
+    "Anywhere when left out"
+    locationId: String
+  }
+  type SetTodoScheduleLocationPayload {
+    "When it's next due, unless it's turned off"
+    goalTodo: GoalTodo
+  }
+
   input SetNextSetLocationInput {
     exerciseScheduleId: ID!
     "Where the set that's due is done instead; none, or where it'd be done anyway, undoes that"
@@ -2049,6 +2120,9 @@ export const typeDefs = gql`
     unsnoozeExerciseSchedule(
       input: UnsnoozeExerciseScheduleInput!
     ): UnsnoozeExerciseSchedulePayload
+    setTodoScheduleLocation(
+      input: SetTodoScheduleLocationInput!
+    ): SetTodoScheduleLocationPayload
     setNextSetLocation(
       input: SetNextSetLocationInput!
     ): SetNextSetLocationPayload
@@ -2131,6 +2205,8 @@ export const typeDefs = gql`
     workout(id: ID!): Workout
     nextSets(exerciseIds: [Int!], asOf: Date): [GoalSet!]
     exerciseSchedules: [ExerciseSchedule!]
+    "Those without an exercise"
+    todoSchedules: [TodoSchedule!]
     exerciseStats: [ExerciseStat!]
     foodEntries(interval: IntervalInput!): [FoodEntry!]
     sleeps(interval: IntervalInput!): [Sleep!]
@@ -2365,6 +2441,8 @@ export const typeDefs = gql`
     enabled: Boolean!
     frequency: Duration!
     snoozedUntil: Date
+    "Where its todos are done, if anywhere in particular"
+    locationId: String
   }
 
   type GoalTodo implements JournalEntry {
@@ -2383,6 +2461,8 @@ export const typeDefs = gql`
     completed: Date
     "The goal it was done for"
     todoScheduleId: ID
+    "Where it's done, if anywhere in particular"
+    locationId: String
   }
 
   type Event implements JournalEntry {

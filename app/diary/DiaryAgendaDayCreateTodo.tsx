@@ -1,7 +1,7 @@
 "use client";
 import type { ApolloCache, Reference } from "@apollo/client";
 import { useMutation } from "@apollo/client/react";
-import { isPast } from "date-fns";
+import { addSeconds, isPast, max } from "date-fns";
 import gql from "graphql-tag";
 import { useRef, useState } from "react";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
@@ -26,6 +26,7 @@ gql`
         due
         completed
         todoScheduleId
+        locationId
       }
     }
   }
@@ -119,6 +120,7 @@ export function useCreateTodo() {
             due: data.due ?? null,
             completed: data.completed ?? null,
             todoScheduleId: null,
+            locationId: data.locationId ?? null,
           },
         },
       },
@@ -135,12 +137,19 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
   // What couldn't be saved, put back to try again
   const [unsavedSummary, setUnsavedSummary] = useState("");
   const createTodo = useCreateTodo();
+  // Of the last one since it was opened, for the next one to go right after
+  const previousDateRef = useRef<Date>(undefined);
 
   const handleFormSubmit = useEvent(
     (formElement: HTMLFormElement, goAgain?: boolean) => {
       const formData = new FormData(formElement);
       const summary = formData.get("summary");
       if (typeof summary === "string" && summary.trim().length > 0) {
+        const due =
+          date && previousDateRef.current
+            ? max([date, addSeconds(previousDateRef.current, 1)])
+            : date;
+        previousDateRef.current = due;
         const data = {
           summary: summary
             .trim()
@@ -149,8 +158,8 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
               line.startsWith("▢") ? line.replace(/^(▢)/, "- [ ]") : line,
             )
             .join("\n"),
-          due: date,
-          completed: date && isPast(date) ? date : undefined,
+          due,
+          completed: due && isPast(due) ? due : undefined,
         };
         createTodo(data, (error) => {
           console.error("Failed to create todo:", error);
@@ -197,6 +206,7 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
         }
         onClick={() => {
           if (!isActive) {
+            previousDateRef.current = undefined;
             setIsActive(true);
           } else if (isActive && formRef.current) {
             formRef.current.requestSubmit();

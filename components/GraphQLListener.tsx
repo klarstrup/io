@@ -69,9 +69,10 @@ function messageToGraphQLUpdate(
                   due: null,
                   completed: null,
                   todoScheduleId: null,
+                  locationId: null,
                   ...(data2.data as Omit<
                     CachedTodo,
-                    "due" | "completed" | "todoScheduleId"
+                    "due" | "completed" | "todoScheduleId" | "locationId"
                   >),
                 });
               }

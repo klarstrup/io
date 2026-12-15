@@ -113,6 +113,7 @@ const CachedGoalTodoFragment = graphql(`
         seconds
       }
       snoozedUntil
+      locationId
     }
   }
 `);

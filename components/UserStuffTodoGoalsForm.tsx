@@ -1,5 +1,5 @@
 "use client";
-import { useApolloClient } from "@apollo/client/react";
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import { compareDesc, isFuture } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
@@ -10,6 +10,7 @@ import {
   deleteUserTodoSchedule,
   updateUserTodoSchedule,
 } from "../app/diary/actions";
+import { UserLocationsDocumentDocument } from "../graphql.generated/graphql";
 import type { TodoScheduleSuggestion } from "../models/todoSchedules";
 import type { getTodoScheduleHistories } from "../models/todoSchedules.server";
 import type { ITodoSchedule } from "../models/user";
@@ -35,6 +36,8 @@ function UserStuffTodoGoalForm({
 }) {
   const client = useApolloClient();
   const router = useRouter();
+  const locations = useQuery(UserLocationsDocumentDocument).data?.user
+    ?.locations;
   const { id } = todoSchedule;
   const {
     handleSubmit,
@@ -50,6 +53,7 @@ function UserStuffTodoGoalForm({
         todoSchedule.snoozedUntil && isFuture(todoSchedule.snoozedUntil)
           ? dateToInputDate(todoSchedule.snoozedUntil)
           : undefined,
+      locationId: todoSchedule.locationId ?? "",
     },
   });
 
@@ -70,7 +74,7 @@ function UserStuffTodoGoalForm({
           return;
         }
         // The diary only refetches the days around today, and it can be due later
-        const { dueOn, name, frequency, snoozedUntil } = result;
+        const { dueOn, name, frequency, snoozedUntil, locationId } = result;
         if (dueOn) {
           client.cache.modify({
             id: `GoalTodo:goal-${id}`,
@@ -82,6 +86,7 @@ function UserStuffTodoGoalForm({
               name: () => name,
               frequency: (cached: object) => ({ ...cached, ...frequency }),
               snoozedUntil: () => snoozedUntil,
+              locationId: () => locationId,
             },
           });
         } else {
@@ -128,6 +133,20 @@ function UserStuffTodoGoalForm({
               className="w-full"
             />
           </label>
+          {/* Only with its options, or it would start out blank and save that */}
+          {locations ? (
+            <label className="flex gap-1">
+              Location:
+              <select {...register("locationId")} className="min-w-0 flex-1">
+                <option value="">Anywhere</option>
+                {locations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <label className="col-[span_2] flex gap-1">
             Frequency:
             <FrequencySelect

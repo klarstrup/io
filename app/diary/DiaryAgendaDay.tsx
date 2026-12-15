@@ -63,6 +63,7 @@ import { DiaryPoller } from "./DiaryPoller";
 import { TodoSortableContext } from "./TodoDroppable";
 import {
   getJournalEntryPrincipalDate,
+  getGoalOrTodoLocationId,
   getLocationFromJournalEntry,
   getMetersBetween,
   getStationName,
@@ -235,6 +236,7 @@ export const UserJournalEntriesDocument = graphql(`
                 seconds
               }
               snoozedUntil
+              locationId
             }
           }
           ... on GoalSet {
@@ -300,6 +302,7 @@ export const UserJournalEntriesDocument = graphql(`
             due
             completed
             todoScheduleId
+            locationId
           }
           ... on Trip {
             id
@@ -394,9 +397,6 @@ type Location = ReturnType<typeof getLocationFromJournalEntry>;
 const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
-const nextSetLocationKey = (entry: JournalEntry) =>
-  (entry.__typename === "GoalSet" && entry.locationId) || "";
-
 const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
   [...entries]
     .sort((a, b) => a.id.localeCompare(b.id)) // Sort by ID to ensure consistent order for entries with the same start time
@@ -418,17 +418,29 @@ const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
       }
       return 0;
     })
-    // Goal sets at the same place together, so it doesn't change back and forth
-    .sort((a, b) => nextSetLocationKey(a).localeCompare(nextSetLocationKey(b)))
-    .sort((a, b) => a.__typename.localeCompare(b.__typename)) // Sort by typename to ensure consistent order for entries with the same start time
+    // Sort by typename to ensure consistent order for entries with the same start time
+    // Overdue todos all are at the same time, the longest overdue first
+    .sort(
+      (a, b) =>
+        a.__typename.localeCompare(b.__typename) ||
+        (a.__typename === "Todo" && b.__typename === "Todo"
+          ? compareAsc(a.due ?? 0, b.due ?? 0)
+          : 0),
+    )
+    // Goals and todos at the same place together, so it doesn't change back and forth
+    .sort((a, b) =>
+      (getGoalOrTodoLocationId(a) ?? "").localeCompare(
+        getGoalOrTodoLocationId(b) ?? "",
+      ),
+    )
     .sort((a, b) =>
       a.__typename == "Meal" && b.__typename !== "Meal"
         ? -1
         : b.__typename == "Meal" && a.__typename !== "Meal"
           ? 1
           : compareAsc(
-              getJournalEntryPrincipalDate(b).end,
-              getJournalEntryPrincipalDate(a).end,
+              getJournalEntryPrincipalDate(b, now).end,
+              getJournalEntryPrincipalDate(a, now).end,
             ),
     )
     .sort((a, b) => {
@@ -438,8 +450,8 @@ const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
       if (!aAllDay && bAllDay) return 1;
 
       return compareAsc(
-        getJournalEntryPrincipalDate(a).start,
-        getJournalEntryPrincipalDate(b).start,
+        getJournalEntryPrincipalDate(a, now).start,
+        getJournalEntryPrincipalDate(b, now).start,
       );
     })
     // If the previous entry is the same event and we aren't in the middle of it, we skip the end entry
@@ -613,13 +625,13 @@ const insertLocationChanges = (
 
         // if the previous entry has the same start time as the current entry and no location change associated, this location should be considered the same as the previous one
         // and be inserted before the previous entry in the list
-        // A goal set is where it says, though, even when it's nowhere in particular, like goals' todos are
+        // Goals and todos are where they say, though, even when it's nowhere in particular
         if (
+          previousEntry &&
           previousEntryPrincipalDate &&
           !previousEntryIsEnd &&
-          previousEntry?.__typename !== "LocationChange" &&
-          previousEntry?.__typename !== "GoalSet" &&
-          previousEntry?.__typename !== "GoalTodo" &&
+          previousEntry.__typename !== "LocationChange" &&
+          getGoalOrTodoLocationId(previousEntry) === undefined &&
           isEqual(previousEntryPrincipalDate.start, entryPricipalDate.start)
         ) {
           dayJournalEntriesIncludingLocationChanges.splice(

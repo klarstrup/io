@@ -72,7 +72,7 @@ export const getGoalTodos = async (
   );
   return enabled
     .map((todoSchedule) => {
-      const { id, name, frequency, snoozedUntil } = todoSchedule;
+      const { id, name, frequency, snoozedUntil, locationId } = todoSchedule;
       const lastDoneAt = histories.get(id)?.lastDoneAt ?? null;
       return {
         __typename: "GoalTodo",
@@ -86,6 +86,7 @@ export const getGoalTodos = async (
           enabled: todoSchedule.enabled,
           frequency: { ...frequency, __typename: "Duration" },
           snoozedUntil,
+          locationId,
         },
       } satisfies GQGoalTodo;
     })

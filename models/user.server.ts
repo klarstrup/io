@@ -232,6 +232,7 @@ export const getUserJournalEntries = async (
                 ...todo,
                 id: todo.uid,
                 todoScheduleId: todo._io_todoScheduleId,
+                locationId: todo._io_locationId,
                 __typename: "Todo",
               } satisfies GQTodo),
           ),

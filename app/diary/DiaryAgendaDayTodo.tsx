@@ -21,7 +21,9 @@ import {
 } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { DiaryAgendaDayTodoMarkdown } from "./DiaryAgendaDayTodoMarkdown";
+import { TodoGoalFrequency } from "./GoalFrequency";
 import { SnoozeButton } from "./SnoozeButton";
+import { TodoLocationName, TodoLocationSelect } from "./TodoLocation";
 import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -33,6 +35,7 @@ gql`
     completed
     summary
     todoScheduleId
+    locationId
   }
 `;
 
@@ -41,12 +44,15 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   cotemporalityOfSurroundingEvent,
   className,
   backlog,
+  showLocation,
   timeZone,
 }: {
   todo: GQTodo;
   cotemporalityOfSurroundingEvent?: "past" | "current" | "future" | null;
   className?: string;
   backlog?: boolean;
+  /** Where there are no headings with the locations, like the diary has */
+  showLocation?: boolean;
   timeZone: string;
 }) {
   const [updateTodo] = useMutation(
@@ -60,6 +66,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             completed
             summary
             todoScheduleId
+            locationId
           }
         }
       }
@@ -99,7 +106,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
 
   // Also saves what's being typed, as the todo may move to another day or list,
   // where it's no longer open
-  const saveTodo = useEvent((data: Pick<GQTodoInput, "due" | "completed">) => {
+  const saveTodo = useEvent((data: Omit<GQTodoInput, "summary">) => {
     const summary = getEditedSummary();
     const changes = { ...data, ...(summary ? { summary } : undefined) };
 
@@ -176,6 +183,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       }
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       className={className}
+      contentClassName={showLocation ? "items-center gap-1" : undefined}
     >
       <div
         ref={innerWrapperRef}
@@ -252,6 +260,9 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             ref={scrollIntoView}
             className="flex flex-wrap items-center justify-center gap-1 rounded-b-md border-t border-black/20 bg-white p-1"
           >
+            {todo.todoScheduleId ? (
+              <TodoGoalFrequency todoScheduleId={todo.todoScheduleId} />
+            ) : null}
             {todo.completed ? (
               <button
                 type="button"
@@ -308,6 +319,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                 createTodo({
                   summary: getEditedSummary() ?? todo.summary,
                   due: new Date(),
+                  locationId: todo.locationId,
                 })
               }
               className={
@@ -333,9 +345,16 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             >
               Delete
             </button>
+            <TodoLocationSelect
+              locationId={todo.locationId}
+              onChange={(locationId) => saveTodo({ locationId })}
+            />
           </div>
         )}
       </div>
+      {showLocation && todo.locationId ? (
+        <TodoLocationName locationId={todo.locationId} />
+      ) : null}
     </DiaryAgendaDayEntry>
   );
 };

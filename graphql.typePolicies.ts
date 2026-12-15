@@ -109,8 +109,10 @@ const getCertainlyFetchedInterval = (args: Record<string, unknown> | null) =>
 export const typePolicies: TypePolicies = {
   Todo: {
     fields: {
-      // Todos made or changed on another screen arrive without it
+      // Todos made or changed on another screen arrive without it, and without
+      // a location if they don't have one
       todoScheduleId: { read: (id: string | null = null) => id },
+      locationId: { read: (id: string | null = null) => id },
     },
   },
   UserDataSource: {

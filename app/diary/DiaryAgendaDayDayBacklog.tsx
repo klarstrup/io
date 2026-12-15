@@ -21,6 +21,7 @@ gql`
         due
         completed
         summary
+        locationId
       }
     }
   }
@@ -68,6 +69,7 @@ export default function DiaryAgendaDayDayBacklog({
             className={"inline-flex"}
             timeZone={timeZone}
             backlog
+            showLocation
           />
         ))}
         {backlogTodos.length > 4 ? (

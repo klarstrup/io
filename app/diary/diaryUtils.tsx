@@ -1,4 +1,10 @@
-import { type Interval, isEqual, isWithinInterval, max } from "date-fns";
+import {
+  addMinutes,
+  type Interval,
+  isEqual,
+  isWithinInterval,
+  max,
+} from "date-fns";
 import { isGoalSleep } from "../../models/goalSleep";
 import {
   findLocationAtAddress,
@@ -210,15 +216,19 @@ export const doEntriesOverlapExactly = (
 
 export const getJournalEntryPrincipalDate = (
   entry: JournalEntry,
+  /** The same for entries that are compared, as what's due by then is at once */
+  now = new Date(),
 ): Interval<Date, Date> => {
-  const slightlyIntoTheFuture = new Date(Date.now() + 5 * 60 * 1000);
+  const slightlyIntoTheFuture = addMinutes(now, 5);
   if (isSeparatedEnd(entry)) {
-    const principalDate = getJournalEntryPrincipalDate(omitSeparatedEnd(entry));
+    const principalDate = getJournalEntryPrincipalDate(
+      omitSeparatedEnd(entry),
+      now,
+    );
 
     return { start: principalDate.end, end: principalDate.end };
   }
   if (entry.__typename === "Todo") {
-    const slightlyIntoTheFuture = new Date(Date.now() + 5 * 60 * 1000);
     if (entry.completed)
       return { start: entry.completed, end: entry.completed };
     if (entry.due) {
@@ -316,6 +326,17 @@ export interface TripPlaces {
   toLocation?: { id: string; name: string } | null;
 }
 
+/**
+ * Where a goal or todo is done, null when that's nowhere in particular, and
+ * undefined for other entries
+ */
+export const getGoalOrTodoLocationId = (entry: JournalEntry) =>
+  entry.__typename === "GoalTodo"
+    ? (entry.todoSchedule.locationId ?? null)
+    : entry.__typename === "GoalSet" || entry.__typename === "Todo"
+      ? (entry.locationId ?? null)
+      : undefined;
+
 export const getLocationFromJournalEntry = (
   locations: GQLocation[],
   entry: JournalEntry,
@@ -329,11 +350,12 @@ export const getLocationFromJournalEntry = (
 
     return { id: entry.locationId, name: entry.locationId };
   }
-  if (entry.__typename === "GoalSet" && entry.locationId) {
+  const goalOrTodoLocationId = getGoalOrTodoLocationId(entry);
+  if (goalOrTodoLocationId) {
     return (
-      locations.find((location) => location.id === entry.locationId) ?? {
-        id: entry.locationId,
-        name: entry.locationId,
+      locations.find((location) => location.id === goalOrTodoLocationId) ?? {
+        id: goalOrTodoLocationId,
+        name: goalOrTodoLocationId,
       }
     );
   }
@@ -470,6 +492,7 @@ export const getUpdatedGoalTodo = (
     }),
     todoSchedule: {
       ...todoSchedule,
+      locationId: todoSchedule.locationId ?? null,
       // The cache has all of its fields, though its type says they're optional
       frequency: todoSchedule.frequency as Required<GQDuration>,
       snoozedUntil,

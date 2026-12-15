@@ -3,19 +3,21 @@ import { useMutation } from "@apollo/client/react";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import { max, subSeconds } from "date-fns";
 import { gql } from "graphql-tag";
-import Link from "next/link";
 import { useRef, useState } from "react";
 import {
   CompleteTodoScheduleDocument,
   type GQGoalTodo,
+  SetTodoScheduleLocationDocument,
   SnoozeTodoScheduleDocument,
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useCurrentTime, useEvent } from "../../hooks";
 import { ObjectId } from "../../vendor/objectid";
 import { addTodoToCache } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
+import { GoalFrequency } from "./GoalFrequency";
 import { GoalIndicator } from "./GoalIndicator";
 import { SnoozeButton } from "./SnoozeButton";
+import { TodoLocationSelect } from "./TodoLocation";
 import {
   getCyclesOverdue,
   getJournalEntryPrincipalDate,
@@ -34,6 +36,7 @@ gql`
         completed
         summary
         todoScheduleId
+        locationId
       }
       goalTodo {
         id
@@ -53,6 +56,19 @@ gql`
             seconds
           }
           snoozedUntil
+          locationId
+        }
+      }
+    }
+  }
+
+  mutation SetTodoScheduleLocation($input: SetTodoScheduleLocationInput!) {
+    setTodoScheduleLocation(input: $input) {
+      goalTodo {
+        id
+        todoSchedule {
+          id
+          locationId
         }
       }
     }
@@ -78,6 +94,7 @@ gql`
             seconds
           }
           snoozedUntil
+          locationId
         }
       }
     }
@@ -114,6 +131,7 @@ export function useCompleteGoalTodo() {
             completed: completedAt,
             summary: todoSchedule.name,
             todoScheduleId: todoSchedule.id,
+            locationId: todoSchedule.locationId ?? null,
           },
           goalTodo: getUpdatedGoalTodo(goalTodo, {
             doneAt: completedAt,
@@ -149,6 +167,9 @@ export function DiaryAgendaDayGoalTodo({
 
   const [completeGoalTodo, isCompleting] = useCompleteGoalTodo();
   const [snoozeTodoSchedule] = useMutation(SnoozeTodoScheduleDocument);
+  const [setTodoScheduleLocation] = useMutation(
+    SetTodoScheduleLocationDocument,
+  );
 
   const complete = () => completeGoalTodo(goalTodo, subSeconds(new Date(), 1));
 
@@ -200,19 +221,7 @@ export function DiaryAgendaDayGoalTodo({
             ref={scrollIntoView}
             className="flex flex-col gap-1 rounded-b-md border-t border-black/20 bg-white p-1"
           >
-            <p className="text-center text-sm text-black/70">
-              {todoSchedule.frequency.days === 1
-                ? "Every day"
-                : `Every ${todoSchedule.frequency.days?.toLocaleString("en-DK") ?? 0} days`}{" "}
-              <Link
-                prefetch={false}
-                href="/user/goals"
-                title="Edit goal"
-                aria-label="Edit goal"
-              >
-                ✏️
-              </Link>
-            </p>
+            <GoalFrequency frequency={todoSchedule.frequency} />
             <div className="flex flex-wrap items-center justify-center gap-1">
               <button
                 type="button"
@@ -237,6 +246,30 @@ export function DiaryAgendaDayGoalTodo({
                 </button>
               ) : null}
             </div>
+            <TodoLocationSelect
+              locationId={todoSchedule.locationId}
+              onChange={(locationId) =>
+                void setTodoScheduleLocation({
+                  variables: {
+                    input: { todoScheduleId: todoSchedule.id, locationId },
+                  },
+                  optimisticResponse: {
+                    setTodoScheduleLocation: {
+                      __typename: "SetTodoScheduleLocationPayload",
+                      goalTodo: {
+                        __typename: "GoalTodo",
+                        id: goalTodo.id,
+                        todoSchedule: {
+                          __typename: "TodoSchedule",
+                          id: todoSchedule.id,
+                          locationId,
+                        },
+                      },
+                    },
+                  },
+                })
+              }
+            />
           </div>
         )}
       </div>

@@ -22,6 +22,7 @@ gql`
         completed
         summary
         todoScheduleId
+        locationId
       }
     }
   }
@@ -72,7 +73,12 @@ export default function ListPage() {
         }
       >
         {todos.map((todo) => (
-          <DiaryAgendaDayTodo todo={todo} key={todo.id} timeZone={timeZone} />
+          <DiaryAgendaDayTodo
+            todo={todo}
+            key={todo.id}
+            timeZone={timeZone}
+            showLocation
+          />
         ))}
         {dataState !== "complete" ? (
           <div className="min-h-8">Loading...</div>
@@ -91,7 +97,12 @@ export default function ListPage() {
           }
         >
           {backlogTodos.map((todo) => (
-            <DiaryAgendaDayTodo todo={todo} key={todo.id} timeZone={timeZone} />
+            <DiaryAgendaDayTodo
+              todo={todo}
+              key={todo.id}
+              timeZone={timeZone}
+              showLocation
+            />
           ))}
         </FieldSetY>
       )}
@@ -105,7 +116,12 @@ export default function ListPage() {
           }
         >
           {todones.map((todo) => (
-            <DiaryAgendaDayTodo todo={todo} key={todo.id} timeZone={timeZone} />
+            <DiaryAgendaDayTodo
+              todo={todo}
+              key={todo.id}
+              timeZone={timeZone}
+              showLocation
+            />
           ))}
         </FieldSetY>
       )}
