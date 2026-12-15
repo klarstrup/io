@@ -2,7 +2,6 @@
 import type { Reference, TypedDocumentNode } from "@apollo/client";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { tz, TZDate } from "@date-fns/tz";
-import { ObjectId } from "bson";
 import {
   addHours,
   compareAsc,
@@ -70,6 +69,7 @@ import {
   isSameDayButItRespectsDayStartHour,
   omit,
 } from "../../utils";
+import { ObjectId } from "../../vendor/objectid";
 import { deleteWorkout, snoozeUserExerciseSchedule } from "./actions";
 import { NextSets } from "./NextSets";
 import { WorkoutEntryExerciseSetRow } from "./WorkoutEntryExerciseSetRow";
