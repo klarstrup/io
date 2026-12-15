@@ -27,6 +27,7 @@ import type {
 import {
   endOfDayButItRespectsDayStartHour,
   isUTCMidnight,
+  omitUndefined,
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
 
@@ -413,3 +414,26 @@ export function getDateTimeFormat(
 /** Ref for an opened entry's buttons, which can otherwise end up below the edge of the day or screen */
 export const scrollIntoView = (element: HTMLElement | null) =>
   element?.scrollIntoView({ block: "nearest", inline: "nearest" });
+
+/**
+ * A due set's exercise schedule as snoozing or unsnoozing it makes it, for the
+ * optimistic response. The set's own schedule is snoozed too: it's the same one
+ * in the cache, and of two dates for a field in one response Apollo keeps the
+ * one it writes first, which is the set's.
+ */
+export const getSnoozedExerciseSchedule = <
+  N extends { exerciseSchedule: object },
+>(
+  nextSet: N,
+  snoozedUntil: Date | null,
+  dueOn: Date,
+) => {
+  const exerciseSchedule = {
+    ...omitUndefined<N["exerciseSchedule"]>(nextSet.exerciseSchedule),
+    snoozedUntil,
+  };
+  return {
+    ...exerciseSchedule,
+    nextSet: { ...omitUndefined(nextSet), dueOn, exerciseSchedule },
+  };
+};

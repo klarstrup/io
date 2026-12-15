@@ -27,12 +27,15 @@ import {
   endOfDayButItRespectsDayStartHour,
   epoch,
   isUTCMidnight,
-  omitUndefined,
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { SnoozeButton } from "./SnoozeButton";
-import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
+import {
+  getJournalEntryPrincipalDate,
+  getSnoozedExerciseSchedule,
+  scrollIntoView,
+} from "./diaryUtils";
 import { WorkoutEntryExerciseSetRow } from "./WorkoutEntryExerciseSetRow";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -471,15 +474,12 @@ export function DiaryAgendaDayDueSet({
                     optimisticResponse: {
                       snoozeExerciseSchedule: {
                         __typename: "SnoozeExerciseSchedulePayload",
-                        exerciseSchedule: {
-                          ...dueSet.exerciseSchedule,
+                        // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
+                        exerciseSchedule: getSnoozedExerciseSchedule(
+                          dueSet,
                           snoozedUntil,
-                          // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
-                          nextSet: {
-                            ...omitUndefined(dueSet),
-                            dueOn: snoozedUntil,
-                          },
-                        },
+                          snoozedUntil,
+                        ),
                       },
                     },
                   })
@@ -502,24 +502,18 @@ export function DiaryAgendaDayDueSet({
                       optimisticResponse: {
                         unsnoozeExerciseSchedule: {
                           __typename: "UnsnoozeExerciseSchedulePayload",
-                          exerciseSchedule: {
-                            ...dueSet.exerciseSchedule,
-                            snoozedUntil: null,
-                            // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
-                            nextSet: {
-                              ...omitUndefined(dueSet),
-                              dueOn: addDurationToDate(
-                                (dueSet?.lastWorkedOutAt &&
-                                isUTCMidnight(dueSet.lastWorkedOutAt)
-                                  ? addHours(
-                                      dueSet.lastWorkedOutAt,
-                                      dayStartHour,
-                                    )
-                                  : dueSet.lastWorkedOutAt) || epoch,
-                                dueSet.exerciseSchedule.frequency,
-                              ),
-                            },
-                          },
+                          // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
+                          exerciseSchedule: getSnoozedExerciseSchedule(
+                            dueSet,
+                            null,
+                            addDurationToDate(
+                              (dueSet?.lastWorkedOutAt &&
+                              isUTCMidnight(dueSet.lastWorkedOutAt)
+                                ? addHours(dueSet.lastWorkedOutAt, dayStartHour)
+                                : dueSet.lastWorkedOutAt) || epoch,
+                              dueSet.exerciseSchedule.frequency,
+                            ),
+                          ),
                         },
                       },
                     })

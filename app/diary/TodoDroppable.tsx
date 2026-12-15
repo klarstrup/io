@@ -42,6 +42,7 @@ import {
 } from "../../utils";
 import {
   getJournalEntryPrincipalDate,
+  getSnoozedExerciseSchedule,
   type JournalEntry,
   type NowDividerEntry,
 } from "./diaryUtils";
@@ -263,12 +264,12 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         optimisticResponse: {
           snoozeExerciseSchedule: {
             __typename: "SnoozeExerciseSchedulePayload",
-            exerciseSchedule: {
-              ...omitUndefined(nextSet.exerciseSchedule),
-              snoozedUntil: targetDate,
-              // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
-              nextSet: { ...omitUndefined(nextSet), dueOn: targetDate },
-            },
+            // @ts-expect-error -- I don't fucking care, deep required is a pain to type.
+            exerciseSchedule: getSnoozedExerciseSchedule(
+              nextSet,
+              targetDate,
+              targetDate,
+            ),
           },
         },
       });
