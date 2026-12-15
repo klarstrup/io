@@ -17,6 +17,7 @@ import {
   possibleTypes,
   typePolicies,
 } from "./graphql.typePolicies";
+import { createInOrderLink } from "./inOrderLink";
 import {
   LocalStorageWrapper,
   persistCacheSync,
@@ -71,7 +72,9 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
               schema: (require("./graphql.ts") as { schema: GraphQLSchema })
                 .schema,
             })
-          : link.concat(
+          : ApolloLink.from([
+              createInOrderLink(),
+              link,
               ApolloLink.split(
                 // Every weather badge has its own query, so send the ones
                 // that start together as one request
@@ -79,7 +82,7 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
                 new BatchHttpLink({ uri: graphqlUri, batchInterval: 20 }),
                 new HttpLink({ uri: graphqlUri }),
               ),
-            ),
+            ]),
       clientAwareness: {
         name:
           (typeof window === "undefined" ? "io-server" : "io-client") +

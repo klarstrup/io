@@ -18,6 +18,8 @@ export type CompleteTodoScheduleInput = {
 
 export type CreateTodoInput = {
   data: TodoInput;
+  /** The id it gets, for it to be changed before it's been created */
+  id?: string | number | null | undefined;
 };
 
 export type CreateWorkoutDataExercisesInput = {
@@ -429,6 +431,8 @@ export type GQCompleteTodoSchedulePayload = {
 
 export type GQCreateTodoInput = {
   data: GQTodoInput;
+  /** The id it gets, for it to be changed before it's been created */
+  id?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type GQCreateTodoPayload = {

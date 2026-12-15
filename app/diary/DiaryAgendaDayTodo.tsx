@@ -80,7 +80,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       }
     ` as unknown as TypedDocumentNode<DeleteTodoMutation>,
   );
-  const [createTodo] = useCreateTodo();
+  const createTodo = useCreateTodo();
 
   const [isActive, setIsActive] = useState(false);
   const now = useCurrentTime();
@@ -304,33 +304,12 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
             )}
             <button
               type="button"
-              onClick={() => {
-                const now = new Date();
-                const summary = getEditedSummary() ?? todo.summary;
-                void createTodo({
-                  variables: {
-                    input: {
-                      data: { summary, due: now },
-                    },
-                  },
-                  optimisticResponse: {
-                    createTodo: {
-                      __typename: "CreateTodoPayload",
-                      todo: {
-                        id:
-                          "temp-id-" +
-                          Math.random().toString(36).substring(2, 15),
-                        __typename: "Todo",
-                        summary: summary!,
-                        created: now,
-                        due: now,
-                        completed: null,
-                        todoScheduleId: null,
-                      },
-                    },
-                  },
-                });
-              }}
+              onClick={() =>
+                createTodo({
+                  summary: getEditedSummary() ?? todo.summary,
+                  due: new Date(),
+                })
+              }
               className={
                 "text-md cursor-pointer rounded-xl bg-green-300 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
               }

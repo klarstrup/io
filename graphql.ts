@@ -967,7 +967,7 @@ export const resolvers: GQResolvers<
       if (!user) throw new Error("Unauthorized");
 
       const insertResult = await IcalEvents.insertOne({
-        uid: new ObjectId().toString(),
+        uid: args.input.id ?? new ObjectId().toString(),
         type: "VTODO",
         created: new Date(),
         dtstamp: new Date(),
@@ -1888,6 +1888,8 @@ export const typeDefs = gql`
   }
 
   input CreateTodoInput {
+    "The id it gets, for it to be changed before it's been created"
+    id: ID
     data: TodoInput!
   }
 

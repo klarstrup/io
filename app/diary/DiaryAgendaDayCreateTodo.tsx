@@ -9,9 +9,11 @@ import { graphql } from "../../graphql.generated/gql";
 import {
   CreateTodoDocument,
   type CreateTodoMutation,
+  type GQTodoInput,
   ListPageUserDocument,
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useEvent } from "../../hooks";
+import { ObjectId } from "../../vendor/objectid";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -91,29 +93,51 @@ export const removeTodoFromCache = (cache: ApolloCache, id: string) =>
 
 /**
  * Creates a todo and puts it straight into the cache instead of refetching
- * every list it could be in. With an optimistic response it shows at once.
+ * every list it could be in. It shows at once, with the id that it's saved
+ * with, so it can be changed right away too.
  */
 export function useCreateTodo() {
-  return useMutation(CreateTodoDocument, {
+  const [createTodo] = useMutation(CreateTodoDocument, {
     update(cache, { data }) {
       const todo = data?.createTodo?.todo;
       if (todo) addTodoToCache(cache, todo);
     },
   });
-}
 
-const createTempTodoId = () =>
-  "temp-id-" + Math.random().toString(36).substring(2, 15);
+  return useEvent((data: GQTodoInput, onError?: (error: Error) => void) => {
+    const id = new ObjectId().toString();
+    void createTodo({
+      variables: { input: { id, data } },
+      optimisticResponse: {
+        createTodo: {
+          __typename: "CreateTodoPayload",
+          todo: {
+            __typename: "Todo",
+            id,
+            created: new Date(),
+            summary: data.summary ?? null,
+            due: data.due ?? null,
+            completed: data.completed ?? null,
+            todoScheduleId: null,
+          },
+        },
+      },
+      onError,
+    });
+  });
+}
 
 export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
   const [isActive, setIsActive] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const [createTodo, { loading }] = useCreateTodo();
+  // What couldn't be saved, put back to try again
+  const [unsavedSummary, setUnsavedSummary] = useState("");
+  const createTodo = useCreateTodo();
 
   const handleFormSubmit = useEvent(
-    async (formElement: HTMLFormElement, goAgain?: boolean) => {
+    (formElement: HTMLFormElement, goAgain?: boolean) => {
       const formData = new FormData(formElement);
       const summary = formData.get("summary");
       if (typeof summary === "string" && summary.trim().length > 0) {
@@ -128,36 +152,21 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
           due: date,
           completed: date && isPast(date) ? date : undefined,
         };
-        await createTodo({
-          variables: { input: { data } },
-          optimisticResponse: {
-            createTodo: {
-              __typename: "CreateTodoPayload",
-              todo: {
-                __typename: "Todo",
-                id: createTempTodoId(),
-                created: new Date(),
-                summary: data.summary,
-                due: data.due ?? null,
-                completed: data.completed ?? null,
-                todoScheduleId: null,
-              },
-            },
-          },
-        });
-        if (goAgain) {
+        createTodo(data, (error) => {
+          console.error("Failed to create todo:", error);
+          // Along with what's been typed since
+          const typed =
+            formRef.current && new FormData(formRef.current).get("summary");
+          setUnsavedSummary(
+            [summary.trim(), typeof typed === "string" ? typed : ""]
+              .filter(Boolean)
+              .join("\n"),
+          );
           setIsActive(true);
-          formElement.reset();
-          const summaryInput = formElement.elements.namedItem("summary");
-          if (summaryInput instanceof HTMLTextAreaElement) {
-            summaryInput.value = "";
-            summaryInput.setSelectionRange(0, 0);
-            summaryInput.disabled = false;
-            summaryInput.focus();
-          }
-        } else {
-          setIsActive(false);
-        }
+        });
+        setUnsavedSummary("");
+        formElement.reset();
+        if (!goAgain) setIsActive(false);
       }
     },
   );
@@ -166,7 +175,7 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
     const formData = formRef.current && new FormData(formRef.current);
     const summary = formData?.get("summary");
     if (summary && typeof summary === "string" && summary.trim().length > 0) {
-      if (formRef.current) void handleFormSubmit(formRef.current);
+      if (formRef.current) handleFormSubmit(formRef.current);
     } else {
       setIsActive(false);
     }
@@ -202,18 +211,18 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
             ref={formRef}
             onSubmit={(e) => {
               e.preventDefault();
-              if (formRef.current) void handleFormSubmit(formRef.current);
+              if (formRef.current) handleFormSubmit(formRef.current);
             }}
           >
             <div className="flex min-w-50 flex-col items-stretch rounded-b-md border border-t-0 border-black/5 bg-white p-1">
               <TextAreaThatGrows
+                key={unsavedSummary}
                 autoFocus
                 required
                 placeholder="Todo summary"
                 name="summary"
-                defaultValue=""
+                defaultValue={unsavedSummary}
                 className="-mt-px -mb-px w-full p-0.5 font-mono text-sm"
-                disabled={loading}
                 ref={(el) => {
                   if (!el) return;
                   const length = el.value.length;
@@ -224,7 +233,7 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
                     e.preventDefault();
 
                     if (formRef.current)
-                      void handleFormSubmit(formRef.current, true);
+                      handleFormSubmit(formRef.current, true);
                   }
                 }}
               />
