@@ -680,11 +680,27 @@ export function getExerciseSetPRs(
       exerciseId,
       (promise = (async () => {
         const [workouts, locations] = await Promise.all([
-          MaterializedWorkoutsView.find({
-            userId: user.id,
-            "exercises.exerciseId": exerciseId,
-            deletedAt: { $exists: false },
-          }).toArray(),
+          MaterializedWorkoutsView.find(
+            {
+              userId: user.id,
+              "exercises.exerciseId": exerciseId,
+              deletedAt: { $exists: false },
+            },
+            {
+              // Only this exercise of each, as the others are most of them
+              projection: {
+                _id: 0,
+                workedOutAt: 1,
+                locationId: 1,
+                exercises: {
+                  $filter: {
+                    input: "$exercises",
+                    cond: { $eq: ["$$this.exerciseId", exerciseId] },
+                  },
+                },
+              },
+            },
+          ).toArray(),
           isClimbingExercise(exerciseId)
             ? Locations.find(
                 { userId: user.id },

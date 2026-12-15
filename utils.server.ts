@@ -9,6 +9,30 @@ import {
 } from "mongodb";
 import { getDB } from "./dbConnect";
 
+/**
+ * 1 keeps a field and 0 leaves it out, like `_id: 0` does the id. An
+ * aggregation expression, like a $filter of an array, makes the field anew,
+ * and is taken to be of the field's own type.
+ */
+type FindProjection<K extends string> = Partial<
+  Record<K | "_id", 0 | 1 | Document>
+>;
+/**
+ * The documents a projection makes: the fields it keeps, or when it only
+ * leaves some out, all but those
+ */
+type Projected<TDoc, P> = [
+  Exclude<{ [F in keyof P]: P[F] extends 0 ? never : F }[keyof P], "_id">,
+] extends [never]
+  ? Omit<TDoc, keyof P>
+  : Pick<
+      TDoc,
+      Extract<
+        { [F in keyof P]: P[F] extends 0 ? never : F }[keyof P],
+        keyof TDoc
+      >
+    >;
+
 export type ProxyCollection<TSchema extends Document> = Pick<
   Collection<TSchema>,
   | "distinct"
@@ -38,22 +62,21 @@ export type ProxyCollection<TSchema extends Document> = Pick<
         })
       | undefined = undefined,
     K extends Extract<keyof TSchema, string> = Extract<keyof TSchema, string>,
-    Projection extends Partial<Record<K, 1>> = Options extends {
+    Projection extends FindProjection<K> = Options extends {
       projection: infer P;
     }
-      ? P extends Partial<Record<K, 1>>
+      ? P extends FindProjection<K>
         ? P
         : never
       : never,
-    ProjDoc = Projection extends Partial<Record<K, 1>>
-      ? Pick<TDoc, Extract<keyof Projection, string>>
-      : TDoc,
+    ProjDoc = Projected<TDoc, Projection>,
+    Result = Projection extends { _id: 0 } ? ProjDoc : WithId<ProjDoc>,
   >(
     filter: Filter<TSchema>,
     options: Options,
   ): {
-    [Symbol.asyncIterator](): AsyncIterableIterator<WithId<ProjDoc>>;
-    toArray(): Promise<WithId<ProjDoc>[]>;
+    [Symbol.asyncIterator](): AsyncIterableIterator<Result>;
+    toArray(): Promise<Result[]>;
   };
   find<TDoc extends TSchema = TSchema>(
     filter: Filter<TSchema>,
