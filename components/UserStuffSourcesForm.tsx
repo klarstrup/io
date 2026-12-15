@@ -132,6 +132,10 @@ function UserStuffSourceForm({
   userDataSource: UserDataSource;
   schedule?: DataSourceSchedule;
 }) {
+  // The React Compiler would only make the form elements again when watch
+  // itself changes, which it never does, so what was chosen wouldn't show
+  "use no memo";
+
   const [isEditing, setIsEditing] = useState(false);
   const { data: sessionData, refetch } = useSession();
   const user = sessionData?.user;
