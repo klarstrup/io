@@ -28,12 +28,12 @@ export default function SourceWidget({
   });
 
   const refreshDataSource = useCallback(
-    (userDataSourceId: string) => {
+    (source: string, userDataSourceId: string) => {
       setIsScraping(true);
       // The response streams until the scrape is done, while fetch resolves
       // as soon as it starts
       return fetch(
-        `/api/${dataSource}_scrape?userDataSourceId=${userDataSourceId}&force=true`,
+        `/api/${source}_scrape?userDataSourceId=${userDataSourceId}&force=true`,
       )
         .then((response) => response.text())
         .finally(async () => {
@@ -43,7 +43,7 @@ export default function SourceWidget({
           await refetch();
         });
     },
-    [client, dataSource, router, refetch],
+    [client, router, refetch],
   );
 
   if (!data || !data?.user?.dataSources) {
@@ -90,7 +90,7 @@ export default function SourceWidget({
                 isScraping
               }
               className="cursor-pointer text-2xl disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => refreshDataSource(source.id)}
+              onClick={() => refreshDataSource(source.source, source.id)}
             >
               🔄
             </button>
