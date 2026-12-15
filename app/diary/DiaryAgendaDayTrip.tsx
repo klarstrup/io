@@ -1,6 +1,13 @@
+import {
+  faBus,
+  faRoad,
+  faSubway,
+  faTrain,
+  faTrainTram,
+} from "@fortawesome/free-solid-svg-icons";
 import { useRouter } from "next/navigation";
 import { twMerge } from "tailwind-merge";
-import type { GQTrip } from "../../graphql.generated/graphql";
+import type { GQTrip, GQTripLeg } from "../../graphql.generated/graphql";
 import { useCurrentTime, useEvent } from "../../hooks";
 import { cotemporality, encodeGeohash } from "../../utils";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
@@ -12,6 +19,28 @@ import {
   isSeparatedEnd,
   type TripPlaces,
 } from "./diaryUtils";
+
+/** The icon of a trip, by what it went with, if it was all the same kind */
+export const getTripIcon = (legs: Pick<GQTripLeg, "mode">[]) =>
+  legs.every(
+    (leg) => leg.mode === "BUS" || leg.mode === "A_BUS" || leg.mode === "S_BUS",
+  )
+    ? faBus
+    : legs.every(
+          (leg) =>
+            leg.mode === "S_TRAIN" || leg.mode === "LIGHT_RAIL_COPENHAGEN",
+        )
+      ? faTrainTram
+      : legs.every((leg) => leg.mode === "METRO")
+        ? faSubway
+        : legs.every(
+              (leg) =>
+                leg.mode === "REGIONAL_TRAIN" ||
+                leg.mode === "INTERCITY" ||
+                leg.mode === "INTERCITY_LYN",
+            )
+          ? faTrain
+          : faRoad;
 
 export function DiaryAgendaDayTrip({
   className,

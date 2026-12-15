@@ -20,6 +20,7 @@ import type {
   GQMeal,
   GQNextSet,
   GQTodo,
+  GQTrip,
   GQWorkout,
   GQWorkoutExercise,
   GQWorkoutSet,
@@ -27,6 +28,7 @@ import type {
   GQWorkoutSetMeta,
 } from "../graphql.generated/graphql";
 import type { MongoVEvent } from "../lib";
+import type { DSB } from "../sources/dsb";
 import { DSBProductSummaries } from "../sources/dsb.server";
 import {
   getURLsFromString,
@@ -58,6 +60,58 @@ export const Users = proxyCollection<IUser>("users");
 
 export const Accounts =
   proxyCollection<Account<(typeof auth)["options"]["account"]>>("accounts");
+
+/** A DSB check-in, as a trip of the legs it was for */
+const toTrip = (
+  productSummary: Pick<DSB.ProductSummary, "productSummary" | "checkInId">,
+) => {
+  const tripLegs = productSummary.productSummary.trips.flatMap(
+    (trip) => trip.tripLegs,
+  );
+
+  const firstLeg = tripLegs[0];
+  const firstLegFirstStop = firstLeg?.stops[0];
+  const lastLeg = tripLegs[tripLegs.length - 1];
+  const lastLegLastStop = lastLeg?.stops[lastLeg.stops.length - 1];
+  return {
+    __typename: "Trip",
+    id: productSummary.checkInId,
+    start:
+      firstLegFirstStop?.actualTimeAndTrackInfo?.departureTime ||
+      firstLegFirstStop?.plannedTimeAndTrackInfo?.departureTime ||
+      firstLeg!.startDateTime,
+    end:
+      lastLegLastStop?.actualTimeAndTrackInfo?.arrivalTime ||
+      lastLegLastStop?.plannedTimeAndTrackInfo?.arrivalTime ||
+      lastLeg!.endDateTime,
+    legs: tripLegs.map((leg) => {
+      const firstStop = leg.stops[0]!;
+      const lastStop = leg.stops[leg.stops.length - 1]!;
+      const transport = leg.transports[0];
+      return {
+        __typename: "TripLeg",
+        start:
+          firstStop.actualTimeAndTrackInfo?.departureTime ||
+          firstStop.plannedTimeAndTrackInfo?.departureTime ||
+          leg.startDateTime,
+        end:
+          lastStop.actualTimeAndTrackInfo?.arrivalTime ||
+          lastStop.plannedTimeAndTrackInfo?.arrivalTime ||
+          leg.endDateTime,
+        from: firstStop.location.name,
+        to: lastStop.location.name,
+        fromLatitude: firstStop.location.coordinate.latitude,
+        fromLongitude: firstStop.location.coordinate.longitude,
+        toLatitude: lastStop.location.coordinate.latitude,
+        toLongitude: lastStop.location.coordinate.longitude,
+        mode: transport?.meansOfTransportation || "unknown",
+        badgeColor: transport?.badge?.colorCode || "",
+        badgeTextColor: transport?.badge?.badgeTextColor || "",
+        badgeText: transport?.badge?.longBadgeText || "",
+      };
+    }),
+  } satisfies GQTrip;
+};
 
 export const getUserJournalEntry = async (
   user: IUser,
@@ -96,6 +150,13 @@ export const getUserJournalEntry = async (
                 getURLsFromString(event.description)?.[0]) ||
               null,
       } satisfies GQEvent;
+    case "Trip": {
+      const productSummary = await DSBProductSummaries.findOne(
+        { _io_userId: user.id, checkInId: id },
+        { projection: { productSummary: 1, checkInId: 1 } },
+      );
+      return productSummary && toTrip(productSummary);
+    }
     case "Meal":
     case "Sleep":
     case "Workout":
@@ -328,54 +389,7 @@ export const getUserJournalEntries = async (
               },
               { projection: { productSummary: 1, timestamp: 1, checkInId: 1 } },
             ),
-            (productSummary) => {
-              const tripLegs = productSummary.productSummary.trips.flatMap(
-                (trip) => trip.tripLegs,
-              );
-
-              const firstLeg = tripLegs[0];
-              const firstLegFirstStop = firstLeg?.stops[0];
-              const lastLeg = tripLegs[tripLegs.length - 1];
-              const lastLegLastStop = lastLeg?.stops[lastLeg.stops.length - 1];
-              entries.push({
-                __typename: "Trip",
-                id: productSummary.checkInId,
-                start:
-                  firstLegFirstStop?.actualTimeAndTrackInfo?.departureTime ||
-                  firstLegFirstStop?.plannedTimeAndTrackInfo?.departureTime ||
-                  firstLeg!.startDateTime,
-                end:
-                  lastLegLastStop?.actualTimeAndTrackInfo?.arrivalTime ||
-                  lastLegLastStop?.plannedTimeAndTrackInfo?.arrivalTime ||
-                  lastLeg!.endDateTime,
-                legs: tripLegs.map((leg) => {
-                  const firstStop = leg.stops[0]!;
-                  const lastStop = leg.stops[leg.stops.length - 1]!;
-                  const transport = leg.transports[0];
-                  return {
-                    __typename: "TripLeg",
-                    start:
-                      firstStop.actualTimeAndTrackInfo?.departureTime ||
-                      firstStop.plannedTimeAndTrackInfo?.departureTime ||
-                      leg.startDateTime,
-                    end:
-                      lastStop.actualTimeAndTrackInfo?.arrivalTime ||
-                      lastStop.plannedTimeAndTrackInfo?.arrivalTime ||
-                      leg.endDateTime,
-                    from: firstStop.location.name,
-                    to: lastStop.location.name,
-                    fromLatitude: firstStop.location.coordinate.latitude,
-                    fromLongitude: firstStop.location.coordinate.longitude,
-                    toLatitude: lastStop.location.coordinate.latitude,
-                    toLongitude: lastStop.location.coordinate.longitude,
-                    mode: transport?.meansOfTransportation || "unknown",
-                    badgeColor: transport?.badge?.colorCode || "",
-                    badgeTextColor: transport?.badge?.badgeTextColor || "",
-                    badgeText: transport?.badge?.longBadgeText || "",
-                  };
-                }),
-              });
-            },
+            (productSummary) => entries.push(toTrip(productSummary)),
           ),
         );
         break;

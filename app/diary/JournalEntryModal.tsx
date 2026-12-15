@@ -1,8 +1,16 @@
 "use client";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
-import { faExternalLink } from "@fortawesome/free-solid-svg-icons";
-import { intervalToDuration, roundToNearestMinutes } from "date-fns";
+import {
+  faExternalLink,
+  type IconDefinition,
+} from "@fortawesome/free-solid-svg-icons";
+import {
+  differenceInMinutes,
+  intervalToDuration,
+  roundToNearestMinutes,
+} from "date-fns";
+import { Fragment } from "react";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
 import { JournalEntryDocument } from "../../graphql.generated/graphql";
@@ -11,6 +19,8 @@ import { formatShortDuration } from "../../models/workout";
 import { DataSource } from "../../sources/dataSource";
 import { DEFAULT_TIMEZONE, isUTCMidnight } from "../../utils";
 import { getEventIcon } from "./DiaryAgendaDayEvent";
+import { getTripIcon } from "./DiaryAgendaDayTrip";
+import { getStationName } from "./diaryUtils";
 
 const linkClassName = "text-[#edab00] hover:text-[#edab00]/80";
 
@@ -130,11 +140,16 @@ gql`
           id
           start
           end
+          # All that the diary has of them, which shares the trip in the cache
           legs {
             start
             end
             from
             to
+            fromLatitude
+            fromLongitude
+            toLatitude
+            toLongitude
             mode
             badgeColor
             badgeTextColor
@@ -159,6 +174,78 @@ gql`
     }
   }
 `;
+
+const formatTime = (date: Date, timeZone: string) =>
+  date.toLocaleTimeString("en-DK", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  });
+
+/**
+ * What every entry's popup has: its icon and title, when it was, what else
+ * there is to it, and where it came from, to refresh from there
+ */
+function EntryPopup({
+  icon,
+  title,
+  start,
+  end,
+  isAllDay,
+  timeZone,
+  timeNote,
+  children,
+  sources,
+}: {
+  icon: IconDefinition;
+  title: React.ReactNode;
+  start: Date;
+  end: Date;
+  isAllDay?: boolean;
+  timeZone: string;
+  timeNote?: React.ReactNode;
+  children?: React.ReactNode;
+  sources: React.ReactNode;
+}) {
+  const formatDay = (date: Date) =>
+    date.toLocaleDateString("en-DK", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      timeZone,
+    });
+  // Events are stored a millisecond before they end
+  const roundedEnd = isAllDay
+    ? end
+    : roundToNearestMinutes(end, { roundingMethod: "ceil" });
+  const isOneDay = formatDay(start) === formatDay(roundedEnd);
+
+  return (
+    <div className="flex max-w-xl flex-col gap-2">
+      <h2 className="flex items-baseline gap-2 text-xl font-semibold">
+        <FontAwesomeIcon icon={icon} className="text-base" />
+        {title}
+      </h2>
+      <div className="text-sm text-stone-600 tabular-nums">
+        {isAllDay
+          ? `${isOneDay ? formatDay(start) : `${formatDay(start)} – ${formatDay(roundedEnd)}`} · all day`
+          : isOneDay
+            ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
+            : `${formatDay(start)} ${formatTime(start, timeZone)} – ${formatDay(roundedEnd)} ${formatTime(roundedEnd, timeZone)}`}
+        {timeNote}
+      </div>
+      {children}
+      <div
+        className="mt-2 grid max-w-full gap-2 border-t border-black/10 pt-3"
+        style={{
+          gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
+        }}
+      >
+        {sources}
+      </div>
+    </div>
+  );
+}
 
 export default function JournalEntryModal({ entryId }: { entryId: string }) {
   const [entityType, entityId] = entryId.split(":");
@@ -187,103 +274,111 @@ export default function JournalEntryModal({ entryId }: { entryId: string }) {
     );
   }
 
-  if (entityType === "Trip") {
-    return (
-      <div>
-        <h1>Trip Entry</h1>
-        <p className="break-all">Entity ID: {entityId}</p>
-        <SourceWidget dataSource={DataSource.DSB} />
-      </div>
-    );
-  }
+  if (entityType === "Trip" || entityType === "Event") {
+    const entry = data?.user?.journalEntry;
+    const timeZone = data?.user?.timeZone || DEFAULT_TIMEZONE;
 
-  if (entityType === "Event") {
-    const event =
-      data?.user?.journalEntry?.__typename === "Event"
-        ? data.user.journalEntry
-        : null;
-    if (!event) {
-      return loading ? (
-        <div>Loading...</div>
-      ) : (
-        <div>This event isn&apos;t in your calendars anymore</div>
+    if (entry?.__typename === "Trip") {
+      return (
+        <EntryPopup
+          icon={getTripIcon(entry.legs)}
+          title={
+            entry.legs.length
+              ? `${getStationName(entry.legs[0]!.from)} → ${getStationName(entry.legs.at(-1)!.to)}`
+              : "Trip"
+          }
+          start={entry.start}
+          end={entry.end}
+          timeZone={timeZone}
+          sources={<SourceWidget dataSource={DataSource.DSB} />}
+        >
+          <ol className="flex flex-col gap-1 text-sm">
+            {entry.legs.map((leg, index) => {
+              const previousLeg = entry.legs[index - 1];
+              return (
+                // eslint-disable-next-line @eslint-react/no-array-index-key
+                <Fragment key={index}>
+                  {previousLeg ? (
+                    <li className="pl-10 text-xs text-stone-400">
+                      change {differenceInMinutes(leg.start, previousLeg.end)}m
+                    </li>
+                  ) : null}
+                  <li className="flex items-center gap-2">
+                    <span
+                      className="w-8 shrink-0 rounded-sm px-0.5 text-center text-xs font-bold text-gray-500"
+                      style={{
+                        color: leg.badgeTextColor,
+                        backgroundColor: leg.badgeColor,
+                      }}
+                    >
+                      {leg.badgeText}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatTime(leg.start, timeZone)}
+                    </span>
+                    {getStationName(leg.from)} →
+                    <span className="tabular-nums">
+                      {formatTime(leg.end, timeZone)}
+                    </span>
+                    {getStationName(leg.to)}
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ol>
+        </EntryPopup>
       );
     }
 
-    const isAllDay = event.datetype === "date";
-    // All-day events are at midnight, in UTC in some calendars
-    const timeZone =
-      isAllDay && isUTCMidnight(event.start)
-        ? "UTC"
-        : data?.user?.timeZone || DEFAULT_TIMEZONE;
-    const formatDay = (date: Date) =>
-      date.toLocaleDateString("en-DK", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone,
-      });
-    const formatTime = (date: Date) =>
-      date.toLocaleTimeString("en-DK", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone,
-      });
-    // Stored a millisecond before it ends
-    const end = isAllDay
-      ? event.end
-      : roundToNearestMinutes(event.end, { roundingMethod: "ceil" });
-    const isOneDay = formatDay(event.start) === formatDay(end);
-
-    return (
-      <div className="flex max-w-xl flex-col gap-2">
-        <h2 className="flex items-baseline gap-2 text-xl font-semibold">
-          <FontAwesomeIcon
-            icon={getEventIcon(event, event.end < now)}
-            className="text-base"
-          />
-          {event.summary}
-        </h2>
-        <div className="text-sm text-stone-600 tabular-nums">
-          {isAllDay
-            ? `${isOneDay ? formatDay(event.start) : `${formatDay(event.start)} – ${formatDay(end)}`} · all day`
-            : isOneDay
-              ? `${formatDay(event.start)} · ${formatTime(event.start)}–${formatTime(end)} · ${formatShortDuration(intervalToDuration({ start: event.start, end }))}`
-              : `${formatDay(event.start)} ${formatTime(event.start)} – ${formatDay(end)} ${formatTime(end)}`}
-          {event.transparency === "TRANSPARENT" ? (
-            <span className="text-stone-400"> · free</span>
-          ) : null}
-        </div>
-        {event.location ? (
-          <div className="text-sm">📍 {event.location}</div>
-        ) : null}
-        {/* Unless it's the description's own, linked to there */}
-        {event.url && !event.description?.includes(event.url) ? (
-          <a
-            href={event.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`text-sm ${linkClassName}`}
-          >
-            <FontAwesomeIcon icon={faExternalLink} /> Open link
-          </a>
-        ) : null}
-        {event.description?.trim() ? (
-          <EventDescription description={event.description.trim()} />
-        ) : null}
-        <div
-          className="mt-2 grid max-w-full gap-2 border-t border-black/10 pt-3"
-          style={{
-            gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
-          }}
+    if (entry?.__typename === "Event") {
+      const isAllDay = entry.datetype === "date";
+      return (
+        <EntryPopup
+          icon={getEventIcon(entry, entry.end < now)}
+          title={entry.summary}
+          start={entry.start}
+          end={entry.end}
+          isAllDay={isAllDay}
+          // All-day events are at midnight, in UTC in some calendars
+          timeZone={isAllDay && isUTCMidnight(entry.start) ? "UTC" : timeZone}
+          timeNote={
+            entry.transparency === "TRANSPARENT" ? (
+              <span className="text-stone-400"> · free</span>
+            ) : null
+          }
+          sources={
+            <SourceWidget
+              dataSource={DataSource.ICal}
+              // Every calendar, for an event from before it was stored
+              userDataSourceIds={entry.dataSourceIds}
+            />
+          }
         >
-          <SourceWidget
-            dataSource={DataSource.ICal}
-            // Every calendar, for an event from before it was stored
-            userDataSourceIds={event.dataSourceIds}
-          />
-        </div>
-      </div>
+          {entry.location ? (
+            <div className="text-sm">📍 {entry.location}</div>
+          ) : null}
+          {/* Unless it's the description's own, linked to there */}
+          {entry.url && !entry.description?.includes(entry.url) ? (
+            <a
+              href={entry.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`text-sm ${linkClassName}`}
+            >
+              <FontAwesomeIcon icon={faExternalLink} /> Open link
+            </a>
+          ) : null}
+          {entry.description?.trim() ? (
+            <EventDescription description={entry.description.trim()} />
+          ) : null}
+        </EntryPopup>
+      );
+    }
+
+    return loading ? (
+      <div>Loading...</div>
+    ) : (
+      <div>This isn&apos;t in your diary anymore</div>
     );
   }
 
