@@ -85,7 +85,7 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
           (typeof window === "undefined" ? "io-server" : "io-client") +
           (process.env.NODE_ENV === "development" ? "-dev" : ""),
         // commit
-        version: process.env.NEXT_PUBLIC_COMMIT_SHA,
+        version: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
       },
     });
 
