@@ -8,6 +8,8 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    env:
+      JWT_SECRET: "secret_for_tests"
     steps:
       - uses: actions/checkout@v4
       # They're on a branch of their own, so they neither get in the way of
@@ -16,18 +18,44 @@ jobs:
         with:
           ref: screenshots
           path: screenshots
+          # The commit before the last, or amending the last makes it the first
+          fetch-depth: 2
+      - working-directory: screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - uses: oven-sh/setup-bun@v2
       - uses: supercharge/mongodb-github-action@1.12.0
       - run: bun ci
       - run: bunx playwright install chromium --with-deps
       - run: bun run build
-        env:
-          JWT_SECRET: "secret_for_tests"
+      # A new Playwright comes with a new Chromium, which draws text a little
+      # differently, so every screenshot would change without the app having.
+      # When they were taken with another Playwright, they're first taken again
+      # of the same commit with this one, into the commit they're in, so that
+      # only what the app has changed since makes a commit.
+      - name: Retake the screenshots with this Playwright
+        run: |
+          version=$(bunx playwright --version | cut -d ' ' -f 2)
+          [ "$(cat screenshots/playwright-version 2>/dev/null)" = "$version" ] && exit
+          commit=$(git -C screenshots log -1 --format=%s | grep -o '[0-9a-f]\{40\}')
+          git fetch --depth=1 origin "$commit"
+          git worktree add --detach "$RUNNER_TEMP/retake" "$commit"
+          cd "$RUNNER_TEMP/retake"
+          bun ci
+          bun add --dev "@playwright/test@$version"
+          bun run build
+          bunx playwright test
+          cp screenshots/*.png "$GITHUB_WORKSPACE/screenshots/"
+          cd "$GITHUB_WORKSPACE/screenshots"
+          echo "$version" > playwright-version
+          git add .
+          git commit --amend --no-edit
       - run: bunx playwright test
       - working-directory: screenshots
         run: |
           git add .
           # Only those that changed, so their history is that of the app's looks
-          git diff --cached --quiet && exit
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --message "Screenshots of $GITHUB_SHA"
-          git push
+          git diff --cached --quiet || git commit --message "Screenshots of $GITHUB_SHA"
+          # Forced for when the last commit was retaken
+          git push --force-with-lease
