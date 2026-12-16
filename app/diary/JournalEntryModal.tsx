@@ -195,7 +195,7 @@ function EntryPopup({
   const isOneDay = formatDay(start) === formatDay(roundedEnd);
 
   return (
-    <div className="flex max-w-xl flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <h2 className="flex items-baseline gap-2 text-xl font-semibold">
         <FontAwesomeIcon icon={icon} className="text-base" />
         {title}
@@ -207,7 +207,15 @@ function EntryPopup({
             ? `${formatDay(start)} · ${formatTime(start, timeZone)}`
             : isOneDay
               ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
-              : `${formatDay(start)} ${formatTime(start, timeZone)} – ${formatDay(roundedEnd)} ${formatTime(roundedEnd, timeZone)}`}
+              : [start, roundedEnd].map((date, index) => (
+                  // To break between them, rather than within either
+                  <Fragment key={+date}>
+                    {index ? " – " : null}
+                    <span className="whitespace-nowrap">
+                      {formatDay(date)} {formatTime(date, timeZone)}
+                    </span>
+                  </Fragment>
+                ))}
         {timeNote}
       </div>
       {children}
@@ -321,7 +329,7 @@ function EventPopup({
 
   if (isEditing && event.version) {
     return (
-      <div ref={ref} className="w-full max-w-xl">
+      <div ref={ref} className="w-xl max-w-full">
         <EventForm
           event={event}
           timeZone={timeZone}
@@ -421,7 +429,7 @@ function NewEventPopup({
   // Next.js keeps it for when it's opened again, which is for another one
   const [key, setKey] = useState(0);
   return (
-    <div ref={ref} className="w-full max-w-xl">
+    <div ref={ref} className="w-xl max-w-full">
       <EventForm
         key={key}
         event={{ start, end: addHours(start, 1), datetype: "date-time" }}
@@ -500,7 +508,7 @@ export default function JournalEntryModal({
                       change {differenceInMinutes(leg.start, previousLeg.end)}m
                     </li>
                   ) : null}
-                  <li className="flex items-center gap-2">
+                  <li className="flex items-baseline gap-2">
                     <span
                       className="w-8 shrink-0 rounded-sm px-0.5 text-center text-xs font-bold text-gray-500"
                       style={{
@@ -510,14 +518,16 @@ export default function JournalEntryModal({
                     >
                       {leg.badgeText}
                     </span>
-                    <span className="tabular-nums">
-                      {formatTime(leg.start, timeZone)}
-                    </span>
-                    {getStationName(leg.from)} →
-                    <span className="tabular-nums">
-                      {formatTime(leg.end, timeZone)}
-                    </span>
-                    {getStationName(leg.to)}
+                    {/* Below each other where they don't fit beside */}
+                    <div className="flex flex-wrap gap-x-2 tabular-nums">
+                      <span>
+                        {formatTime(leg.start, timeZone)}{" "}
+                        {getStationName(leg.from)} →
+                      </span>
+                      <span>
+                        {formatTime(leg.end, timeZone)} {getStationName(leg.to)}
+                      </span>
+                    </div>
                   </li>
                 </Fragment>
               );

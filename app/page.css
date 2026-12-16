@@ -271,7 +271,10 @@ textarea:disabled {
 }
 
 .modal-content {
-  width: 80%;
+  /* As wide as what's in it */
+  width: fit-content;
+  min-width: min(20rem, 100% - 2rem);
+  max-width: min(36rem, 100% - 2rem);
   height: auto;
   max-height: min(500px, 100%);
   overflow-y: auto;
@@ -280,10 +283,6 @@ textarea:disabled {
   background-color: white;
   padding: 20px;
   position: relative;
-  display: flex;
-  justify-content: center;
-  /* Centered, the top of what has to scroll is out of reach */
-  align-items: flex-start;
   font-weight: 500;
 }
 
