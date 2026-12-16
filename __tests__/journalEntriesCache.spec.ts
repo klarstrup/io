@@ -2,6 +2,7 @@ import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
 import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import { Observable } from "rxjs";
 import {
+  GetWorkoutDocument,
   JournalEntryDocument,
   UserJournalEntriesDocument,
   UserLocationsDocumentDocument,
@@ -72,6 +73,36 @@ const makeOtherEntries = (day: number) => {
   ];
 };
 
+const makeSleep = (day: number) => ({
+  __typename: "Sleep" as const,
+  id: `sleep-12-${day}`,
+  startedAt: new Date(Date.UTC(2026, 11, day, 22)).toISOString(),
+  endedAt: new Date(Date.UTC(2026, 11, day + 1, 6)).toISOString(),
+  totalSleepTime: 27000,
+  deviceId: null,
+  idealStartedAt: null,
+  idealEndedAt: null,
+  locationId: null,
+  address: null,
+  plan: null,
+});
+
+const makeWorkout = (day: number) => {
+  const at = new Date(Date.UTC(2026, 11, day, 12)).toISOString();
+  return {
+    __typename: "Workout" as const,
+    id: `workout-12-${day}`,
+    createdAt: at,
+    updatedAt: at,
+    workedOutAt: at,
+    materializedAt: null,
+    locationId: null,
+    location: null,
+    source: "self",
+    exercises: [],
+  };
+};
+
 const makeGoalSet = (id: string, dueOn: Date) => ({
   __typename: "GoalSet" as const,
   id,
@@ -121,7 +152,9 @@ const makeGoalSet = (id: string, dueOn: Date) => ({
 type Entry =
   | ReturnType<typeof makeGoalSet>
   | ReturnType<typeof makeEvents>[number]
-  | ReturnType<typeof makeOtherEntries>[number];
+  | ReturnType<typeof makeOtherEntries>[number]
+  | ReturnType<typeof makeSleep>
+  | ReturnType<typeof makeWorkout>;
 
 /** When the server has an entry, as it picks entries for a range by */
 const entryTime = (entry: Entry) => {
@@ -134,6 +167,10 @@ const entryTime = (entry: Entry) => {
       return new Date(entry.timestamp);
     case "Achievement":
       return new Date(entry.unlockedAt);
+    case "Sleep":
+      return new Date(entry.startedAt);
+    case "Workout":
+      return new Date(entry.workedOutAt);
     case "GoalSet":
       return new Date(entry.dueOn);
   }
@@ -227,7 +264,11 @@ describe("journalEntries cache", () => {
   });
 
   it("has all of an entry that the diary has for its popup", async () => {
-    const client = makeClient(makeEvents());
+    const client = makeClient([
+      ...makeEvents(),
+      ...makeOtherEntries(9),
+      makeSleep(9),
+    ]);
     await client.query({
       query: UserJournalEntriesDocument,
       variables: openingDays,
@@ -253,6 +294,12 @@ describe("journalEntries cache", () => {
 
     const user = getUser("event-12-9");
     expect(user?.journalEntry).toMatchObject({ summary: "Event on 12-9" });
+    expect(getUser("sleep-12-9", "Sleep")?.journalEntry).toMatchObject({
+      totalSleepTime: 27000,
+    });
+    expect(
+      getUser("achievement-12-9", "Achievement")?.journalEntry,
+    ).toMatchObject({ gameName: "Game" });
     expect(getUser("event-12-30")).toBeUndefined();
     expect(getUser("1797458400000", "NewEvent")?.journalEntry).toBeNull();
 
@@ -262,6 +309,20 @@ describe("journalEntries cache", () => {
       data: { user: { ...user!, journalEntry: null } },
     });
     expect(getUser("event-12-9")?.journalEntry).toBeNull();
+  });
+
+  it("has all of a workout that the diary has for its form", async () => {
+    const client = makeClient([makeWorkout(9)]);
+    await client.query({
+      query: UserJournalEntriesDocument,
+      variables: openingDays,
+    });
+    const getWorkout = (id: string) =>
+      client.readQuery({ query: GetWorkoutDocument, variables: { id } })?.user
+        ?.workout;
+
+    expect(getWorkout("workout-12-9")).toMatchObject({ source: "self" });
+    expect(getWorkout("workout-12-30")).toBeUndefined();
   });
 
   it("keeps the days loaded while scrolling when a scrape refetches the diary", async () => {

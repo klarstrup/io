@@ -1,85 +1,37 @@
 "use client";
-import { useQuery } from "@apollo/client/react";
-import { TZDate } from "@date-fns/tz";
-import { gql } from "graphql-tag";
-import { authUser } from "../../../../auth";
-import { GetUserLocationsDocument } from "../../../../graphql.generated/graphql";
-import {
-  dateToString,
-  DEFAULT_TIMEZONE,
-  startOfDayButItRespectsDayStartHour,
-} from "../../../../utils";
+import { useSearchParams } from "next/navigation";
+import { use } from "react";
 import { WorkoutForm } from "../../WorkoutForm";
+import { useWorkoutFormProps } from "./useWorkoutFormProps";
+import { WorkoutModal } from "./WorkoutModal";
 
-export default function DiaryNewWorkout(props: {
-  date: `${number}-${number}-${number}`;
-  user: NonNullable<Awaited<ReturnType<typeof authUser>>>;
-  /** Where the workout starts out at */
-  locationId?: string;
+export default function DiaryNewWorkout({
+  params,
+}: {
+  params: Promise<{ date: `${number}-${number}-${number}` }>;
 }) {
-  const { date, user, locationId } = props;
-
-  const timeZone = user?.timeZone || DEFAULT_TIMEZONE;
-  const isToday =
-    date ===
-    dateToString(startOfDayButItRespectsDayStartHour(TZDate.tz(timeZone)));
-
-  const dismissTo = isToday ? "/diary" : (`/diary/${date}` as const);
-
-  const { data, dataState } = useQuery(
-    gql`
-      query GetUserLocations {
-        user {
-          id
-          locations {
-            id
-            createdAt
-            updatedAt
-            name
-            userId
-            knownAddresses
-            visitCount
-            mostRecentVisit
-            boulderCircuits {
-              id
-              holdColor
-              gradeEstimate
-              gradeRange
-              name
-              labelColor
-              hasZones
-              description
-              createdAt
-              updatedAt
-            }
-          }
-          exerciseStats {
-            id
-            exerciseId
-            workedOutAt
-            exerciseCount
-            monthlyCount
-            quarterlyCount
-          }
-        }
-      }
-    ` as unknown as typeof GetUserLocationsDocument,
-  );
-  const locations = data?.user?.locations;
-  const exercisesStats = data?.user?.exerciseStats;
-
-  if (!locations || dataState !== "complete") return null;
+  const { date } = use(params);
+  // Where the goal set it's for is done, from "Do now"
+  const locationId = useSearchParams().get("locationId");
+  const { loading, dismissTo, user, locations, exercisesStats } =
+    useWorkoutFormProps(date);
 
   return (
-    <WorkoutForm
-      date={date}
-      user={user}
-      locations={locations}
-      defaultLocationId={
-        locations.some(({ id }) => id === locationId) ? locationId : undefined
-      }
-      exercisesStats={exercisesStats ?? undefined}
-      dismissTo={dismissTo}
-    />
+    <WorkoutModal dismissTo={dismissTo}>
+      {user && locations ? (
+        <WorkoutForm
+          // Next keeps the page when just the search changes
+          key={locationId}
+          date={date}
+          user={user}
+          locations={locations}
+          defaultLocationId={locations.find(({ id }) => id === locationId)?.id}
+          exercisesStats={exercisesStats}
+          dismissTo={dismissTo}
+        />
+      ) : loading ? (
+        "Loading..."
+      ) : null}
+    </WorkoutModal>
   );
 }

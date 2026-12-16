@@ -922,9 +922,13 @@ export function DiaryAgendaDay({
   const pollInterval = useVisibilityAwarePollInterval(300000);
 
   // Every entry's popup is the same page, which then opens without asking the
-  // server for it
+  // server for it, and so are the workouts'
   const router = useRouter();
-  useEffect(() => router.prefetch("/diary/entries/Event:any"), [router]);
+  useEffect(() => {
+    router.prefetch("/diary/entries/Event:any");
+    router.prefetch("/diary/2026-01-01/workout");
+    router.prefetch("/diary/2026-01-01/workout/any");
+  }, [router]);
 
   const client = useApolloClient();
   const { data: sessionData, isPending: sessionPending } = useSession();

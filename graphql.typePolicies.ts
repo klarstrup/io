@@ -141,6 +141,16 @@ export const typePolicies: TypePolicies = {
           });
         },
       },
+      // And its workouts
+      workout: {
+        read: (
+          existing: Reference | null | undefined,
+          { args, toReference },
+        ) =>
+          existing === undefined
+            ? toReference({ __typename: "Workout", id: args?.id as string })
+            : existing,
+      },
       journalEntries: {
         keyArgs: ["on", "type"],
         merge(

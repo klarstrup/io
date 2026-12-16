@@ -16,7 +16,7 @@ import gql from "graphql-tag";
 import { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useId, useMemo } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import Select, { components, OnChangeValue } from "react-select";
 import Creatable from "react-select/creatable";
@@ -31,6 +31,7 @@ import {
   type GQCreateWorkoutDataInput,
   type GQExerciseStat,
   type GQLocation,
+  type GQUser,
   type GQGoalSet,
   type GQUpdateWorkoutDataInput,
   type GQWorkout,
@@ -46,7 +47,6 @@ import {
   type ExerciseData,
 } from "../../models/exercises.types";
 import type { LocationData } from "../../models/location";
-import type { IUser } from "../../models/user";
 import {
   addDurationToDate,
   getCircuitByLocationAndSetColor,
@@ -128,7 +128,7 @@ export function WorkoutForm<R extends string>({
   defaultLocationId,
   exercisesStats,
 }: {
-  user?: IUser;
+  user?: Pick<GQUser, "id" | "timeZone">;
   workout?: GQWorkout;
   date: `${number}-${number}-${number}`;
   dismissTo: Route<R>;
@@ -384,6 +384,16 @@ export function WorkoutForm<R extends string>({
     reset,
     watch,
   } = useForm<WorkoutDataFormData>({ mode: "onChange", defaultValues });
+
+  // A newer version of it, from having been saved, or changed elsewhere, shows
+  // unless this one's being changed
+  const version = workout && +workout.updatedAt;
+  const shownVersionRef = useRef(version);
+  useEffect(() => {
+    if (isDirty || shownVersionRef.current === version) return;
+    shownVersionRef.current = version;
+    reset(defaultValues);
+  }, [isDirty, version, defaultValues, reset]);
 
   // Next keeps the form around after it's left, and reruns its effects when it's
   // opened again. Unless it has an unsaved workout, the new one starts then.
@@ -682,7 +692,10 @@ export function WorkoutForm<R extends string>({
                       ),
                     )
                     .map(({ id, name, visitCount }) => ({
-                      label: `${name} (${visitCount || 0})`,
+                      label:
+                        visitCount === undefined
+                          ? name
+                          : `${name} (${visitCount || 0})`,
                       value: id,
                     }))
                 }

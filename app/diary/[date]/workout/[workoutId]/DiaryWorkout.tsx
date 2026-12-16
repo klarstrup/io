@@ -1,147 +1,98 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { TZDate } from "@date-fns/tz";
 import gql from "graphql-tag";
-import { authUser } from "../../../../../auth";
-import {
-  GetUserLocationsDocument,
-  GetWorkoutDocument,
-} from "../../../../../graphql.generated/graphql";
-import {
-  dateToString,
-  DEFAULT_TIMEZONE,
-  startOfDayButItRespectsDayStartHour,
-} from "../../../../../utils";
+import { use } from "react";
+import { GetWorkoutDocument } from "../../../../../graphql.generated/graphql";
 import { WorkoutForm } from "../../../WorkoutForm";
+import { useWorkoutFormProps } from "../useWorkoutFormProps";
+import { WorkoutModal } from "../WorkoutModal";
 
-export default function DiaryWorkout(props: {
-  date: `${number}-${number}-${number}`;
-  workoutId: string;
-  user: NonNullable<Awaited<ReturnType<typeof authUser>>>;
-}) {
-  const { date, workoutId, user } = props;
-
-  const timeZone = user.timeZone || DEFAULT_TIMEZONE;
-  const isToday =
-    date ===
-    dateToString(startOfDayButItRespectsDayStartHour(TZDate.tz(timeZone)));
-
-  const { data } = useQuery(
-    gql`
-      query GetWorkout($id: ID!) {
-        user {
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+gql`
+  query GetWorkout($id: ID!) {
+    user {
+      id
+      workout(id: $id) {
+        id
+        createdAt
+        updatedAt
+        workedOutAt
+        materializedAt
+        locationId
+        source
+        exercises {
           id
-          workout(id: $id) {
+          exerciseId
+          displayName
+          comment
+          exerciseInfo {
             id
-            createdAt
-            updatedAt
-            workedOutAt
-            materializedAt
-            locationId
-            source
-            exercises {
-              id
-              exerciseId
-              displayName
-              comment
-              exerciseInfo {
-                id
-                aliases
-                name
-                isHidden
-                inputs {
-                  type
-                  options {
-                    value
-                  }
-                }
-                tags {
-                  name
-                  type
-                }
-              }
-              sets {
-                id
-                comment
-                createdAt
-                updatedAt
-                inputs {
-                  unit
-                  value
-                  assistType
-                }
-                meta {
-                  key
-                  value
-                }
-              }
-            }
-          }
-        }
-      }
-    ` as unknown as typeof GetWorkoutDocument,
-    {
-      variables: { id: workoutId },
-    },
-  );
-  const workout = data?.user?.workout;
-
-  const { data: data2 } = useQuery(
-    gql`
-      query GetUserLocations {
-        user {
-          id
-          locations {
-            id
-            createdAt
-            updatedAt
+            aliases
             name
-            userId
-            knownAddresses
-            visitCount
-            mostRecentVisit
-            boulderCircuits {
-              id
-              holdColor
-              gradeEstimate
-              gradeRange
+            isHidden
+            inputs {
+              type
+              options {
+                value
+              }
+            }
+            tags {
               name
-              labelColor
-              hasZones
-              description
-              createdAt
-              updatedAt
+              type
             }
           }
-          exerciseStats {
+          sets {
             id
-            exerciseId
-            workedOutAt
-            exerciseCount
-            monthlyCount
-            quarterlyCount
+            comment
+            createdAt
+            updatedAt
+            inputs {
+              unit
+              value
+              assistType
+            }
+            meta {
+              key
+              value
+            }
           }
         }
       }
-    ` as unknown as typeof GetUserLocationsDocument,
-  );
-  const locations = data2?.user?.locations;
-  const exercisesStats = data2?.user?.exerciseStats;
+    }
+  }
+`;
 
-  if (!workout || !locations) return null;
-
-  const dismissTo = isToday ? "/diary" : (`/diary/${date}` as const);
+export default function DiaryWorkout({
+  params,
+}: {
+  params: Promise<{ date: `${number}-${number}-${number}`; workoutId: string }>;
+}) {
+  const { date, workoutId } = use(params);
+  const { data, loading: workoutLoading } = useQuery(GetWorkoutDocument, {
+    variables: { id: workoutId },
+    // It can have been changed elsewhere since the diary got it
+    fetchPolicy: "cache-and-network",
+  });
+  const workout = data?.user?.workout;
+  const { loading, dismissTo, user, locations, exercisesStats } =
+    useWorkoutFormProps(date);
 
   return (
-    <WorkoutForm
-      key={workout.id + workout.updatedAt.toString()}
-      date={date}
-      user={user}
-      workout={workout}
-      locations={locations}
-      exercisesStats={exercisesStats ?? undefined}
-      dismissTo={dismissTo}
-    />
+    <WorkoutModal dismissTo={dismissTo}>
+      {user && workout && locations ? (
+        <WorkoutForm
+          key={workout.id}
+          date={date}
+          user={user}
+          workout={workout}
+          locations={locations}
+          exercisesStats={exercisesStats}
+          dismissTo={dismissTo}
+        />
+      ) : loading || workoutLoading ? (
+        "Loading..."
+      ) : null}
+    </WorkoutModal>
   );
 }

@@ -20,7 +20,7 @@ export function NextSets({
   showDetails = true,
   showDueDate = false,
 }: {
-  user?: IUser;
+  user?: Pick<IUser, "timeZone">;
   nextSets: GQGoalSet[];
   onAddExerciseAction?: (goalSet: GQGoalSet) => void;
   onSnoozeGoalSetAction?: (goalSet: GQGoalSet, until: Date) => void;
