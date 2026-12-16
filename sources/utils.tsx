@@ -177,11 +177,9 @@ const dateInputProps = (
     type: "datetime-local",
     value: date ? format(date, "yyyy-MM-dd'T'HH:mm") : "",
     onChange: (event: ChangeEvent<HTMLInputElement>) =>
-      setValue(
-        name,
-        event.target.value ? new Date(event.target.value) : null,
-        { shouldDirty: true },
-      ),
+      setValue(name, event.target.value ? new Date(event.target.value) : null, {
+        shouldDirty: true,
+      }),
   };
 };
 
@@ -411,6 +409,8 @@ export const dataSources = {
           calendarId: z.string(),
           token: z.string(),
           version: z.number(),
+          /** Whether events can be added to it */
+          isWritable: z.boolean().optional(),
         })
         .nullable()
         .default(null),

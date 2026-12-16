@@ -90,7 +90,7 @@ export function DiaryAgendaDayDayAllDayEvents({
             userTimeZone={timeZone}
             onClick={() => router.push(`/diary/entries/Event:${event.id}`)}
             className={
-              "relative z-5 cursor-pointer self-end rounded-tl rounded-tr px-0.5 pr-2 text-sm " +
+              "relative z-5 cursor-pointer self-end overflow-hidden rounded-tl rounded-tr px-0.5 pr-2 text-sm " +
               (isSelectedDay
                 ? "bg-white/90"
                 : (dayRange.start < now && allCompleted) || dayRange.end < now

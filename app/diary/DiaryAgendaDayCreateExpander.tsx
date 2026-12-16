@@ -13,7 +13,7 @@ export function DiaryAgendaDayCreateExpander({
   return (
     <div
       className={
-        "relative flex items-center gap-1 " +
+        "relative flex items-center gap-1 whitespace-nowrap " +
         (isActive ? "rounded-b-none" : "cursor-pointer")
       }
     >

@@ -85,6 +85,7 @@ import {
 } from "./models/workout.server";
 import {
   canEditGoogleCalendars,
+  createEvent,
   deleteEvent,
   respondToEvent,
   updateEvent,
@@ -1131,6 +1132,15 @@ export const resolvers: GQResolvers<
 
       return args.id;
     },
+    createEvent: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return createEvent(user, {
+        ...args.input,
+        data: omitNull(args.input.data),
+      });
+    },
     updateEvent: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
@@ -2149,6 +2159,7 @@ export const typeDefs = gql`
     updateTodo(input: UpdateTodoInput!): UpdateTodoPayload
     deleteTodo(id: String!): String
 
+    createEvent(input: CreateEventInput!): String
     updateEvent(input: UpdateEventInput!): UpdateEventPayload
     deleteEvent(input: DeleteEventInput!): String
     respondToEvent(input: RespondToEventInput!): UpdateEventPayload
@@ -2200,6 +2211,13 @@ export const typeDefs = gql`
     "It and those after it"
     FOLLOWING
     ALL
+  }
+  input CreateEventInput {
+    "The calendar to make it in"
+    dataSourceId: ID!
+    "How it repeats, like FREQ=WEEKLY;INTERVAL=2"
+    recurrence: String
+    data: EventInput!
   }
   input UpdateEventInput {
     id: ID!

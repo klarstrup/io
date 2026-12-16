@@ -35,7 +35,7 @@ interface EventTimes {
   timeZone: string;
 }
 
-/** What to change of an event */
+/** What to change of an event, or to make one of */
 interface EventData extends Partial<EventTimes> {
   summary?: string;
   location?: string;
@@ -386,6 +386,40 @@ function getSeries(
     isFollowing:
       scope === GQEventScope.Following && occurrenceStart > series._io_start!,
   };
+}
+
+/** Makes an event in one of the user's calendars, and returns its id */
+export async function createEvent(
+  user: IUser,
+  input: {
+    dataSourceId: string;
+    /** A rule as in iCal, like FREQ=WEEKLY;INTERVAL=2 */
+    recurrence?: string | null;
+    data: EventData;
+  },
+) {
+  const { dataSourceId, recurrence, data } = input;
+  const times = getTimes(user, data);
+  const googleTimes = times && toGoogleCalendarTimes(times);
+  if (!googleTimes) throw new GraphQLError("It has to end after it starts");
+
+  const event = await changeGoogleCalendar(user, dataSourceId, null, {
+    method: "POST",
+    body: {
+      ...toGoogleCalendarFields(data),
+      ...googleTimes,
+      ...(recurrence && { recurrence: [`RRULE:${recurrence}`] }),
+    },
+  });
+  await storeGoogleCalendarEvents([event], {
+    _io_userId: user.id,
+    _io_userDataSourceId: dataSourceId,
+    // Until the sync has the calendar's own
+    _io_timeZone: times.timeZone,
+    _io_isWritable: true,
+  });
+  refreshAfterChange(user);
+  return event.id;
 }
 
 /** Changes an event, or which occurrences are asked of one that repeats */

@@ -1,9 +1,10 @@
 "use client";
-import { addSeconds, max } from "date-fns";
+import { addSeconds, max, roundToNearestMinutes } from "date-fns";
 import Link from "next/link";
 import { useMemo } from "react";
 import { twMerge } from "tailwind-merge";
 import { dateMidpoint, dateToString, type cotemporality } from "../../utils";
+import { DiaryAgendaDayCreateEvent } from "./DiaryAgendaDayCreateEvent";
 import { DiaryAgendaDayCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
 import { NowDividerEntry } from "./diaryUtils";
@@ -67,14 +68,12 @@ export function DiaryAgendaDayNow({
       >
         <span className="text-xs">➕</span> Workout
       </Link>
-      <span
-        hidden
-        className={
-          "cursor-not-allowed rounded-md bg-gray-300 px-1 py-0.5 pr-1.5 text-sm font-semibold text-black/25 shadow-md shadow-black/30"
-        }
-      >
-        <span className="text-xs">➕</span> Event
-      </span>
+      <DiaryAgendaDayCreateEvent
+        start={roundToNearestMinutes(now, {
+          nearestTo: 30,
+          roundingMethod: "ceil",
+        })}
+      />
       <span>
         {now.toLocaleTimeString("en-DK", {
           hour: "numeric",

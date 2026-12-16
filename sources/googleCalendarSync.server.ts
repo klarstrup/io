@@ -93,6 +93,7 @@ export function syncGoogleCalendars(
                 calendarId,
                 token: syncToken,
                 version: SYNC_VERSION,
+                isWritable,
               },
             },
           },

@@ -27,6 +27,14 @@ export type CompleteTodoScheduleInput = {
   todoScheduleId: string | number;
 };
 
+export type CreateEventInput = {
+  data: EventInput;
+  /** The calendar to make it in */
+  dataSourceId: string | number;
+  /** How it repeats, like FREQ=WEEKLY;INTERVAL=2 */
+  recurrence?: string | null | undefined;
+};
+
 export type CreateTodoInput = {
   data: TodoInput;
   /** The id it gets, for it to be changed before it's been created */
@@ -346,6 +354,13 @@ export type DeleteTodoMutationVariables = Exact<{
 
 export type DeleteTodoMutation = { deleteTodo: string | null };
 
+export type CreateEventMutationVariables = Exact<{
+  input: CreateEventInput;
+}>;
+
+
+export type CreateEventMutation = { createEvent: string | null };
+
 export type UpdateEventMutationVariables = Exact<{
   input: UpdateEventInput;
 }>;
@@ -464,6 +479,7 @@ export const DiaryWeatherDocument = {"kind":"Document","definitions":[{"kind":"O
 export const UserSleepScheduleDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"UserSleepSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"sleepSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"bedtimes"}},{"kind":"Field","name":{"kind":"Name","value":"sleepMinutes"}},{"kind":"Field","name":{"kind":"Name","value":"getReadyMinutes"}}]}}]}}]}}]} as unknown as DocumentNode<UserSleepScheduleQuery, UserSleepScheduleQueryVariables>;
 export const UpdateTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateTodoInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"todo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"todoScheduleId"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]} as unknown as DocumentNode<UpdateTodoMutation, UpdateTodoMutationVariables>;
 export const DeleteTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"DeleteTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"deleteTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}]}}]} as unknown as DocumentNode<DeleteTodoMutation, DeleteTodoMutationVariables>;
+export const CreateEventDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"CreateEvent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"CreateEventInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"createEvent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}]}]}}]} as unknown as DocumentNode<CreateEventMutation, CreateEventMutationVariables>;
 export const UpdateEventDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateEvent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateEventInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateEvent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"event"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"datetype"}},{"kind":"Field","name":{"kind":"Name","value":"location"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"transparency"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"dataSourceIds"}},{"kind":"Field","name":{"kind":"Name","value":"seriesId"}},{"kind":"Field","name":{"kind":"Name","value":"guests"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"response"}},{"kind":"Field","name":{"kind":"Name","value":"isSelf"}}]}},{"kind":"Field","name":{"kind":"Name","value":"isOrganizer"}},{"kind":"Field","name":{"kind":"Name","value":"version"}},{"kind":"Field","name":{"kind":"Name","value":"response"}}]}}]}}]}}]} as unknown as DocumentNode<UpdateEventMutation, UpdateEventMutationVariables>;
 export const DeleteEventDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"DeleteEvent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"DeleteEventInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"deleteEvent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}]}]}}]} as unknown as DocumentNode<DeleteEventMutation, DeleteEventMutationVariables>;
 export const UserTodoSchedulesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"UserTodoSchedules"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"todoSchedules"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"frequency"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"years"}},{"kind":"Field","name":{"kind":"Name","value":"months"}},{"kind":"Field","name":{"kind":"Name","value":"weeks"}},{"kind":"Field","name":{"kind":"Name","value":"days"}},{"kind":"Field","name":{"kind":"Name","value":"hours"}},{"kind":"Field","name":{"kind":"Name","value":"minutes"}},{"kind":"Field","name":{"kind":"Name","value":"seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"snoozedUntil"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]} as unknown as DocumentNode<UserTodoSchedulesQuery, UserTodoSchedulesQueryVariables>;
@@ -536,6 +552,14 @@ export type GQCompleteTodoSchedulePayload = {
   /** When it's next due, unless it's turned off */
   goalTodo?: Maybe<GQGoalTodo>;
   todo: GQTodo;
+};
+
+export type GQCreateEventInput = {
+  data: GQEventInput;
+  /** The calendar to make it in */
+  dataSourceId: Scalars['ID']['input'];
+  /** How it repeats, like FREQ=WEEKLY;INTERVAL=2 */
+  recurrence?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type GQCreateTodoInput = {
@@ -828,6 +852,7 @@ export type GQMeal = GQJournalEntry & {
 export type GQMutation = {
   __typename: 'Mutation';
   completeTodoSchedule?: Maybe<GQCompleteTodoSchedulePayload>;
+  createEvent?: Maybe<Scalars['String']['output']>;
   createTodo?: Maybe<GQCreateTodoPayload>;
   createWorkout?: Maybe<GQUpdateWorkoutPayload>;
   deleteEvent?: Maybe<Scalars['String']['output']>;
@@ -847,6 +872,11 @@ export type GQMutation = {
 
 export type GQMutationCompleteTodoScheduleArgs = {
   input: GQCompleteTodoScheduleInput;
+};
+
+
+export type GQMutationCreateEventArgs = {
+  input: GQCreateEventInput;
 };
 
 
@@ -1490,6 +1520,7 @@ export type GQResolversTypes = {
   CaloriesUnit: ResolverTypeWrapper<GQCaloriesUnit>;
   CompleteTodoScheduleInput: GQCompleteTodoScheduleInput;
   CompleteTodoSchedulePayload: ResolverTypeWrapper<GQCompleteTodoSchedulePayload>;
+  CreateEventInput: GQCreateEventInput;
   CreateTodoInput: GQCreateTodoInput;
   CreateTodoPayload: ResolverTypeWrapper<GQCreateTodoPayload>;
   CreateWorkoutDataExercisesInput: GQCreateWorkoutDataExercisesInput;
@@ -1586,6 +1617,7 @@ export type GQResolversParentTypes = {
   CaloriesUnit: GQCaloriesUnit;
   CompleteTodoScheduleInput: GQCompleteTodoScheduleInput;
   CompleteTodoSchedulePayload: GQCompleteTodoSchedulePayload;
+  CreateEventInput: GQCreateEventInput;
   CreateTodoInput: GQCreateTodoInput;
   CreateTodoPayload: GQCreateTodoPayload;
   CreateWorkoutDataExercisesInput: GQCreateWorkoutDataExercisesInput;
@@ -1906,6 +1938,7 @@ export type GQMealResolvers<ContextType = any, ParentType extends GQResolversPar
 
 export type GQMutationResolvers<ContextType = any, ParentType extends GQResolversParentTypes['Mutation'] = GQResolversParentTypes['Mutation']> = {
   completeTodoSchedule?: Resolver<Maybe<GQResolversTypes['CompleteTodoSchedulePayload']>, ParentType, ContextType, RequireFields<GQMutationCompleteTodoScheduleArgs, 'input'>>;
+  createEvent?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType, RequireFields<GQMutationCreateEventArgs, 'input'>>;
   createTodo?: Resolver<Maybe<GQResolversTypes['CreateTodoPayload']>, ParentType, ContextType, RequireFields<GQMutationCreateTodoArgs, 'input'>>;
   createWorkout?: Resolver<Maybe<GQResolversTypes['UpdateWorkoutPayload']>, ParentType, ContextType, RequireFields<GQMutationCreateWorkoutArgs, 'input'>>;
   deleteEvent?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType, RequireFields<GQMutationDeleteEventArgs, 'input'>>;

@@ -6,6 +6,7 @@ import {
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import {
+  addHours,
   differenceInMinutes,
   intervalToDuration,
   roundToNearestMinutes,
@@ -390,6 +391,32 @@ function EventPopup({
   );
 }
 
+/** An event to make */
+function NewEventPopup({
+  start,
+  timeZone,
+}: {
+  start: Date;
+  timeZone: string | null | undefined;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Next.js keeps it for when it's opened again, which is for another one
+  const [key, setKey] = useState(0);
+  return (
+    <div ref={ref} className="w-full max-w-xl">
+      <EventForm
+        key={key}
+        event={{ start, end: addHours(start, 1), datetype: "date-time" }}
+        timeZone={timeZone}
+        onDone={() => {
+          ref.current?.closest("dialog")?.close();
+          setKey(key + 1);
+        }}
+      />
+    </div>
+  );
+}
+
 export default function JournalEntryModal({
   params,
 }: {
@@ -404,6 +431,18 @@ export default function JournalEntryModal({
     // An event can have been changed since it was last opened
     fetchPolicy: "cache-and-network",
   });
+
+  if (entityType === "NewEvent") {
+    if (!data?.user) return <div>Loading...</div>;
+    return data.user.canEditCalendars ? (
+      <NewEventPopup
+        start={new Date(Number(entityId))}
+        timeZone={data.user.timeZone}
+      />
+    ) : (
+      <AllowCalendarEditing />
+    );
+  }
 
   if (entityType === "Todo") {
     return (

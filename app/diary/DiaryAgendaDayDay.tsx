@@ -10,6 +10,7 @@ import {
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
 import { DiaryAgendaDayCreateExpander } from "./DiaryAgendaDayCreateExpander";
+import { DiaryAgendaDayCreateEvent } from "./DiaryAgendaDayCreateEvent";
 import { DiaryAgendaDayCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayDayAllDayEvents } from "./DiaryAgendaDayDayAllDayEvents";
 import DiaryAgendaDayDayBacklog from "./DiaryAgendaDayDayBacklog";
@@ -116,14 +117,7 @@ function DiaryAgendaDayDayImpl({
                 </Link>
               </>
             ) : null}
-            <span
-              hidden
-              className={
-                "cursor-not-allowed rounded-md bg-gray-300 px-1 py-0.5 pr-1.5 text-sm font-semibold text-black/25 shadow-md shadow-black/30"
-              }
-            >
-              <span className="text-xs">➕</span> Event
-            </span>
+            <DiaryAgendaDayCreateEvent start={new Date(`${dayName}T12:00`)} />
           </DiaryAgendaDayCreateExpander>
         )}
         <div className="w-2" />

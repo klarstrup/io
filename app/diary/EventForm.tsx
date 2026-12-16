@@ -9,6 +9,7 @@ import { type ChangeEvent, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
+  CreateEventDocument,
   DeleteEventDocument,
   type EventScope,
   type GQEventInput,
@@ -19,12 +20,16 @@ import {
 } from "../../graphql.generated/graphql";
 import { authClient } from "../../lib/auth-client";
 import { DEFAULT_TIMEZONE, isUTCMidnight } from "../../utils";
+import { useWritableCalendars } from "./DiaryAgendaDayCreateEvent";
 import { REFRESH_DIARY_EVENT } from "./diaryUtils";
 import { fromMarkdown, toMarkdown } from "./EventDescription";
 import { useRepeatingEventDialog } from "./RepeatingEventDialog";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
+  mutation CreateEvent($input: CreateEventInput!) {
+    createEvent(input: $input)
+  }
   mutation UpdateEvent($input: UpdateEventInput!) {
     updateEvent(input: $input) {
       event {
@@ -60,6 +65,10 @@ export type PopupEvent = Extract<
   NonNullable<NonNullable<JournalEntryQuery["user"]>["journalEntry"]>,
   { __typename: "Event" }
 >;
+
+/** Without an id for one to be made */
+type FormEvent = Pick<PopupEvent, "start" | "end" | "datetype"> &
+  Partial<PopupEvent>;
 
 const primaryButtonClassName =
   "cursor-pointer rounded-xl bg-blue-500/80 px-3 py-1 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
@@ -160,6 +169,9 @@ interface EventFormValues {
   location: string;
   description: string;
   isFree: boolean;
+  /** These two only for a new one */
+  dataSourceId: string;
+  recurrence: string;
 }
 
 // Times as they're read off a clock, whichever one, for counting with
@@ -183,9 +195,9 @@ const toTimes = (values: EventFormValues) =>
       };
 
 const toFormValues = (
-  event: PopupEvent,
+  event: FormEvent,
   userTimeZone: string | null | undefined,
-): EventFormValues => {
+) => {
   const isAllDay = event.datetype === "date";
   const timeZone = getEventTimeZone(event, userTimeZone);
   const start = new TZDate(event.start, timeZone);
@@ -207,13 +219,13 @@ const toFormValues = (
   };
 };
 
-/** Changes an event, and asks which of them for one that repeats */
+/** Makes an event or changes one, and asks which of them if it repeats */
 export function EventForm({
   event,
   timeZone: userTimeZone,
   onDone,
 }: {
-  event: PopupEvent;
+  event: FormEvent;
   timeZone: string | null | undefined;
   /** Saved or deleted, or cancelled */
   onDone: (result: "changed" | "cancelled") => void;
@@ -222,6 +234,8 @@ export function EventForm({
   const locations = useQuery(UserLocationsDocumentDocument).data?.user
     ?.locations;
   const datalistId = useId();
+  const calendars = useWritableCalendars();
+  const [createEvent] = useMutation(CreateEventDocument);
   const [updateEvent] = useMutation(UpdateEventDocument);
   const [deleteEvent] = useMutation(DeleteEventDocument);
   const { clearError, showError, errorElement } = useEventError();
@@ -229,7 +243,11 @@ export function EventForm({
     canSplit: Boolean(event.isOrganizer),
   });
 
-  const initialValues = toFormValues(event, userTimeZone);
+  const initialValues: EventFormValues = {
+    ...toFormValues(event, userTimeZone),
+    dataSourceId: calendars[0]?.id ?? "",
+    recurrence: "",
+  };
   const {
     formState: { isSubmitting },
     getValues,
@@ -277,10 +295,23 @@ export function EventForm({
     if (values.isFree !== initialValues.isFree) {
       data.transparency = values.isFree ? "TRANSPARENT" : "OPAQUE";
     }
-    if (times.start !== before.start || times.end !== before.end) {
+    if (!event.id || times.start !== before.start || times.end !== before.end) {
       Object.assign(data, times, {
         timeZone: userTimeZone || DEFAULT_TIMEZONE,
       });
+    }
+
+    if (!event.id) {
+      const { dataSourceId, recurrence } = values;
+      try {
+        await createEvent({
+          variables: { input: { dataSourceId, recurrence, data } },
+        });
+        finish(recurrence ? "ALL" : "ONE");
+      } catch (error) {
+        await showError(error);
+      }
+      return;
     }
 
     if (!Object.keys(data).length) {
@@ -323,7 +354,7 @@ export function EventForm({
       : confirm(`Delete "${event.summary ?? ""}"?${guestsNote}`)
         ? "ONE"
         : null;
-    if (!scope) return;
+    if (!scope || !event.id) return;
     clearError();
     try {
       await deleteEvent({
@@ -372,6 +403,7 @@ export function EventForm({
         aria-label="Title"
         placeholder="Title"
         required
+        autoFocus={!event.id}
         autoComplete="off"
         {...register("summary")}
         className={`${inputClassName} pr-8 text-xl font-semibold`}
@@ -444,6 +476,31 @@ export function EventForm({
       <label className="flex gap-1">
         <input type="checkbox" {...register("isFree")} /> Leaves me free
       </label>
+      {event.id ? null : (
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          <label className="flex gap-1">
+            Repeats
+            <select {...register("recurrence")} className={inputClassName}>
+              <option value="">never</option>
+              <option value="FREQ=DAILY">daily</option>
+              <option value="FREQ=WEEKLY">weekly</option>
+              <option value="FREQ=WEEKLY;INTERVAL=2">every two weeks</option>
+              <option value="FREQ=MONTHLY">monthly</option>
+              <option value="FREQ=YEARLY">yearly</option>
+            </select>
+          </label>
+          <label className="flex min-w-0 gap-1">
+            Calendar
+            <select {...register("dataSourceId")} className={inputClassName}>
+              {calendars.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       {errorElement}
       <div className="flex flex-wrap items-center gap-2">
         <button
