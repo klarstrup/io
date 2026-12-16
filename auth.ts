@@ -12,6 +12,8 @@ export const auth = betterAuth({
     client: mongoClient,
     usePlural: true,
   }),
+  // The session and its user in one trip to the database, rather than two
+  advanced: { database: { joins: true } },
   user: {
     additionalFields: {
       dataSources: { type: "string[]", input: false },
