@@ -89,7 +89,7 @@ gql`
           id
           start
           end
-          # All that the diary has of them, which shares the trip in the cache
+          # As the diary has them, which shares the trip in the cache
           legs {
             start
             end
@@ -111,7 +111,6 @@ gql`
           summary
           start
           end
-          due
           datetype
           location
           url

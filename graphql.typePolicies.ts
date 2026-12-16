@@ -1,6 +1,7 @@
 import type {
   ApolloClient,
   FieldFunctionOptions,
+  Reference,
   TypePolicies,
 } from "@apollo/client";
 import { addHours, isDate, max, min } from "date-fns";
@@ -125,6 +126,21 @@ export const typePolicies: TypePolicies = {
   },
   User: {
     fields: {
+      // For the diary's entries to open from what it has of them already
+      journalEntry: {
+        read: (
+          existing: Reference | null | undefined,
+          { args, toReference },
+        ) => {
+          if (existing !== undefined) return existing;
+          // One that's still to be made
+          if (args?.type === "NewEvent") return null;
+          return toReference({
+            __typename: args?.type as string,
+            id: args?.id as string,
+          });
+        },
+      },
       journalEntries: {
         keyArgs: ["on", "type"],
         merge(

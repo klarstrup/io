@@ -1,7 +1,11 @@
 import { ApolloClient, ApolloLink, InMemoryCache } from "@apollo/client";
 import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import { Observable } from "rxjs";
-import { UserJournalEntriesDocument } from "../graphql.generated/graphql";
+import {
+  JournalEntryDocument,
+  UserJournalEntriesDocument,
+  UserLocationsDocumentDocument,
+} from "../graphql.generated/graphql";
 import {
   defaultOptions,
   possibleTypes,
@@ -23,6 +27,13 @@ const makeEvents = () =>
       location: null,
       url: null,
       transparency: null,
+      description: null,
+      dataSourceIds: [],
+      seriesId: null,
+      guests: [],
+      isOrganizer: false,
+      version: null,
+      response: null,
     };
   });
 
@@ -213,6 +224,44 @@ const cachedEntryIds = (client: ReturnType<typeof makeClient>) =>
 describe("journalEntries cache", () => {
   afterEach(() => {
     setSystemTime();
+  });
+
+  it("has all of an entry that the diary has for its popup", async () => {
+    const client = makeClient(makeEvents());
+    await client.query({
+      query: UserJournalEntriesDocument,
+      variables: openingDays,
+    });
+    client.writeQuery({
+      query: UserLocationsDocumentDocument,
+      data: {
+        user: {
+          __typename: "User",
+          id: "user",
+          timeZone: "Europe/Copenhagen",
+          canEditCalendars: true,
+          locations: [],
+        },
+      },
+    });
+    const toQuery = (id: string, type = "Event") => ({
+      query: JournalEntryDocument,
+      variables: { type, id },
+    });
+    const getUser = (id: string, type?: string) =>
+      client.readQuery(toQuery(id, type))?.user;
+
+    const user = getUser("event-12-9");
+    expect(user?.journalEntry).toMatchObject({ summary: "Event on 12-9" });
+    expect(getUser("event-12-30")).toBeUndefined();
+    expect(getUser("1797458400000", "NewEvent")?.journalEntry).toBeNull();
+
+    // That it's gone goes before what the diary still has of it
+    client.writeQuery({
+      ...toQuery("event-12-9"),
+      data: { user: { ...user!, journalEntry: null } },
+    });
+    expect(getUser("event-12-9")?.journalEntry).toBeNull();
   });
 
   it("keeps the days loaded while scrolling when a scrape refetches the diary", async () => {

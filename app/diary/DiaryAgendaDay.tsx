@@ -113,6 +113,9 @@ export const UserLocationsDocument = graphql(`
   query UserLocationsDocument {
     user {
       id
+      # For the popups
+      timeZone
+      canEditCalendars
       locations {
         id
         createdAt
@@ -333,6 +336,18 @@ export const UserJournalEntriesDocument = graphql(`
             location
             url
             transparency
+            # All that the popup has of them, for it to open from the cache
+            description
+            dataSourceIds
+            seriesId
+            guests {
+              name
+              response
+              isSelf
+            }
+            isOrganizer
+            version
+            response
           }
           ... on Workout {
             id
