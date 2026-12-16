@@ -10,7 +10,7 @@ import {
   intervalToDuration,
   roundToNearestMinutes,
 } from "date-fns";
-import { Fragment } from "react";
+import { Fragment, use } from "react";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
 import { JournalEntryDocument } from "../../graphql.generated/graphql";
@@ -247,8 +247,14 @@ function EntryPopup({
   );
 }
 
-export default function JournalEntryModal({ entryId }: { entryId: string }) {
-  const [entityType, entityId] = entryId.split(":");
+export default function JournalEntryModal({
+  params,
+}: {
+  params: Promise<{ entryId: string[] }>;
+}) {
+  const [entityType, entityId] = decodeURIComponent(
+    use(params).entryId.join("/"),
+  ).split(":");
 
   const { data, loading } = useQuery(JournalEntryDocument, {
     variables: { type: entityType!, id: entityId! },

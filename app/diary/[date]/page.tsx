@@ -1,21 +1,30 @@
+import { Suspense } from "react";
 import { Modal } from "../../../components/Modal";
 import { dayStartHour } from "../../../utils";
 import { DiaryAgendaDay } from "../DiaryAgendaDay";
 import { TodoDragDropContainer } from "../TodoDroppable";
 
-export default async function DiaryDayModal(props: {
+interface Props {
   params: Promise<{ date: `${number}-${number}-${number}` }>;
-}) {
-  const { date } = await props.params;
+}
+
+export default function DiaryDayModal(props: Props) {
+  return (
+    <Modal dismissTo={`/diary`}>
+      <TodoDragDropContainer>
+        <Suspense>
+          <DiaryDay {...props} />
+        </Suspense>
+      </TodoDragDropContainer>
+    </Modal>
+  );
+}
+
+async function DiaryDay({ params }: Props) {
+  const { date } = await params;
 
   const dayStart = new Date(date);
   dayStart.setHours(dayStartHour);
 
-  return (
-    <Modal dismissTo={`/diary`}>
-      <TodoDragDropContainer>
-        <DiaryAgendaDay selectedDayStart={dayStart} />
-      </TodoDragDropContainer>
-    </Modal>
-  );
+  return <DiaryAgendaDay selectedDayStart={dayStart} />;
 }

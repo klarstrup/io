@@ -1,19 +1,30 @@
 import { TZDate } from "@date-fns/tz";
+import { Suspense } from "react";
 import { authUser } from "../../../../../auth";
-import { Modal } from "../../../../../components/Modal";
 import {
   dateToString,
   DEFAULT_TIMEZONE,
   startOfDayButItRespectsDayStartHour,
 } from "../../../../../utils";
+import { WorkoutModal } from "../WorkoutModal";
 import DiaryWorkout from "./DiaryWorkout";
 
-export default async function DiaryWorkoutModal(props: {
+interface Props {
   params: Promise<{
     date: `${number}-${number}-${number}`;
     workoutId: string;
   }>;
-}) {
+}
+
+export default function DiaryWorkoutModal(props: Props) {
+  return (
+    <Suspense fallback={<WorkoutModal>Loading...</WorkoutModal>}>
+      <ExistingWorkout {...props} />
+    </Suspense>
+  );
+}
+
+async function ExistingWorkout(props: Props) {
   const { date, workoutId } = await props.params;
   const user = await authUser();
 
@@ -26,16 +37,8 @@ export default async function DiaryWorkoutModal(props: {
   if (!user) return null;
 
   return (
-    <Modal dismissTo={dismissTo}>
-      <div className="h-screen max-w-3xl overflow-auto overscroll-contain rounded-xl bg-white p-2 shadow-xl shadow-black/50">
-        <DiaryWorkout date={date} workoutId={workoutId} user={user} />
-        <div className="opacity-0 select-none">
-          afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh
-          afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh
-          afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh afgaisdfuh
-          afgaisdfuh afgaisdfuh
-        </div>
-      </div>
-    </Modal>
+    <WorkoutModal dismissTo={dismissTo}>
+      <DiaryWorkout date={date} workoutId={workoutId} user={user} />
+    </WorkoutModal>
   );
 }
