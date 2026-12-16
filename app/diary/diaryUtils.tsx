@@ -70,7 +70,8 @@ export type JournalEntry =
 /**
  * Dispatched on window when the user asks for the diary to be refreshed, for
  * the days around today, which refetching its query doesn't do once it's been
- * open since before them
+ * open since before them. As a CustomEvent with "all" as its detail, for every
+ * day that's been loaded.
  */
 export const REFRESH_DIARY_EVENT = "io:refresh-diary";
 

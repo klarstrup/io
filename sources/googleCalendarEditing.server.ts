@@ -1,9 +1,11 @@
 import { TZDate } from "@date-fns/tz";
 import { waitUntil } from "@vercel/functions";
 import { addDays, format } from "date-fns";
+import { millisecondsInDay } from "date-fns/constants";
 import { GraphQLError } from "graphql";
 import { ObjectId } from "mongodb";
 import { ensureGoogleAuth } from "../auth";
+import { GQEventScope } from "../graphql.generated/graphql";
 import type { CalendarEvent } from "../models/event";
 import { getUserEvent } from "../models/event.server";
 import type { IUser } from "../models/user";
@@ -16,10 +18,13 @@ import {
   type GoogleCalendarEvent,
   GoogleCalendarEvents,
   type GoogleCalendarIoMeta,
+  parseRecurrence,
   storeGoogleCalendarEvents,
   type StoredGoogleCalendarEvent,
+  toICalTime,
 } from "./googleCalendar.server";
 import { syncGoogleCalendars } from "./googleCalendarSync.server";
+import { fromWallClock, getRepeatStarts, toWallClock } from "./ical";
 import { notifyUserDataChanged } from "./utils.server";
 
 /** What's picked in a form, like 2026-12-16T09:00, or 2026-12-16 for all day */
@@ -70,6 +75,112 @@ export const toGoogleCalendarTimes = ({ start, end, timeZone }: EventTimes) => {
   return null;
 };
 
+/**
+ * A repeating event's times and recurrence, for all of it to move along with
+ * one occurrence, or from that one on. Null if its rule can't say that.
+ */
+export function moveSeries(
+  series: StoredGoogleCalendarEvent,
+  occurrenceStart: Date,
+  times: EventTimes | null,
+  {
+    isFollowing = false,
+    cancelled = [],
+  }: {
+    isFollowing?: boolean;
+    /** Occurrences that would be back if they're not left out here */
+    cancelled?: Date[];
+  } = {},
+) {
+  const isAllDay = Boolean(series.start!.date);
+  if (times && isAllDay !== dayPattern.test(times.start)) return null;
+
+  const timeZone = (!isAllDay && series.start!.timeZone) || series._io_timeZone;
+  const toClock = (date: Date) => toWallClock(date, timeZone).getTime();
+  const toPicked = (time: string) =>
+    toClock(toZonedDate(time, isAllDay ? timeZone : times!.timeZone));
+  const oldStart = toClock(occurrenceStart);
+  const shift = times ? toPicked(times.start) - oldStart : 0;
+  const length = times
+    ? toPicked(times.end) -
+      toPicked(times.start) +
+      (isAllDay ? millisecondsInDay : 0)
+    : // Stored a millisecond before it ends
+      toClock(series._io_end!) + 1 - toClock(series._io_start!);
+  const start = (isFollowing ? oldStart : toClock(series._io_start!)) + shift;
+
+  const { rrule, exdate } = parseRecurrence(series);
+  let rule = series.recurrence!.find((line) => line.startsWith("RRULE"))!;
+  const toRuleTime = (clock: number) =>
+    isAllDay
+      ? toICalTime(new Date(clock)).slice(0, 8)
+      : toICalTime(fromWallClock(new Date(clock), timeZone));
+  if (shift && rrule?.options.until) {
+    rule = rule.replace(
+      /(?<=UNTIL=)\w+/,
+      toRuleTime(rrule.options.until.getTime() + shift),
+    );
+  }
+  if (isFollowing) {
+    const first = { start: series._io_start!, end: series._io_start! };
+    rule = rule.replace(/(?<=COUNT=)\d+/, (count) => {
+      // Leaves out the first but not this one, so it's as many as before it
+      const repeatStarts = getRepeatStarts(
+        { ...first, rrule: rrule! },
+        { ...first, end: occurrenceStart },
+      );
+      return `${Number(count) - repeatStarts.length}`;
+    });
+  }
+  const isOtherDay =
+    Math.floor(oldStart / millisecondsInDay) !==
+    Math.floor((oldStart + shift) / millisecondsInDay);
+  if (isOtherDay) {
+    // Goes by the day it starts on without
+    rule = rule.replace(/;BYDAY=[A-Z]{2}(?=;|$)/, "");
+    if (/[:;]BY/.test(rule)) return null;
+  }
+
+  const toTime = (clock: number) => {
+    const time = new Date(clock).toISOString();
+    return isAllDay
+      ? { date: time.slice(0, 10) }
+      : { dateTime: time.slice(0, 19), timeZone };
+  };
+  return {
+    start: toTime(start),
+    end: toTime(start + length),
+    recurrence: [
+      rule,
+      ...[...exdate, ...cancelled].map(
+        (date) =>
+          `EXDATE${isAllDay ? ";VALUE=DATE" : ""}:${toRuleTime(toClock(date) + shift)}`,
+      ),
+    ],
+  };
+}
+
+/** What has a repeating event end before one of its occurrences */
+export const endSeries = (
+  series: StoredGoogleCalendarEvent,
+  occurrenceStart: Date,
+) => {
+  const until = series.start!.date
+    ? format(
+        addDays(new TZDate(occurrenceStart, series._io_timeZone), -1),
+        "yyyyMMdd",
+      )
+    : toICalTime(new Date(occurrenceStart.getTime() - 1000));
+  return {
+    ...pick(series, "start", "end"),
+    recurrence: series.recurrence!.map((line) =>
+      line.startsWith("RRULE")
+        ? `${line.replace(/;(COUNT|UNTIL)=[^;]*/g, "")};UNTIL=${until}`
+        : line,
+    ),
+  };
+};
+
 /** What the popup has something to say about, by these codes */
 const eventChangedError = () =>
   new GraphQLError("It was changed in Google Calendar in the meantime", {
@@ -100,7 +211,8 @@ export const canEditGoogleCalendars = async (userId: string) => {
 async function changeGoogleCalendar(
   user: IUser,
   dataSourceId: string,
-  eventId: string,
+  /** None to add one */
+  eventId: string | null,
   change: NonNullable<Parameters<typeof fetchGoogleCalendar>[3]>,
   { isTellingGuests = false } = {},
 ) {
@@ -114,8 +226,12 @@ async function changeGoogleCalendar(
   try {
     return await fetchGoogleCalendar<GoogleCalendarEvent>(
       token!,
-      `calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
-      { sendUpdates: isTellingGuests ? "all" : "none" },
+      `calendars/${encodeURIComponent(calendarId)}/events${eventId ? `/${encodeURIComponent(eventId)}` : ""}`,
+      {
+        sendUpdates: isTellingGuests ? "all" : "none",
+        // It'd go without its video call
+        ...(!eventId && { conferenceDataVersion: "1" }),
+      },
       change,
     );
   } catch (error) {
@@ -243,65 +359,177 @@ const findEtag = (
       id === eventId && _io_userDataSourceId === dataSourceId,
   )?.etag;
 
-/** Changes an event, or the one occurrence of one that repeats */
+/** The series to change for more than the one occurrence, if that's asked */
+function getSeries(
+  {
+    event,
+    editableIn,
+    storedEvents,
+  }: Awaited<ReturnType<typeof getEditableEvent>>,
+  scope: GQEventScope | null | undefined,
+) {
+  if (!scope || scope === GQEventScope.One) return null;
+  const findStored = (id: string | null) =>
+    storedEvents.find(
+      (stored) =>
+        stored.id === id && stored._io_userDataSourceId === editableIn,
+    );
+  const series = findStored(event.seriesId);
+  if (!series) throw new GraphQLError("The rest of them aren't in io");
+  // By the rule, for one that was moved from there
+  const occurrenceStart =
+    findStored(event.id)?._io_originalStart ?? event.start;
+  return {
+    series,
+    occurrenceStart,
+    isFollowing:
+      scope === GQEventScope.Following && occurrenceStart > series._io_start!,
+  };
+}
+
+/** Changes an event, or which occurrences are asked of one that repeats */
 export async function updateEvent(
   user: IUser,
   input: {
     id: string;
     /** The event's when it was changed */
     version: string;
+    scope?: GQEventScope | null;
     isTellingGuests?: boolean | null;
     data: EventData;
   },
 ) {
   const { id, version, data } = input;
-  const { editableIn, storedEvents } = await getEditableEvent(
-    user,
-    id,
-    version,
-  );
+  const editable = await getEditableEvent(user, id, version);
+  const { editableIn, storedEvents } = editable;
 
   const times = getTimes(user, data);
   const googleTimes = times && toGoogleCalendarTimes(times);
   if (times && !googleTimes)
     throw new GraphQLError("It has to end after it starts");
 
-  const changedEvent = await changeGoogleCalendar(
-    user,
-    editableIn,
-    id,
-    {
+  const fields = toGoogleCalendarFields(data);
+  const change = (
+    eventId: string | null,
+    change: Parameters<typeof changeGoogleCalendar>[3],
+  ) =>
+    changeGoogleCalendar(user, editableIn, eventId, change, {
+      isTellingGuests: Boolean(input.isTellingGuests),
+    });
+
+  const target = getSeries(editable, input.scope);
+  if (!target) {
+    const changedEvent = await change(id, {
       method: "PATCH",
-      body: { ...toGoogleCalendarFields(data), ...googleTimes },
+      body: { ...fields, ...googleTimes },
       // Only Google has that of an occurrence that's like the rest
       etag: findEtag(storedEvents, id, editableIn),
-    },
-    { isTellingGuests: Boolean(input.isTellingGuests) },
-  );
-  await storeChange(changedEvent, editableIn, storedEvents);
-  refreshAfterChange(user);
+    });
+    await storeChange(changedEvent, editableIn, storedEvents);
+    refreshAfterChange(user);
+    return getUserEvent(user, id);
+  }
 
+  const { series, occurrenceStart, isFollowing } = target;
+  let newTimes: ReturnType<typeof moveSeries> | undefined;
+  if (times || isFollowing) {
+    const cancelled = await GoogleCalendarEvents.find({
+      _io_userDataSourceId: editableIn,
+      recurringEventId: series.id,
+      status: "cancelled",
+    }).toArray();
+    newTimes = moveSeries(series, occurrenceStart, times, {
+      isFollowing,
+      cancelled: cancelled.map((event) => event._io_originalStart!),
+    });
+    if (!newTimes) {
+      throw new GraphQLError("Only a single event can be moved like that");
+    }
+  }
+
+  // Google can only end a series, for those after to go on in a new one
+  const newSeries =
+    isFollowing &&
+    (await change(null, {
+      method: "POST",
+      body: {
+        ...Object.fromEntries(
+          Object.entries(series).filter(
+            ([key]) => !/^(_.*|id|iCalUID|etag|sequence)$/.test(key),
+          ),
+        ),
+        ...fields,
+        ...newTimes,
+      },
+    }));
+  try {
+    const changedSeries = await change(series.id, {
+      method: "PATCH",
+      body: isFollowing
+        ? endSeries(series, occurrenceStart)
+        : { ...fields, ...newTimes },
+      etag: series.etag,
+    });
+    await storeChange(changedSeries, editableIn, storedEvents);
+  } catch (error) {
+    if (newSeries) {
+      await change(newSeries.id, { method: "DELETE" }).catch(console.error);
+      refreshAfterChange(user);
+    }
+    throw error;
+  }
+  // For what it makes of the occurrences
+  await Array.fromAsync(syncGoogleCalendars(user)).catch(console.error);
+  refreshAfterChange(user);
+  // Not there if it's at another time now, or in the new one
   return getUserEvent(user, id);
 }
 
-/** Deletes an event, or the one occurrence of one that repeats */
+/** Deletes an event, or which occurrences are asked of one that repeats */
 export async function deleteEvent(
   user: IUser,
   input: {
     id: string;
     version: string;
+    scope?: GQEventScope | null;
     isTellingGuests?: boolean | null;
   },
 ) {
   const { id, version } = input;
-  const { event, editableIn, storedEvents } = await getEditableEvent(
-    user,
-    id,
-    version,
-  );
+  const editable = await getEditableEvent(user, id, version);
+  const { event, editableIn, storedEvents } = editable;
   if (!event.isOrganizer) {
     throw new GraphQLError("Only who it's by can delete it");
   }
+
+  const target = getSeries(editable, input.scope);
+  if (target) {
+    const { series, occurrenceStart, isFollowing } = target;
+    const changedSeries = await changeGoogleCalendar(
+      user,
+      editableIn,
+      series.id,
+      {
+        ...(isFollowing
+          ? { method: "PATCH", body: endSeries(series, occurrenceStart) }
+          : { method: "DELETE" }),
+        etag: series.etag,
+      },
+      { isTellingGuests: Boolean(input.isTellingGuests) },
+    );
+    if (isFollowing) {
+      await storeChange(changedSeries, editableIn, storedEvents);
+    } else {
+      await GoogleCalendarEvents.deleteMany({
+        _io_userId: user.id,
+        $or: [{ id: series.id }, { recurringEventId: series.id }],
+      });
+    }
+    await Array.fromAsync(syncGoogleCalendars(user)).catch(console.error);
+    refreshAfterChange(user);
+    return;
+  }
+
   await changeGoogleCalendar(
     user,
     editableIn,

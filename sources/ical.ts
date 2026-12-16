@@ -36,11 +36,11 @@ type RepeatingEvent = Pick<VEvent, "start" | "end"> & {
 };
 
 /** A moment as its wall-clock time in a time zone, as if in UTC */
-const toWallClock = (date: Date, tz: string) =>
+export const toWallClock = (date: Date, tz: string) =>
   addMinutes(date, tzOffset(tz, date));
 
 /** The moment a wall-clock time in a time zone, as if in UTC, is */
-const fromWallClock = (wallClock: Date, tz: string) =>
+export const fromWallClock = (wallClock: Date, tz: string) =>
   addMinutes(
     wallClock,
     -tzOffset(tz, addMinutes(wallClock, -tzOffset(tz, wallClock))),

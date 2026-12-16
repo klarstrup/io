@@ -2180,10 +2180,19 @@ export const typeDefs = gql`
     "That the times are in, the user's if it isn't given"
     timeZone: String
   }
+  "Which occurrences of a repeating event a change is for"
+  enum EventScope {
+    ONE
+    "It and those after it"
+    FOLLOWING
+    ALL
+  }
   input UpdateEventInput {
     id: ID!
     "The event's, for a change made elsewhere since not to be lost"
     version: String!
+    "Only itself if it isn't given"
+    scope: EventScope
     "Whether to email the guests about it"
     isTellingGuests: Boolean
     data: EventInput!
@@ -2191,9 +2200,11 @@ export const typeDefs = gql`
   input DeleteEventInput {
     id: ID!
     version: String!
+    scope: EventScope
     isTellingGuests: Boolean
   }
   type UpdateEventPayload {
+    "None if its occurrences have other ids now"
     event: Event
   }
 

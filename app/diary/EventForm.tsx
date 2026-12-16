@@ -9,6 +9,7 @@ import { type ChangeEvent, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import {
   DeleteEventDocument,
+  type EventScope,
   type GQEventInput,
   type JournalEntryQuery,
   JournalEntryDocument,
@@ -18,6 +19,7 @@ import {
 import { authClient } from "../../lib/auth-client";
 import { DEFAULT_TIMEZONE, isUTCMidnight } from "../../utils";
 import { REFRESH_DIARY_EVENT } from "./diaryUtils";
+import { RepeatingEventDialog } from "./RepeatingEventDialog";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -200,7 +202,7 @@ const toFormValues = (
   };
 };
 
-/** Changes an event, or the one occurrence of one that repeats */
+/** Changes an event, and asks which of them for one that repeats */
 export function EventForm({
   event,
   timeZone: userTimeZone,
@@ -218,6 +220,10 @@ export function EventForm({
   const [updateEvent] = useMutation(UpdateEventDocument);
   const [deleteEvent] = useMutation(DeleteEventDocument);
   const { clearError, showError, errorElement } = useEventError();
+  const [scopeQuestion, setScopeQuestion] = useState<{
+    text: string;
+    answer: (scope: EventScope | null) => void;
+  } | null>(null);
 
   const initialValues = toFormValues(event, userTimeZone);
   const {
@@ -236,9 +242,22 @@ export function EventForm({
   const isAllDay = useWatch({ control, name: "isAllDay" });
   const hasGuests = event.guests?.some(({ isSelf }) => !isSelf);
 
-  const finish = () => {
-    window.dispatchEvent(new Event(REFRESH_DIARY_EVENT));
+  const finish = (scope: EventScope) => {
+    window.dispatchEvent(
+      new CustomEvent(REFRESH_DIARY_EVENT, {
+        detail: scope === "ONE" ? undefined : "all",
+      }),
+    );
     onDone("changed");
+  };
+
+  /** Null to not do it after all */
+  const askScope = async (text: string) => {
+    const scope = await new Promise<EventScope | null>((answer) =>
+      setScopeQuestion({ text, answer }),
+    );
+    setScopeQuestion(null);
+    return scope;
   };
 
   const save = handleSubmit(async (values, submitEvent) => {
@@ -263,35 +282,47 @@ export function EventForm({
       });
     }
 
+    if (!Object.keys(data).length) {
+      finish("ONE");
+      return;
+    }
+    const { submitter } = (submitEvent as React.SyntheticEvent)
+      .nativeEvent as SubmitEvent;
+    const scope = event.seriesId
+      ? await askScope(
+          "There are several events in this series. Which should your changes apply to?",
+        )
+      : "ONE";
+    if (!scope) return;
+
     try {
-      if (Object.keys(data).length) {
-        const { submitter } = (submitEvent as React.SyntheticEvent)
-          .nativeEvent as SubmitEvent;
-        await updateEvent({
-          variables: {
-            input: {
-              id: event.id,
-              version: event.version!,
-              isTellingGuests: submitter?.getAttribute("value") === "tell",
-              data,
-            },
+      await updateEvent({
+        variables: {
+          input: {
+            id: event.id,
+            version: event.version!,
+            scope,
+            isTellingGuests: submitter?.getAttribute("value") === "tell",
+            data,
           },
-        });
-      }
-      finish();
+        },
+      });
+      finish(scope);
     } catch (error) {
       await showError(error);
     }
   });
 
   const remove = async () => {
-    if (
-      !confirm(
-        `Delete ${event.seriesId ? "this occurrence of " : ""}"${event.summary ?? ""}"?${hasGuests ? " Its guests get an email about it." : ""}`,
-      )
-    ) {
-      return;
-    }
+    const guestsNote = hasGuests ? " Its guests get an email about it." : "";
+    const scope = event.seriesId
+      ? await askScope(
+          `There are several events in this series. Which do you want to delete?${guestsNote}`,
+        )
+      : confirm(`Delete "${event.summary ?? ""}"?${guestsNote}`)
+        ? "ONE"
+        : null;
+    if (!scope) return;
     clearError();
     try {
       await deleteEvent({
@@ -299,11 +330,12 @@ export function EventForm({
           input: {
             id: event.id,
             version: event.version!,
+            scope,
             isTellingGuests: Boolean(hasGuests),
           },
         },
       });
-      finish();
+      finish(scope);
       removeEventFromCache(client.cache, event.id);
     } catch (error) {
       await showError(error);
@@ -412,7 +444,11 @@ export function EventForm({
           disabled={isSubmitting}
           className={primaryButtonClassName}
         >
-          {isSubmitting ? "Saving…" : hasGuests ? "Save quietly" : "Save"}
+          {isSubmitting && !scopeQuestion
+            ? "Saving…"
+            : hasGuests
+              ? "Save quietly"
+              : "Save"}
         </button>
         {hasGuests ? (
           <button
@@ -445,6 +481,13 @@ export function EventForm({
           </button>
         ) : null}
       </div>
+      {scopeQuestion ? (
+        <RepeatingEventDialog
+          question={scopeQuestion.text}
+          canSplit={Boolean(event.isOrganizer)}
+          onAnswer={scopeQuestion.answer}
+        />
+      ) : null}
     </form>
   );
 }

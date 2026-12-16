@@ -123,7 +123,7 @@ export async function fetchGoogleCalendar<T>(
   path: string,
   params: Record<string, string>,
   change?: {
-    method: "PATCH" | "DELETE";
+    method: "POST" | "PATCH" | "DELETE";
     body?: object;
     /** For it to fail with status 412 if it's been changed since */
     etag?: string;
@@ -359,7 +359,7 @@ function toCalendarEvent(event: StoredGoogleCalendarEvent): CalendarEvent {
  * A repeating event's rule, and the dates it leaves out. Google has them as
  * iCal lines, so the iCal parser reads them.
  */
-function parseRecurrence(event: StoredGoogleCalendarEvent) {
+export function parseRecurrence(event: StoredGoogleCalendarEvent) {
   const timeZone = event.start!.timeZone ?? event._io_timeZone;
   const vEvent = Object.values(
     parseICS(
@@ -390,6 +390,10 @@ function parseRecurrence(event: StoredGoogleCalendarEvent) {
   };
 }
 
+/** Like 20261216T090000Z */
+export const toICalTime = (date: Date) =>
+  date.toISOString().replace(/[-:]|\.\d+/g, "");
+
 /**
  * The id Google has for a repeating event's occurrence: the event's and when
  * it starts, or would have if it wasn't moved. An event split off from another
@@ -399,7 +403,7 @@ const getOccurrenceId = (event: StoredGoogleCalendarEvent, start: Date) =>
   `${event.id.replace(/_R\d{8}(T\d{6})?$/, "")}_${
     event.start!.date
       ? format(new TZDate(start, event._io_timeZone), "yyyyMMdd")
-      : start.toISOString().replace(/[-:]|\.\d+/g, "")
+      : toICalTime(start)
   }`;
 
 /** An occurrence that was changed or cancelled, so its event doesn't have it */

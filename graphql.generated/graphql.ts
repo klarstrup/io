@@ -75,6 +75,7 @@ export type CreateWorkoutInput = {
 export type DeleteEventInput = {
   id: string | number;
   isTellingGuests?: boolean | null | undefined;
+  scope?: EventScope | null | undefined;
   version: string;
 };
 
@@ -91,6 +92,13 @@ export type EventInput = {
   /** TRANSPARENT or OPAQUE */
   transparency?: string | null | undefined;
 };
+
+/** Which occurrences of a repeating event a change is for */
+export type EventScope =
+  | 'ALL'
+  /** It and those after it */
+  | 'FOLLOWING'
+  | 'ONE';
 
 export type IntervalInput = {
   end: Date;
@@ -138,6 +146,8 @@ export type UpdateEventInput = {
   id: string | number;
   /** Whether to email the guests about it */
   isTellingGuests?: boolean | null | undefined;
+  /** Only itself if it isn't given */
+  scope?: EventScope | null | undefined;
   /** The event's, for a change made elsewhere since not to be lost */
   version: string;
 };
@@ -565,6 +575,7 @@ export type GQCreateWorkoutInput = {
 export type GQDeleteEventInput = {
   id: Scalars['ID']['input'];
   isTellingGuests?: InputMaybe<Scalars['Boolean']['input']>;
+  scope?: InputMaybe<GQEventScope>;
   version: Scalars['String']['input'];
 };
 
@@ -633,6 +644,14 @@ export type GQEventInput = {
   /** TRANSPARENT or OPAQUE */
   transparency?: InputMaybe<Scalars['String']['input']>;
 };
+
+/** Which occurrences of a repeating event a change is for */
+export enum GQEventScope {
+  All = 'ALL',
+  /** It and those after it */
+  Following = 'FOLLOWING',
+  One = 'ONE'
+}
 
 export type GQExerciseInfo = {
   __typename: 'ExerciseInfo';
@@ -1062,12 +1081,15 @@ export type GQUpdateEventInput = {
   id: Scalars['ID']['input'];
   /** Whether to email the guests about it */
   isTellingGuests?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only itself if it isn't given */
+  scope?: InputMaybe<GQEventScope>;
   /** The event's, for a change made elsewhere since not to be lost */
   version: Scalars['String']['input'];
 };
 
 export type GQUpdateEventPayload = {
   __typename: 'UpdateEventPayload';
+  /** None if its occurrences have other ids now */
   event?: Maybe<GQEvent>;
 };
 
@@ -1452,6 +1474,7 @@ export type GQResolversTypes = {
   Event: ResolverTypeWrapper<GQEvent>;
   EventGuest: ResolverTypeWrapper<GQEventGuest>;
   EventInput: GQEventInput;
+  EventScope: GQEventScope;
   ExerciseInfo: ResolverTypeWrapper<GQExerciseInfo>;
   ExerciseInfoInput: ResolverTypeWrapper<GQExerciseInfoInput>;
   ExerciseInfoInstruction: ResolverTypeWrapper<GQExerciseInfoInstruction>;

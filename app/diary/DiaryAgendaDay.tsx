@@ -963,16 +963,23 @@ export function DiaryAgendaDay({
   //
   // Once the date has changed, that's done right away, and from where the
   // loaded days end, as the page can have been hidden for days.
+  //
+  // Changing a repeating event can change any of them though.
   const isMissingDays =
     !selectedDayStart &&
     laterCursor(loadedRange.before, before) !== loadedRange.before;
-  const refreshDays = () => {
+  const refreshDays = (isEveryDay = false) => {
     client
       .query({
         query: UserJournalEntriesDocument,
         variables: selectedDayStart
           ? variables
-          : { after: earlierCursor(after, loadedRange.before), before },
+          : isEveryDay
+            ? {
+                after: loadedRange.after,
+                before: laterCursor(loadedRange.before, before),
+              }
+            : { after: earlierCursor(after, loadedRange.before), before },
         fetchPolicy: "network-only",
         errorPolicy: journalEntriesErrorPolicy,
       })
@@ -994,7 +1001,8 @@ export function DiaryAgendaDay({
     hasBeenShownRef.current = true;
   }, []);
   useEffect(() => {
-    const onRefresh = () => refreshShownDays();
+    const onRefresh = (e: Event) =>
+      refreshShownDays(e instanceof CustomEvent && e.detail === "all");
     window.addEventListener(REFRESH_DIARY_EVENT, onRefresh);
     return () => window.removeEventListener(REFRESH_DIARY_EVENT, onRefresh);
   }, []);
