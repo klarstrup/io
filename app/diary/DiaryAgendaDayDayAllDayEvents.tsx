@@ -5,6 +5,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import { differenceInDays, isBefore } from "date-fns";
+import { useRouter } from "next/navigation";
 import { use, useMemo, type ReactElement } from "react";
 import { browser } from "react-dom";
 import type { GQUser } from "../../graphql.generated/graphql";
@@ -39,6 +40,7 @@ export function DiaryAgendaDayDayAllDayEvents({
   isSelectedDay?: boolean;
 }) {
   use(browser());
+  const router = useRouter();
   const timeZone = userTimeZone || DEFAULT_TIMEZONE;
   const todayStr = useMemo(
     () => dateToString(startOfDayButItRespectsDayStartHour(now)),
@@ -86,8 +88,9 @@ export function DiaryAgendaDayDayAllDayEvents({
             icon={isBirthday ? faBirthdayCake : faCalendarRegular}
             cotemporality={cotemporality(event, now)}
             userTimeZone={timeZone}
+            onClick={() => router.push(`/diary/entries/Event:${event.id}`)}
             className={
-              "relative z-5 self-end rounded-tl rounded-tr px-0.5 pr-2 text-sm " +
+              "relative z-5 cursor-pointer self-end rounded-tl rounded-tr px-0.5 pr-2 text-sm " +
               (isSelectedDay
                 ? "bg-white/90"
                 : (dayRange.start < now && allCompleted) || dayRange.end < now
@@ -134,6 +137,7 @@ export function DiaryAgendaDayDayAllDayEvents({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-[0.666rem] text-[#edab00] hover:text-[#edab00]/80"
+                onClick={(e) => e.stopPropagation()}
               >
                 <FontAwesomeIcon icon={faExternalLink} />
               </a>
@@ -152,6 +156,7 @@ export function DiaryAgendaDayDayAllDayEvents({
     isSelectedDay,
     isToday,
     now,
+    router,
     timeZone,
   ]);
 
