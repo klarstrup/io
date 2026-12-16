@@ -4,7 +4,7 @@ import { waitUntil } from "@vercel/functions";
 import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { v4 as uuid } from "uuid";
-import { authUser } from "../../auth";
+import { authUser, ensureGoogleAuth } from "../../auth";
 import { exercisesById } from "../../models/exercises";
 import { geocodeLocation } from "../../models/geocode.server";
 import {
@@ -34,6 +34,7 @@ import {
   updateWorkoutCounts,
   Workouts,
 } from "../../models/workout.server";
+import { fetchGoogleCalendar } from "../../sources/googleCalendar.server";
 import { IcalEvents } from "../../sources/ical.server";
 import type { DataSource, UserDataSource } from "../../sources/utils";
 import { notifyUserDataChanged } from "../../sources/utils.server";
@@ -406,6 +407,22 @@ export async function updateUserDataSource(
   return (await Users.findOne({
     _id: new ObjectId(user.id),
   }))!.dataSources!.find((source) => source.id === dataSourceId)!;
+}
+
+/** The calendars in the user's Google Calendar, to choose one to sync */
+export async function getGoogleCalendars() {
+  const user = await authUser();
+  if (!user) throw new Error("Unauthorized");
+
+  const { token } = await (await ensureGoogleAuth(user.id)).getAccessToken();
+  const { items } = await fetchGoogleCalendar<{
+    items: { id: string; summary: string; summaryOverride?: string }[];
+  }>(token!, "users/me/calendarList", { maxResults: "250" });
+
+  return items.map(({ id, summary, summaryOverride }) => ({
+    id,
+    name: summaryOverride ?? summary,
+  }));
 }
 
 export async function updateLocation(

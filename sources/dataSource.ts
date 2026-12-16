@@ -7,6 +7,7 @@ export enum DataSource {
   RunDouble = "rundouble",
   TopLogger = "toplogger",
   ICal = "ical",
+  GoogleCalendar = "googlecalendar",
   KilterBoard = "kilterboard",
   MoonBoard = "moonboard",
   Tomorrow = "tomorrow",

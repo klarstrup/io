@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { RRule } from "rrule";
-import { getRepeatStarts } from "../sources/ical";
+import { getRepeatEnd, getRepeatStarts } from "../sources/ical";
 import { parseICS, type VEvent } from "../vendor/ical";
 
 const timeZone = (tzid: string) => [
@@ -314,5 +314,36 @@ describe("getRepeatStarts", () => {
         end: new Date("2026-12-31"),
       }).map(copenhagen),
     ).toEqual(["2026-01-12 10:00", "2026-01-19 10:00"]);
+  });
+});
+
+describe("getRepeatEnd", () => {
+  it("ends an all-day repeat with its day when the clocks change", () => {
+    const allDay = {
+      datetype: "date" as const,
+      start: new Date("2026-02-28T23:00:00Z"),
+      end: new Date("2026-03-01T22:59:59.999Z"),
+    };
+    const endOf = (start: string) =>
+      iso(getRepeatEnd(allDay, new Date(start), "Europe/Copenhagen"));
+    expect(endOf("2026-03-07T23:00:00Z")).toBe("2026-03-08T22:59:59.999Z");
+    expect(endOf("2026-03-28T23:00:00Z")).toBe("2026-03-29T21:59:59.999Z");
+    expect(endOf("2026-10-24T22:00:00Z")).toBe("2026-10-25T22:59:59.999Z");
+  });
+
+  it("gives a repeat with a time the event's length", () => {
+    expect(
+      iso(
+        getRepeatEnd(
+          {
+            datetype: "date-time",
+            start: new Date("2026-03-21T22:00:00Z"),
+            end: new Date("2026-03-22T05:59:59.999Z"),
+          },
+          new Date("2026-03-28T22:00:00Z"),
+          "Europe/Copenhagen",
+        ),
+      ),
+    ).toBe("2026-03-29T05:59:59.999Z");
   });
 });

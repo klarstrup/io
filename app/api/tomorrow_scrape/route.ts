@@ -2,8 +2,8 @@ import { TZDate } from "@date-fns/tz";
 import { addDays, endOfDay, startOfDay, subSeconds } from "date-fns";
 import type { NextRequest } from "next/server";
 import { authUser } from "../../../auth";
+import { getUserEventsBetween } from "../../../models/event.server";
 import { Locations } from "../../../models/location.server";
-import { getUserIcalEventsBetween } from "../../../sources/ical.server";
 import {
   FORECAST_DAYS_AFTER_TODAY,
   FORECAST_GEOHASH_PRECISION,
@@ -13,11 +13,7 @@ import {
 import { TomorrowIntervals } from "../../../sources/tomorrow.server";
 import { DataSource } from "../../../sources/utils";
 import { wrapSources } from "../../../sources/utils.server";
-import {
-  arrayFromAsyncIterable,
-  decodeGeohash,
-  DEFAULT_TIMEZONE,
-} from "../../../utils";
+import { decodeGeohash, DEFAULT_TIMEZONE } from "../../../utils";
 import { fetchJson, jsonStreamResponse } from "../scraper-utils";
 
 export const maxDuration = 45;
@@ -121,12 +117,10 @@ export const GET = (request: NextRequest) =>
 
         // The weather where upcoming events are, when that's away from home
         const [events, locations] = await Promise.all([
-          arrayFromAsyncIterable(
-            getUserIcalEventsBetween(user, {
-              start: new Date(),
-              end: getForecastEnd(),
-            }),
-          ),
+          getUserEventsBetween(user, {
+            start: new Date(),
+            end: getForecastEnd(),
+          }),
           Locations.find(
             {
               userId: user.id,

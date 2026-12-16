@@ -1,10 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import { addDays, addHours, max, min, startOfDay, subQuarters } from "date-fns";
 import type { GQSleep } from "../graphql.generated/graphql";
-import {
-  getUserIcalEventsBetween,
-  isDeclinedByIo,
-} from "../sources/ical.server";
 import { DataSource } from "../sources/utils";
 import {
   getUserWithingsSleepSummarySeriesBetween,
@@ -12,6 +8,7 @@ import {
 } from "../sources/withings.server";
 import { dateToString, dayStartHour, DEFAULT_TIMEZONE } from "../utils";
 import { proxyCollection } from "../utils.server";
+import { getUserEventsBetween } from "./event.server";
 import {
   type SleepPlan,
   getGoalSleepsBetween,
@@ -155,12 +152,10 @@ export async function getUserSleepPlans(
   if (!mornings.length) return sleepPlans;
 
   const [events, locations, sleepPlanEdits] = await Promise.all([
-    Array.fromAsync(
-      getUserIcalEventsBetween(user, {
-        start: max([mornings[0]!.start, now]),
-        end: min([mornings.at(-1)!.end, addDays(now, PLAN_DAYS + 1)]),
-      }),
-    ),
+    getUserEventsBetween(user, {
+      start: max([mornings[0]!.start, now]),
+      end: min([mornings.at(-1)!.end, addDays(now, PLAN_DAYS + 1)]),
+    }),
     Locations.find(
       { userId: user.id, deletedAt: { $exists: false } },
       { projection: { name: 1, knownAddresses: 1, point: 1 } },
@@ -216,7 +211,6 @@ export async function getUserSleepPlans(
         };
   };
 
-  const attending = events.filter((event) => !isDeclinedByIo(event));
   // All the ways there at once: getTravelSeconds looks up a journey asked
   // about twice meanwhile only once
   await Promise.all(
@@ -229,7 +223,7 @@ export async function getUserSleepPlans(
             (location) => String(location._id) === edit?.locationId,
           ) ?? home);
       const candidates = await Promise.all(
-        getMorningCommitments(attending, { start, end }).map(
+        getMorningCommitments(events, { start, end }).map(
           async (event): Promise<SleepPlan> => ({
             summary: event.summary || "the first thing",
             start: event.start,

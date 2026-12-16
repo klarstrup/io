@@ -6,6 +6,7 @@ import {
   type UseFormWatch,
 } from "react-hook-form";
 import { UserStuffGeohashInput } from "../components/UserStuffGeohashInput";
+import { UserStuffGoogleCalendarInput } from "../components/UserStuffGoogleCalendarInput";
 import type { TopLoggerAuthTokens } from "../lib";
 import z from "../zod";
 import { DataSource } from "./dataSource";
@@ -83,6 +84,12 @@ type UserDataSourceConfig =
   | {
       source: DataSource.Sportstiming;
       config: { name: string };
+    }
+  | {
+      source: DataSource.GoogleCalendar;
+      config: z.infer<
+        (typeof dataSources)[DataSource.GoogleCalendar]["configSchema"]
+      >;
     }
   | {
       source: DataSource.Songkick;
@@ -391,6 +398,37 @@ export const dataSources = {
           />
         </label>
       </>
+    ),
+  },
+  [DataSource.GoogleCalendar]: {
+    source: DataSource.GoogleCalendar,
+    isDeprecated: false,
+    configSchema: z.object({
+      calendarId: z.string().default(""),
+      /** Where the last sync got to, for the next to only get what changed */
+      sync: z
+        .object({
+          calendarId: z.string(),
+          token: z.string(),
+          version: z.number(),
+        })
+        .nullable()
+        .default(null),
+    }),
+    getFormElements: ({ watch, setValue }) => (
+      <label className="flex flex-col gap-1">
+        Calendar:
+        <UserStuffGoogleCalendarInput
+          calendarId={watch("config.calendarId")}
+          onCalendarChange={({ id, name }) => {
+            setValue("config.calendarId", id, { shouldDirty: true });
+            // Unless it was given a name
+            if (watch("name") === DataSource.GoogleCalendar) {
+              setValue("name", name, { shouldDirty: true });
+            }
+          }}
+        />
+      </label>
     ),
   },
   [DataSource.KilterBoard]: {

@@ -7,10 +7,32 @@ import { extractIcalCalendarAndEvents } from "../../../sources/ical";
 import { IcalEvents } from "../../../sources/ical.server";
 import { DataSource } from "../../../sources/utils";
 import { wrapSources } from "../../../sources/utils.server";
-import { ICAL_PARSER_VERSION, parseICS } from "../../../vendor/ical";
+import {
+  ICAL_PARSER_VERSION,
+  parseICS,
+  type VEvent,
+} from "../../../vendor/ical";
 import { fetchText, jsonStreamResponse } from "../scraper-utils";
 
 export const maxDuration = 60;
+
+/** What an event only has in the feed when it's set */
+const optionalFields = [
+  "summary",
+  "description",
+  "location",
+  "url",
+  "geo",
+  "transparency",
+  "class",
+  "status",
+  "categories",
+  "organizer",
+  "attendee",
+  "alarms",
+  "rrule",
+  "recurrenceid",
+] satisfies (keyof VEvent)[];
 
 export const GET = (request: NextRequest) =>
   jsonStreamResponse(async function* () {
@@ -133,6 +155,12 @@ export const GET = (request: NextRequest) =>
                         ...ioIcalMeta,
                         _io_icalParserVersion: ICAL_PARSER_VERSION,
                       },
+                      // Or a repeat or place that was removed would stay
+                      $unset: Object.fromEntries(
+                        optionalFields
+                          .filter((field) => event[field] === undefined)
+                          .map((field) => [field, ""]),
+                      ),
                       // Only on insert, so rewriting an unchanged event doesn't
                       // count as modifying it, and the scrape as updating.
                       // Outlook feeds set every event's DTSTAMP to when the

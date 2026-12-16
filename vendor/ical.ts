@@ -970,9 +970,9 @@ function parseLines(
  * Bump when a change to the parser changes what it gives for the same feed,
  * so the iCal scraper rewrites events it stored with an older one, which it
  * otherwise only does when their LAST-MODIFIED is new. 2: repeat rules in
- * wall-clock time
+ * wall-clock time. 3: the scraper removes what's no longer in an event
  */
-export const ICAL_PARSER_VERSION = 2;
+export const ICAL_PARSER_VERSION = 3;
 
 export function parseICS(string: string): CalendarResponse {
   const lines = string.split(/\r?\n/);

@@ -1,10 +1,12 @@
-import { tzOffset } from "@date-fns/tz";
+import { TZDate, tzOffset } from "@date-fns/tz";
 import {
+  addDays,
   addMilliseconds,
   addMinutes,
   differenceInMilliseconds,
   type Interval,
 } from "date-fns";
+import { millisecondsInDay } from "date-fns/constants";
 import { RRule, RRuleSet } from "rrule";
 import type { CalendarResponse, VCalendar, VEvent } from "../vendor/ical";
 
@@ -83,6 +85,22 @@ export function getRepeatStarts(
     )
     .map((wallClock) => fromWallClock(wallClock, tz));
 }
+
+/**
+ * The last millisecond of an event's repeat that starts at a time. All-day
+ * ones take as many days as the event, which aren't all 24 hours.
+ */
+export const getRepeatEnd = (
+  event: Pick<VEvent, "start" | "end" | "datetype">,
+  start: Date,
+  timeZone: string,
+) => {
+  const duration = differenceInMilliseconds(event.end, event.start);
+  if (event.datetype !== "date") return addMilliseconds(start, duration);
+
+  const days = Math.max(1, Math.round(duration / millisecondsInDay));
+  return new Date(addDays(new TZDate(start, timeZone), days).getTime() - 1);
+};
 
 /**
  * For rules stored before the parser gave rrule wall-clock times: theirs is

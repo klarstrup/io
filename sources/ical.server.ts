@@ -1,11 +1,6 @@
 import type { TZDate } from "@date-fns/tz";
 import { createHash } from "crypto";
-import {
-  addMilliseconds,
-  areIntervalsOverlapping,
-  differenceInMilliseconds,
-  type Interval,
-} from "date-fns";
+import { areIntervalsOverlapping, type Interval } from "date-fns";
 import type { FilterOperators } from "mongodb";
 import type { MongoVEvent, MongoVTodo } from "../lib";
 import type { IUser } from "../models/user";
@@ -13,7 +8,7 @@ import { omit } from "../utils";
 import type { ProxyCollection } from "../utils.server";
 import { proxyCollection } from "../utils.server";
 import type { VEvent, VTodo } from "../vendor/ical";
-import { getRepeatStarts } from "./ical";
+import { getRepeatEnd, getRepeatStarts } from "./ical";
 import { DataSource, type UserDataSource } from "./utils";
 
 export const IcalEvents = proxyCollection<MongoVEvent | MongoVTodo>(
@@ -33,12 +28,14 @@ export const getURLsFromString = (str: string) =>
     .filter((url) => !defunctURLRegex.test(url))
     .sort((a, b) => getURLRank(a) - getURLRank(b));
 
+export const ioEmail = "toxicfilafel@gmail.com";
+
 /** Invitations io has declined, which are left out of the diary */
 export const isDeclinedByIo = (event: Pick<VEvent, "attendee">) =>
   (Array.isArray(event.attendee) ? event.attendee : [event.attendee]).some(
     (attendee): boolean =>
       typeof attendee == "object" &&
-      attendee.params.CN === "toxicfilafel@gmail.com" &&
+      attendee.params.CN === ioEmail &&
       attendee.params.PARTSTAT === "DECLINED",
   );
 
@@ -196,7 +193,6 @@ export async function* getUserIcalEventsBetween(
         { ...event, rrule: event.rrule },
         interval,
       );
-      const eventDurationMS = differenceInMilliseconds(event.end, event.start);
 
       const recurrenceIdDates = new Set(
         event.recurrences
@@ -209,14 +205,14 @@ export async function* getUserIcalEventsBetween(
           if (recurrenceIdDates.has(rruleDate.toLocaleDateString())) {
             continue;
           }
-          const rruleDateEnd = addMilliseconds(rruleDate, eventDurationMS);
-          if (
-            sourceStartDate &&
-            rruleDateEnd &&
-            rruleDateEnd < sourceStartDate
-          ) {
-            continue;
-          }
+          const rruleDateEnd = getRepeatEnd(
+            event,
+            rruleDate,
+            event.rrule.origOptions.tzid || "UTC",
+          );
+          // One on a day with fewer hours than the event's can be over already
+          if (rruleDateEnd < interval.start) continue;
+          if (sourceStartDate && rruleDateEnd < sourceStartDate) continue;
           if (sourceEndDate && rruleDate > sourceEndDate) continue;
           const rruleEventInstanceId = `${rruleDate.toLocaleDateString()}-${event.uid}`;
 

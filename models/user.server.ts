@@ -2,7 +2,6 @@ import { tz } from "@date-fns/tz";
 import { Account } from "better-auth/types";
 import {
   addWeeks,
-  endOfDay,
   getDay,
   type Interval,
   isAfter,
@@ -27,16 +26,11 @@ import type {
   GQWorkoutSetInput,
   GQWorkoutSetMeta,
 } from "../graphql.generated/graphql";
-import type { MongoVEvent } from "../lib";
 import type { DSB } from "../sources/dsb";
 import { DSBProductSummaries } from "../sources/dsb.server";
 import {
-  getURLsFromString,
-  getUserIcalEventsBetween,
   getUserIcalTodosBetween,
   type IcalBetweenOptions,
-  IcalEvents,
-  isDeclinedByIo,
 } from "../sources/ical.server";
 import { MeyersMenus } from "../sources/meyers.server";
 import { PostNordShipmentInformation } from "../sources/postnord.server";
@@ -51,8 +45,9 @@ import {
   rangeToQuery,
   unique,
 } from "../utils";
+import { getUserEvent, getUserEventsBetween } from "./event.server";
 import { getUserSleepsBetween } from "./goalSleep.server";
-import { type ProxyCollection, proxyCollection } from "../utils.server";
+import { proxyCollection } from "../utils.server";
 import { getGoalTodos } from "./todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
@@ -124,33 +119,8 @@ export const getUserJournalEntry = async (
   switch (type) {
     case "Todo":
     case "Event":
-      // The same event can be in several calendars, as when an invite is
-      // sent to more than one of them, and the diary shows it once
-      const storedEvents = await (IcalEvents as ProxyCollection<MongoVEvent>)
-        .find({ _io_userId: user.id, uid: id, type: "VEVENT" })
-        .toArray();
-      const events = storedEvents.length
-        ? storedEvents
-        : await getUserIcalEventInstances(user, id);
-      const event = events[0];
-      if (!event) return null;
-      return {
-        ...event,
-        id: event.uid,
-        __typename: "Event",
-        dataSourceIds: unique(
-          events.flatMap(
-            (e: Pick<MongoVEvent, "_io_userDataSourceId">) =>
-              e._io_userDataSourceId ?? [],
-          ),
-        ),
-        url:
-          typeof event.url === "string"
-            ? event.url
-            : (event.description &&
-                getURLsFromString(event.description)?.[0]) ||
-              null,
-      } satisfies GQEvent;
+      const event = await getUserEvent(user, id);
+      return event && ({ ...event, __typename: "Event" } satisfies GQEvent);
     case "Trip": {
       const productSummary = await DSBProductSummaries.findOne(
         { _io_userId: user.id, checkInId: id },
@@ -165,35 +135,6 @@ export const getUserJournalEntry = async (
       return null;
   }
 };
-
-/**
- * A repeat of an event isn't stored by itself: getUserIcalEventsBetween makes
- * it up, with its start date (in toLocaleDateString's format) in front of the
- * event's uid as its id. Make up that day's events again to find it, in every
- * calendar it's in.
- */
-async function getUserIcalEventInstances(user: IUser, id: string) {
-  // Which number is which in toLocaleDateString's format, e.g. 11/22/2001
-  const exampleDate = new Date(2001, 10, 22).toLocaleDateString();
-  const order = exampleDate.match(/\d+/g)!;
-  const match = new RegExp(
-    `^${exampleDate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\d+/g, "(\\d+)")}-`,
-  ).exec(id);
-  if (!match) return [];
-
-  const number = (example: string) => Number(match[order.indexOf(example) + 1]);
-  const day = new Date(number("2001"), number("11") - 1, number("22"));
-  if (Number.isNaN(day.getTime())) return [];
-
-  return (
-    await Array.fromAsync(
-      getUserIcalEventsBetween(user, {
-        start: startOfDay(day),
-        end: endOfDay(day),
-      }),
-    )
-  ).filter((event) => event.uid === id);
-}
 
 export const getUserJournalEntries = async (
   user: IUser,
@@ -242,26 +183,14 @@ export const getUserJournalEntries = async (
         hasNextPage = true;
         hasPreviousPage = true;
         promises.push(
-          Array.fromAsync(
-            getUserIcalEventsBetween(user, interval, { includeSpanning }),
-            (event) => {
-              if (isDeclinedByIo(event)) return;
-
-              return entries.push({
-                ...event,
-                id: event.uid,
-                __typename: "Event",
-                dataSourceIds: event._io_userDataSourceId
-                  ? [event._io_userDataSourceId]
-                  : [],
-                url:
-                  typeof event.url === "string"
-                    ? event.url
-                    : (event.description &&
-                        getURLsFromString(event.description)?.[0]) ||
-                      null,
-              } satisfies GQEvent);
-            },
+          getUserEventsBetween(user, interval, { includeSpanning }).then(
+            (events) =>
+              entries.push(
+                ...events.map(
+                  (event) =>
+                    ({ ...event, __typename: "Event" }) satisfies GQEvent,
+                ),
+              ),
           ),
         );
         break;

@@ -50,6 +50,7 @@ import type {
   GQWorkoutSetMeta,
 } from "./graphql.generated/graphql";
 import type { MongoVTodo } from "./lib";
+import { getUserEventsBetween } from "./models/event.server";
 import { exercisesById } from "./models/exercises";
 import { exerciseInstructions } from "./models/exercises.instructions";
 import { AssistType, Unit } from "./models/exercises.types";
@@ -82,13 +83,7 @@ import {
   WorkoutLocationsView,
   Workouts,
 } from "./models/workout.server";
-import {
-  getURLsFromString,
-  getUserIcalEventsBetween,
-  getUserIcalTodosBetween,
-  IcalEvents,
-  isDeclinedByIo,
-} from "./sources/ical.server";
+import { getUserIcalTodosBetween, IcalEvents } from "./sources/ical.server";
 import { MyFitnessPalFoodEntries } from "./sources/myfitnesspal.server";
 import { OpenBankingAccounts } from "./sources/openbanking.server";
 import { getClosestTomorrowInterval } from "./sources/tomorrow.server";
@@ -117,9 +112,7 @@ async function getBusynessFraction(
   user: IUser,
   interval: { start: Date; end: Date },
 ) {
-  const events = await Array.fromAsync(
-    getUserIcalEventsBetween(user, interval),
-  );
+  const events = await getUserEventsBetween(user, interval);
   if (!events.length) return null;
   const hour = 60 * 60 * 1000;
   const hoursWithEvents = new Set(
@@ -133,8 +126,6 @@ async function getBusynessFraction(
       )
       // Transparent events are usually events that the user has marked as "free" in their calendar, so we also exclude them from the busyness calculation since they don't reflect busy time slots in the calendar
       .filter((event) => event.transparency !== "TRANSPARENT")
-      // The diary leaves these out too
-      .filter((event) => !isDeclinedByIo(event))
       .flatMap((event) => {
         const start = Math.max(+new Date(event.start), +interval.start);
         const end = Math.min(+new Date(event.end), +interval.end);
@@ -712,23 +703,10 @@ export const resolvers: GQResolvers<
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
 
-      return Array.fromAsync(
-        getUserIcalEventsBetween(user, args.interval),
-        (event) => ({
-          ...event,
-          id: event.uid,
-          __typename: "Event",
-          dataSourceIds: event._io_userDataSourceId
-            ? [event._io_userDataSourceId]
-            : [],
-          url:
-            typeof event.url === "string"
-              ? event.url
-              : (event.description &&
-                  getURLsFromString(event.description)?.[0]) ||
-                null,
-        }),
-      );
+      return (await getUserEventsBetween(user, args.interval)).map((event) => ({
+        ...event,
+        __typename: "Event",
+      }));
     },
     inboxEmailCount: async (_parent, _args, context) => {
       const user = context?.user ?? (await authUser());
