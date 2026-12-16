@@ -17,6 +17,7 @@ import {
   subDays,
   subHours,
 } from "date-fns";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -919,6 +920,11 @@ export function DiaryAgendaDay({
   selectedDayStart?: Date;
 }) {
   const pollInterval = useVisibilityAwarePollInterval(300000);
+
+  // Every entry's popup is the same page, which then opens without asking the
+  // server for it
+  const router = useRouter();
+  useEffect(() => router.prefetch("/diary/entries/Event:any"), [router]);
 
   const client = useApolloClient();
   const { data: sessionData, isPending: sessionPending } = useSession();
