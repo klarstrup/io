@@ -36,6 +36,12 @@ const waitFor = (text: string) => async (page: Page) => {
   await page.getByRole("dialog").getByText(text).first().waitFor();
   await unfocus(page);
 };
+const waitForAchievement = async (page: Page) => {
+  await waitFor("PEAK")(page);
+  for (const image of await page.getByRole("dialog").locator("img").all()) {
+    await expect(image).not.toHaveJSProperty("naturalWidth", 0);
+  }
+};
 const fillInEvent = async (page: Page) => {
   await waitForEntries(page);
   await page.getByLabel("Title").fill("Picnic 🧺");
@@ -82,7 +88,7 @@ const entryScreenshots: Screenshot[] = [
     "entry-achievement",
     entryPath("Achievement", achievementId),
     phone,
-    waitFor("Crux Quest"),
+    waitForAchievement,
   ],
 ];
 
@@ -100,13 +106,6 @@ for (const isForEntries of [false, true]) {
         await context.addCookies([
           { name: "better-auth.session_token", value: cookie, url: baseURL },
         ]);
-        // Made up, like the rest, and it doesn't take Steam to be up
-        await page.route(/_next\/image\?.*steamstatic/, (route) =>
-          route.fulfill({
-            contentType: "image/svg+xml",
-            body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#1b4965" /><text x="32" y="46" font-size="40" text-anchor="middle">${route.request().url().includes("achievement") ? "🏔️" : "🎮"}</text></svg>`,
-          }),
-        );
         await page.clock.setFixedTime(screenshotsTime);
         await page.setViewportSize(viewport);
         await page.goto(path);

@@ -441,8 +441,8 @@ const trip = {
   },
 };
 
-export const achievementId = "1-1-1";
-const achievementKey = { appid: 1, internal_key: 1 };
+const achievementKey = { appid: 3527290, internal_key: 265 };
+export const achievementId = "3527290-265-1";
 
 /**
  * Fills the screenshots' own database with a made up user's data, and returns
@@ -509,14 +509,18 @@ export async function seed({ isForEntries }: { isForEntries: boolean }) {
       steam_app_achievements: [
         {
           ...achievementKey,
-          name: "Top of the world",
-          description: "Finish the last boulder without falling",
-          icon_achieved: "achievement.jpg",
-          globalpercentage: 4.2,
+          name: "Bouldering Badge",
+          description: "Place 10 pitons.",
+          icon_achieved: "e09d312cab58be2b5765a63772f77fe19f5d0c77.jpg",
+          globalpercentage: 12.2,
         },
       ],
       steam_store_items: [
-        { appid: 1, name: "Crux Quest", community_icon: "game" },
+        {
+          appid: 3527290,
+          name: "PEAK",
+          community_icon: "b3a992fd5991bd2f4c956d58e062b0ce2988d6cd",
+        },
       ],
     }),
   })) {
