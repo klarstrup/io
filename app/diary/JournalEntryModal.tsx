@@ -2,7 +2,9 @@
 import { gql } from "@apollo/client";
 import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
 import {
+  faBed,
   faExternalLink,
+  faTrophy,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -11,6 +13,7 @@ import {
   intervalToDuration,
   roundToNearestMinutes,
 } from "date-fns";
+import Image from "next/image";
 import { Fragment, use, useRef, useState } from "react";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
@@ -85,6 +88,17 @@ gql`
           endedAt
           totalSleepTime
         }
+        ... on Achievement {
+          id
+          name
+          gameName
+          description
+          icon
+          gameIcon
+          unlockedAt
+          globalPercentage
+          url
+        }
         ... on Trip {
           id
           start
@@ -157,7 +171,8 @@ function EntryPopup({
   icon: IconDefinition;
   title: React.ReactNode;
   start: Date;
-  end: Date;
+  /** Unless it was just at one time */
+  end?: Date;
   isAllDay?: boolean;
   timeZone: string;
   timeNote?: React.ReactNode;
@@ -172,9 +187,11 @@ function EntryPopup({
       timeZone,
     });
   // Events are stored a millisecond before they end
-  const roundedEnd = isAllDay
-    ? end
-    : roundToNearestMinutes(end, { roundingMethod: "ceil" });
+  const roundedEnd = !end
+    ? start
+    : isAllDay
+      ? end
+      : roundToNearestMinutes(end, { roundingMethod: "ceil" });
   const isOneDay = formatDay(start) === formatDay(roundedEnd);
 
   return (
@@ -186,9 +203,11 @@ function EntryPopup({
       <div className="text-sm text-stone-600 tabular-nums">
         {isAllDay
           ? `${isOneDay ? formatDay(start) : `${formatDay(start)} – ${formatDay(roundedEnd)}`} · all day`
-          : isOneDay
-            ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
-            : `${formatDay(start)} ${formatTime(start, timeZone)} – ${formatDay(roundedEnd)} ${formatTime(roundedEnd, timeZone)}`}
+          : !end
+            ? `${formatDay(start)} · ${formatTime(start, timeZone)}`
+            : isOneDay
+              ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
+              : `${formatDay(start)} ${formatTime(start, timeZone)} – ${formatDay(roundedEnd)} ${formatTime(roundedEnd, timeZone)}`}
         {timeNote}
       </div>
       {children}
@@ -452,17 +471,7 @@ export default function JournalEntryModal({
     );
   }
 
-  if (entityType === "Sleep") {
-    return (
-      <div>
-        <h1>Sleep Entry</h1>
-        <p className="break-all">Entity ID: {entityId}</p>
-        <SourceWidget dataSource={DataSource.Withings} />
-      </div>
-    );
-  }
-
-  if (entityType === "Trip" || entityType === "Event") {
+  if (["Trip", "Event", "Sleep", "Achievement"].includes(entityType!)) {
     const entry = data?.user?.journalEntry;
     const timeZone = data?.user?.timeZone || DEFAULT_TIMEZONE;
 
@@ -528,20 +537,83 @@ export default function JournalEntryModal({
       );
     }
 
+    if (entry?.__typename === "Sleep") {
+      return (
+        <EntryPopup
+          icon={faBed}
+          title="Sleep"
+          start={entry.startedAt}
+          end={entry.endedAt}
+          timeZone={timeZone}
+          sources={<SourceWidget dataSource={DataSource.Withings} />}
+        >
+          <div className="text-sm">
+            {formatShortDuration(
+              intervalToDuration({
+                start: 0,
+                end: entry.totalSleepTime * 1000,
+              }),
+            )}{" "}
+            slept
+          </div>
+        </EntryPopup>
+      );
+    }
+
+    if (entry?.__typename === "Achievement") {
+      return (
+        <EntryPopup
+          icon={faTrophy}
+          title={entry.name}
+          start={entry.unlockedAt}
+          timeZone={timeZone}
+          sources={<SourceWidget dataSource={DataSource.Steam} />}
+        >
+          <div className="flex items-center gap-3 text-sm">
+            <Image
+              src={entry.icon}
+              alt=""
+              width={64}
+              height={64}
+              className="shrink-0 rounded-sm"
+            />
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-1 font-semibold">
+                <Image
+                  src={entry.gameIcon}
+                  alt=""
+                  width={48}
+                  height={48}
+                  className="size-4 rounded-sm"
+                />
+                {entry.gameName}
+              </div>
+              {entry.description}
+              {typeof entry.globalPercentage === "number" ? (
+                <span className="text-stone-400">
+                  {entry.globalPercentage.toFixed(1)}% of players have it
+                </span>
+              ) : null}
+            </div>
+          </div>
+          {entry.url ? (
+            <a
+              href={entry.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`text-sm ${linkClassName}`}
+            >
+              <FontAwesomeIcon icon={faExternalLink} /> Open on Steam
+            </a>
+          ) : null}
+        </EntryPopup>
+      );
+    }
+
     return loading ? (
       <div>Loading...</div>
     ) : (
       <div>This isn&apos;t in your diary anymore</div>
-    );
-  }
-
-  if (entityType === "Achievement") {
-    return (
-      <div>
-        <h1>Achievement Entry</h1>
-        <p className="break-all">Entity ID: {entityId}</p>
-        <SourceWidget dataSource={DataSource.Steam} />
-      </div>
     );
   }
 

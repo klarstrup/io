@@ -6,6 +6,7 @@ import {
   getUserWithingsSleepSummarySeriesBetween,
   WithingsSleepSummarySeries,
 } from "../sources/withings.server";
+import type { Withings } from "../sources/withings";
 import { dateToString, dayStartHour, DEFAULT_TIMEZONE } from "../utils";
 import { proxyCollection } from "../utils.server";
 import { getUserEventsBetween } from "./event.server";
@@ -255,6 +256,22 @@ export async function getUserSleepPlans(
   return sleepPlans;
 }
 
+/** A sleep from Withings, as the diary has it */
+export const toSleep = (
+  sleep: Pick<Withings.SleepSummarySeries, "id" | "hash_deviceid" | "data"> & {
+    startedAt: Date;
+    endedAt: Date;
+  },
+) =>
+  ({
+    id: String(sleep.id),
+    deviceId: sleep.hash_deviceid,
+    startedAt: sleep.startedAt,
+    endedAt: sleep.endedAt,
+    totalSleepTime: sleep.data.total_sleep_time,
+    __typename: "Sleep",
+  }) satisfies GQSleep;
+
 /**
  * The user's sleeps in the interval, and the goal ones of the nights no sleep
  * is in for yet, planned for the mornings after them and as edited by hand
@@ -288,14 +305,7 @@ export async function getUserSleepsBetween(
     await Promise.all([
       Array.fromAsync(
         getUserWithingsSleepSummarySeriesBetween(user, interval),
-        (sleep) =>
-          ({
-            ...sleep,
-            deviceId: sleep.hash_deviceid,
-            id: String(sleep.id),
-            totalSleepTime: sleep.data.total_sleep_time,
-            __typename: "Sleep",
-          }) satisfies GQSleep,
+        toSleep,
       ),
       getUserFallAsleepSeconds(user),
       sleepPlanEditsPromise,

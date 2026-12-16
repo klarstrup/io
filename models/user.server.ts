@@ -13,6 +13,7 @@ import {
 import { JournalEntryType, journalEntryTypes } from "../app/diary/diaryUtils";
 import { auth } from "../auth";
 import type {
+  GQAchievement,
   GQEvent,
   GQExerciseInfo,
   GQJournalEntryUnion,
@@ -39,7 +40,9 @@ import {
   SteamStoreItems,
   SteamUserAchievements,
 } from "../sources/steam.server";
+import type { Steam } from "../sources/steam";
 import { DataSource } from "../sources/utils";
+import { WithingsSleepSummarySeries } from "../sources/withings.server";
 import {
   endOfDayButItRespectsDayStartHour,
   mergeGenerators,
@@ -47,7 +50,7 @@ import {
   unique,
 } from "../utils";
 import { getUserEvent, getUserEventsBetween } from "./event.server";
-import { getUserSleepsBetween } from "./goalSleep.server";
+import { getUserSleepsBetween, toSleep } from "./goalSleep.server";
 import { proxyCollection } from "../utils.server";
 import { getGoalTodos } from "./todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
@@ -110,6 +113,49 @@ const toTrip = (
   } satisfies GQTrip;
 };
 
+/** A user's Steam achievement, with what it and its game are called */
+const toAchievement = async (
+  {
+    appid,
+    internal_key,
+    steamid,
+    unlocked_at,
+  }: Steam.MongoSteamUserAchievement,
+  profileUrl: string | undefined,
+) => {
+  const [steamAchievement, steamStoreItem] = await Promise.all([
+    SteamAppAchievements.findOne({ appid, internal_key }),
+    SteamStoreItems.findOne({ appid }),
+  ]);
+  if (!steamAchievement || !steamStoreItem) {
+    console.warn(
+      `Missing ${steamAchievement ? "steamStoreItem" : "steamAchievement"} for achievement: ${internal_key} in app: ${appid}`,
+    );
+    return null;
+  }
+
+  return {
+    id: `${appid}-${internal_key}-${steamid}`,
+    gameName: steamStoreItem.name,
+    name: steamAchievement.name,
+    description: steamAchievement.description,
+    unlockedAt: unlocked_at,
+    globalPercentage: steamAchievement.globalpercentage,
+    gameIcon: `https://shared.fastly.steamstatic.com/community_assets/images/apps/${steamStoreItem.appid}/${steamStoreItem.community_icon}.jpg`,
+    /*
+    gameBanner: `https://shared.fastly.steamstatic.com/store_item_assets/${steamStoreItem.asset_url_format.replace(
+      "${FILENAME}",
+      steamStoreItem.library_capsule,
+    )}`,
+    */
+    icon: `https://shared.akamai.steamstatic.com/community_assets/images/apps/${appid}/${steamAchievement.icon_achieved}`,
+    url: profileUrl
+      ? `https://steamcommunity.com/id/${profileUrl}/achievements/${appid}`
+      : null,
+    __typename: "Achievement",
+  } satisfies GQAchievement;
+};
+
 export const getUserJournalEntry = async (
   user: IUser,
   type: string,
@@ -129,8 +175,30 @@ export const getUserJournalEntry = async (
       );
       return productSummary && toTrip(productSummary);
     }
+    case "Sleep": {
+      const sleep = await WithingsSleepSummarySeries.findOne({
+        _io_userId: user.id,
+        id: Number(id),
+      });
+      return sleep && toSleep(sleep);
+    }
+    case "Achievement": {
+      const [appid, internal_key, steamid] = id.split("-");
+      const config = user.dataSources
+        ?.filter((ds) => ds.source === "steam")
+        .find((ds) => ds.config.steamid === steamid)?.config;
+      const achievement =
+        config &&
+        (await SteamUserAchievements.findOne({
+          appid: Number(appid),
+          internal_key: Number(internal_key),
+          steamid,
+        }));
+      return achievement
+        ? toAchievement(achievement, config.profile_url)
+        : null;
+    }
     case "Meal":
-    case "Sleep":
     case "Workout":
     default:
       return null;
@@ -513,47 +581,11 @@ export const getUserJournalEntries = (
                     unlocked_at: intervalQuery,
                   },
                 )) {
-                  const [steamAchievement, steamStoreItem] = await Promise.all([
-                    SteamAppAchievements.findOne({
-                      appid: steamUserAchievement.appid,
-                      internal_key: steamUserAchievement.internal_key,
-                    }),
-                    SteamStoreItems.findOne({
-                      appid: steamUserAchievement.appid,
-                    }),
-                  ]);
-                  if (!steamAchievement) {
-                    console.warn(
-                      `Missing steamAchievement for achievement: ${steamUserAchievement.internal_key} in app: ${steamUserAchievement.appid} with internal key: ${steamUserAchievement.internal_key}`,
-                    );
-                    continue;
-                  }
-                  if (!steamStoreItem) {
-                    console.warn(
-                      `Missing steamStoreItem for achievement: ${steamUserAchievement.internal_key} in app: ${steamUserAchievement.appid}`,
-                    );
-                    continue;
-                  }
-
-                  yield {
-                    id: `${steamUserAchievement.appid}-${steamUserAchievement.internal_key}-${steamUserAchievement.steamid}`,
-                    gameName: steamStoreItem.name,
-                    name: steamAchievement.name,
-                    description: steamAchievement.description,
-                    unlockedAt: steamUserAchievement.unlocked_at,
-                    globalPercentage: steamAchievement.globalpercentage,
-                    gameIcon: `https://shared.fastly.steamstatic.com/community_assets/images/apps/${steamStoreItem.appid}/${steamStoreItem.community_icon}.jpg`,
-                    /*
-              gameBanner: `https://shared.fastly.steamstatic.com/store_item_assets/${steamStoreItem.asset_url_format.replace(
-                "${FILENAME}",
-                steamStoreItem.library_capsule,
-              )}`,
-              */
-
-                    icon: `https://shared.akamai.steamstatic.com/community_assets/images/apps/${steamUserAchievement.appid}/${steamAchievement.icon_achieved}`,
-                    url: `https://steamcommunity.com/id/${config.profile_url}/achievements/${steamUserAchievement.appid}`,
-                    __typename: "Achievement",
-                  } satisfies GQJournalEntryUnion;
+                  const achievement = await toAchievement(
+                    steamUserAchievement,
+                    config.profile_url,
+                  );
+                  if (achievement) yield achievement;
                 }
               })();
             }),
