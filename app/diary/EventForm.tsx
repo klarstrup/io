@@ -1,0 +1,450 @@
+"use client";
+import type { ApolloCache } from "@apollo/client";
+import { TZDate } from "@date-fns/tz";
+import { CombinedGraphQLErrors } from "@apollo/client/errors";
+import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
+import { addMilliseconds, format } from "date-fns";
+import gql from "graphql-tag";
+import { type ChangeEvent, useId, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import {
+  DeleteEventDocument,
+  type GQEventInput,
+  type JournalEntryQuery,
+  JournalEntryDocument,
+  UpdateEventDocument,
+  UserLocationsDocumentDocument,
+} from "../../graphql.generated/graphql";
+import { authClient } from "../../lib/auth-client";
+import { DEFAULT_TIMEZONE, isUTCMidnight } from "../../utils";
+import { REFRESH_DIARY_EVENT } from "./diaryUtils";
+
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions
+gql`
+  mutation UpdateEvent($input: UpdateEventInput!) {
+    updateEvent(input: $input) {
+      event {
+        id
+        created
+        summary
+        start
+        end
+        datetype
+        location
+        url
+        transparency
+        description
+        dataSourceIds
+        seriesId
+        guests {
+          name
+          response
+          isSelf
+        }
+        isOrganizer
+        version
+      }
+    }
+  }
+  mutation DeleteEvent($input: DeleteEventInput!) {
+    deleteEvent(input: $input)
+  }
+`;
+
+export type PopupEvent = Extract<
+  NonNullable<NonNullable<JournalEntryQuery["user"]>["journalEntry"]>,
+  { __typename: "Event" }
+>;
+
+const primaryButtonClassName =
+  "cursor-pointer rounded-xl bg-blue-500/80 px-3 py-1 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
+const inputClassName =
+  "min-w-0 border-b-2 border-gray-200 focus:border-gray-500";
+
+// As removeTodoFromCache does for a todo
+const removeEventFromCache = (cache: ApolloCache, id: string) =>
+  cache.modify({
+    id: cache.identify({ __typename: "Event", id }),
+    fields: (_value, { DELETE }) => DELETE as never,
+  });
+
+/** All-day events are at midnight, in UTC in some calendars */
+export const getEventTimeZone = (
+  event: Pick<PopupEvent, "datetype" | "start">,
+  userTimeZone: string | null | undefined,
+) =>
+  event.datetype === "date" && isUTCMidnight(event.start)
+    ? "UTC"
+    : userTimeZone || DEFAULT_TIMEZONE;
+
+/** Asks Google to let io change the calendars, rather than only read them */
+export function AllowCalendarEditing() {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col items-start gap-1 text-sm">
+      <button
+        type="button"
+        className={primaryButtonClassName}
+        onClick={async () => {
+          const { error } = await authClient.linkSocial({
+            provider: "google",
+            // Closing the popup there would go back to Google
+            callbackURL: "/diary",
+          });
+          setError(error ? (error.message ?? "That didn't work") : null);
+        }}
+      >
+        Let io change your Google calendars
+      </button>
+      {error ? (
+        <div role="alert" className="text-xs text-red-600">
+          {error}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** What went wrong with a change to an event, and what can be done about it */
+function useEventError() {
+  const client = useApolloClient();
+  const [error, setError] = useState<{
+    message: string;
+    isPermissionNeeded?: boolean;
+  } | null>(null);
+
+  return {
+    clearError: () => setError(null),
+    showError: async (error: unknown) => {
+      console.error("Failed to change event:", error);
+      const code =
+        CombinedGraphQLErrors.is(error) && error.errors[0]?.extensions?.code;
+      if (code === "EVENT_CHANGED") {
+        await client
+          .refetchQueries({ include: [JournalEntryDocument] })
+          .catch(() => {});
+        setError({
+          message:
+            "It was changed in Google Calendar in the meantime. This is how it is now, so check it and try again.",
+        });
+        return;
+      }
+      setError({
+        message: error instanceof Error ? error.message : "That didn't work",
+        isPermissionNeeded: code === "CALENDAR_PERMISSION_NEEDED",
+      });
+    },
+    errorElement: error ? (
+      <div className="flex flex-col gap-1">
+        <div role="alert" className="text-xs text-red-600">
+          {error.message}
+        </div>
+        {error.isPermissionNeeded ? <AllowCalendarEditing /> : null}
+      </div>
+    ) : null,
+  };
+}
+
+interface EventFormValues {
+  summary: string;
+  isAllDay: boolean;
+  startDate: string;
+  startTime: string;
+  endDate: string;
+  endTime: string;
+  location: string;
+  isFree: boolean;
+}
+
+// Times as they're read off a clock, whichever one, for counting with
+const toClock = (date: string, time: string) =>
+  Date.parse(`${date}T${time || "00:00"}Z`);
+const fromClock = (clock: number) => {
+  const [date, time] = new Date(clock).toISOString().split("T");
+  return { date: date!, time: time!.slice(0, 5) };
+};
+
+const getLength = (values: EventFormValues) =>
+  toClock(values.endDate, values.endTime) -
+  toClock(values.startDate, values.startTime);
+
+const toTimes = (values: EventFormValues) =>
+  values.isAllDay
+    ? { start: values.startDate, end: values.endDate }
+    : {
+        start: `${values.startDate}T${values.startTime}`,
+        end: `${values.endDate}T${values.endTime}`,
+      };
+
+const toFormValues = (
+  event: PopupEvent,
+  userTimeZone: string | null | undefined,
+): EventFormValues => {
+  const isAllDay = event.datetype === "date";
+  const timeZone = getEventTimeZone(event, userTimeZone);
+  const start = new TZDate(event.start, timeZone);
+  // Events are stored a millisecond before they end
+  const end = new TZDate(
+    addMilliseconds(event.end, isAllDay ? 0 : 1),
+    timeZone,
+  );
+  return {
+    summary: event.summary ?? "",
+    isAllDay,
+    startDate: format(start, "yyyy-MM-dd"),
+    startTime: isAllDay ? "12:00" : format(start, "HH:mm"),
+    endDate: format(end, "yyyy-MM-dd"),
+    endTime: isAllDay ? "13:00" : format(end, "HH:mm"),
+    location: event.location ?? "",
+    isFree: event.transparency === "TRANSPARENT",
+  };
+};
+
+/** Changes an event, or the one occurrence of one that repeats */
+export function EventForm({
+  event,
+  timeZone: userTimeZone,
+  onDone,
+}: {
+  event: PopupEvent;
+  timeZone: string | null | undefined;
+  /** Saved or deleted, or cancelled */
+  onDone: (result: "changed" | "cancelled") => void;
+}) {
+  const client = useApolloClient();
+  const locations = useQuery(UserLocationsDocumentDocument).data?.user
+    ?.locations;
+  const datalistId = useId();
+  const [updateEvent] = useMutation(UpdateEventDocument);
+  const [deleteEvent] = useMutation(DeleteEventDocument);
+  const { clearError, showError, errorElement } = useEventError();
+
+  const initialValues = toFormValues(event, userTimeZone);
+  const {
+    formState: { isSubmitting },
+    getValues,
+    handleSubmit,
+    register,
+    setValue,
+    control,
+  } = useForm<EventFormValues>({
+    defaultValues: initialValues,
+    // What's changed elsewhere meanwhile, apart from what's been changed here
+    values: initialValues,
+    resetOptions: { keepDirtyValues: true },
+  });
+  const isAllDay = useWatch({ control, name: "isAllDay" });
+  const hasGuests = event.guests?.some(({ isSelf }) => !isSelf);
+
+  const finish = () => {
+    window.dispatchEvent(new Event(REFRESH_DIARY_EVENT));
+    onDone("changed");
+  };
+
+  const save = handleSubmit(async (values, submitEvent) => {
+    clearError();
+    const times = toTimes(values);
+    if (isAllDay ? times.end < times.start : times.end <= times.start) {
+      void showError(new Error("It has to end after it starts"));
+      return;
+    }
+    const before = toTimes(initialValues);
+    const data: GQEventInput = {};
+    for (const field of ["summary", "location"] as const) {
+      const value = values[field].trim();
+      if (value !== initialValues[field].trim()) data[field] = value;
+    }
+    if (values.isFree !== initialValues.isFree) {
+      data.transparency = values.isFree ? "TRANSPARENT" : "OPAQUE";
+    }
+    if (times.start !== before.start || times.end !== before.end) {
+      Object.assign(data, times, {
+        timeZone: userTimeZone || DEFAULT_TIMEZONE,
+      });
+    }
+
+    try {
+      if (Object.keys(data).length) {
+        const { submitter } = (submitEvent as React.SyntheticEvent)
+          .nativeEvent as SubmitEvent;
+        await updateEvent({
+          variables: {
+            input: {
+              id: event.id,
+              version: event.version!,
+              isTellingGuests: submitter?.getAttribute("value") === "tell",
+              data,
+            },
+          },
+        });
+      }
+      finish();
+    } catch (error) {
+      await showError(error);
+    }
+  });
+
+  const remove = async () => {
+    if (
+      !confirm(
+        `Delete ${event.seriesId ? "this occurrence of " : ""}"${event.summary ?? ""}"?${hasGuests ? " Its guests get an email about it." : ""}`,
+      )
+    ) {
+      return;
+    }
+    clearError();
+    try {
+      await deleteEvent({
+        variables: {
+          input: {
+            id: event.id,
+            version: event.version!,
+            isTellingGuests: Boolean(hasGuests),
+          },
+        },
+      });
+      finish();
+      removeEventFromCache(client.cache, event.id);
+    } catch (error) {
+      await showError(error);
+    }
+  };
+
+  /** The end moves along with the start, for it to stay as long */
+  const registerStart = (name: "startDate" | "startTime") => {
+    const field = register(name);
+    return {
+      ...field,
+      onChange: async (e: ChangeEvent<HTMLInputElement>) => {
+        const length = getLength(getValues());
+        await field.onChange(e);
+        const { startDate, startTime } = getValues();
+        const end = toClock(startDate, startTime) + length;
+        // Not while it's being typed
+        if (Number.isNaN(end)) return;
+        const { date, time } = fromClock(end);
+        setValue("endDate", date, { shouldDirty: true });
+        setValue("endTime", time, { shouldDirty: true });
+      },
+    };
+  };
+
+  return (
+    <form
+      onSubmit={save}
+      className="flex w-full max-w-xl flex-col gap-2 text-sm"
+    >
+      <input
+        type="text"
+        aria-label="Title"
+        placeholder="Title"
+        required
+        autoComplete="off"
+        {...register("summary")}
+        className={`${inputClassName} pr-8 text-xl font-semibold`}
+      />
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+        <span className="flex gap-1">
+          <input
+            type="date"
+            aria-label="Start date"
+            required
+            {...registerStart("startDate")}
+            className={inputClassName}
+          />
+          {isAllDay ? null : (
+            <input
+              type="time"
+              aria-label="Start time"
+              required
+              {...registerStart("startTime")}
+              className={inputClassName}
+            />
+          )}
+        </span>
+        –
+        <span className="flex gap-1">
+          <input
+            type="date"
+            aria-label="End date"
+            required
+            {...register("endDate")}
+            className={inputClassName}
+          />
+          {isAllDay ? null : (
+            <input
+              type="time"
+              aria-label="End time"
+              required
+              {...register("endTime")}
+              className={inputClassName}
+            />
+          )}
+        </span>
+        <label className="flex gap-1">
+          <input type="checkbox" {...register("isAllDay")} /> All day
+        </label>
+      </div>
+      <label className="flex gap-1">
+        📍
+        <input
+          type="text"
+          aria-label="Place"
+          placeholder="Place"
+          autoComplete="off"
+          list={datalistId}
+          {...register("location")}
+          className={`flex-1 ${inputClassName}`}
+        />
+      </label>
+      <datalist id={datalistId}>
+        {locations?.map(({ id, name, knownAddresses }) => (
+          <option key={id} value={knownAddresses?.[0] ?? name} label={name} />
+        ))}
+      </datalist>
+      <label className="flex gap-1">
+        <input type="checkbox" {...register("isFree")} /> Leaves me free
+      </label>
+      {errorElement}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className={primaryButtonClassName}
+        >
+          {isSubmitting ? "Saving…" : hasGuests ? "Save quietly" : "Save"}
+        </button>
+        {hasGuests ? (
+          <button
+            type="submit"
+            value="tell"
+            disabled={isSubmitting}
+            className={primaryButtonClassName}
+          >
+            Save &amp; email guests
+          </button>
+        ) : null}
+        <button
+          type="button"
+          disabled={isSubmitting}
+          onClick={() => onDone("cancelled")}
+          className="cursor-pointer px-1 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Cancel
+        </button>
+        {event.isOrganizer ? (
+          <button
+            type="button"
+            title="Delete"
+            aria-label="Delete"
+            disabled={isSubmitting}
+            onClick={remove}
+            className="ml-auto cursor-pointer text-xl"
+          >
+            🗑️
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}

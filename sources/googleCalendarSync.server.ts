@@ -12,7 +12,7 @@ import {
 import { wrapSources } from "./utils.server";
 
 /** Raise it when toStoredEvent changes, for every event to be stored again */
-const SYNC_VERSION = 2;
+const SYNC_VERSION = 3;
 
 /**
  * Gets what changed in the user's Google calendars since the last time, or
@@ -65,7 +65,7 @@ export function syncGoogleCalendars(
               throw error;
             },
           );
-      const { events, timeZone, syncToken } =
+      const { events, timeZone, isWritable, syncToken } =
         changes ?? (await listGoogleCalendarEvents(token, calendarId));
       yield `Fetched ${events.length} ${changes ? "changes" : "events"}`;
 
@@ -80,6 +80,7 @@ export function syncGoogleCalendars(
           _io_userId: user.id,
           _io_userDataSourceId: id,
           _io_timeZone: timeZone,
+          _io_isWritable: isWritable,
         });
       }
 

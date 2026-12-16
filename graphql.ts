@@ -83,6 +83,11 @@ import {
   WorkoutLocationsView,
   Workouts,
 } from "./models/workout.server";
+import {
+  canEditGoogleCalendars,
+  deleteEvent,
+  updateEvent,
+} from "./sources/googleCalendarEditing.server";
 import { getUserIcalTodosBetween, IcalEvents } from "./sources/ical.server";
 import { MyFitnessPalFoodEntries } from "./sources/myfitnesspal.server";
 import { OpenBankingAccounts } from "./sources/openbanking.server";
@@ -223,6 +228,12 @@ const toTodoFields = async (userId: string, data: GQTodoInput) => {
     ...(locationId === undefined ? undefined : { _io_locationId: locationId }),
   };
 };
+
+/** Without the fields given as null, as if they weren't given */
+const omitNull = <T extends object>(fields: T) =>
+  Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== null),
+  ) as { [K in keyof T]: Exclude<T[K], null> };
 
 export const resolvers: GQResolvers<
   { user: NonNullable<Awaited<ReturnType<typeof authUser>>> | null } | undefined
@@ -713,6 +724,12 @@ export const resolvers: GQResolvers<
         __typename: "Event",
       }));
     },
+    canEditCalendars: async (_parent, _args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return canEditGoogleCalendars(user.id);
+    },
     inboxEmailCount: async (_parent, _args, context) => {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
@@ -1112,6 +1129,28 @@ export const resolvers: GQResolvers<
       }
 
       return args.id;
+    },
+    updateEvent: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      const event = await updateEvent(user, {
+        ...args.input,
+        data: omitNull(args.input.data),
+      });
+
+      return {
+        __typename: "UpdateEventPayload",
+        event: event && { ...event, __typename: "Event" },
+      };
+    },
+    deleteEvent: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      await deleteEvent(user, args.input);
+
+      return args.input.id;
     },
     completeTodoSchedule: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
@@ -2098,6 +2137,9 @@ export const typeDefs = gql`
     updateTodo(input: UpdateTodoInput!): UpdateTodoPayload
     deleteTodo(id: String!): String
 
+    updateEvent(input: UpdateEventInput!): UpdateEventPayload
+    deleteEvent(input: DeleteEventInput!): String
+
     snoozeExerciseSchedule(
       input: SnoozeExerciseScheduleInput!
     ): SnoozeExerciseSchedulePayload
@@ -2123,6 +2165,36 @@ export const typeDefs = gql`
     updateWorkoutWorkedOutAt(
       input: UpdateWorkoutWorkedOutAtInput!
     ): UpdateWorkoutPayload
+  }
+
+  "What isn't given is left as it is"
+  input EventInput {
+    summary: String
+    location: String
+    "TRANSPARENT or OPAQUE"
+    transparency: String
+    "Like 2026-12-16T09:00, or 2026-12-16 for an all-day event"
+    start: String
+    "The last day itself, for an all-day event"
+    end: String
+    "That the times are in, the user's if it isn't given"
+    timeZone: String
+  }
+  input UpdateEventInput {
+    id: ID!
+    "The event's, for a change made elsewhere since not to be lost"
+    version: String!
+    "Whether to email the guests about it"
+    isTellingGuests: Boolean
+    data: EventInput!
+  }
+  input DeleteEventInput {
+    id: ID!
+    version: String!
+    isTellingGuests: Boolean
+  }
+  type UpdateEventPayload {
+    event: Event
   }
 
   input IntervalInput {
@@ -2207,6 +2279,8 @@ export const typeDefs = gql`
     futureBusynessFraction: Float
     inboxEmailCount: Int
     dataSources: [UserDataSource!]
+    "Whether io has been allowed to change what's in their Google calendars"
+    canEditCalendars: Boolean
     trips: [Trip!]
     """
     The weather closest in time to \`at\` (within a few hours), near \`geohash\`,
@@ -2463,6 +2537,20 @@ export const typeDefs = gql`
     description: String
     "The user data sources it was scraped from, more than one when it's in several calendars"
     dataSourceIds: [ID!]
+    "The repeating event it's an occurrence of, if it is"
+    seriesId: ID
+    guests: [EventGuest!]
+    "Whether it's the user's own, rather than an invitation"
+    isOrganizer: Boolean
+    "To change it with, null if the user can't"
+    version: String
+  }
+
+  type EventGuest {
+    name: String!
+    "needsAction, accepted, tentative or declined"
+    response: String!
+    isSelf: Boolean!
   }
 
   type Location {

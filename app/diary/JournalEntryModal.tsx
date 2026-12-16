@@ -10,17 +10,23 @@ import {
   intervalToDuration,
   roundToNearestMinutes,
 } from "date-fns";
-import { Fragment, use } from "react";
+import { Fragment, use, useRef, useState } from "react";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
 import { JournalEntryDocument } from "../../graphql.generated/graphql";
 import { useCurrentTime } from "../../hooks";
 import { formatShortDuration } from "../../models/workout";
 import { DataSource } from "../../sources/dataSource";
-import { DEFAULT_TIMEZONE, isUTCMidnight } from "../../utils";
+import { DEFAULT_TIMEZONE } from "../../utils";
 import { getEventIcon } from "./DiaryAgendaDayEvent";
 import { getTripIcon } from "./DiaryAgendaDayTrip";
 import { getStationName } from "./diaryUtils";
+import {
+  AllowCalendarEditing,
+  EventForm,
+  getEventTimeZone,
+  type PopupEvent,
+} from "./EventForm";
 
 const linkClassName = "text-[#edab00] hover:text-[#edab00]/80";
 
@@ -120,6 +126,7 @@ gql`
     user {
       id
       timeZone
+      canEditCalendars
       journalEntry(type: $type, id: $id) {
         __typename
         ... on Todo {
@@ -169,6 +176,14 @@ gql`
           transparency
           description
           dataSourceIds
+          seriesId
+          guests {
+            name
+            response
+            isSelf
+          }
+          isOrganizer
+          version
         }
       }
     }
@@ -247,6 +262,112 @@ function EntryPopup({
   );
 }
 
+const guestResponses: Record<string, string> = {
+  accepted: "✅",
+  tentative: "🤷",
+  declined: "❌",
+};
+
+/** An event, to see and to change */
+function EventPopup({
+  event,
+  timeZone,
+  canEditCalendars,
+}: {
+  event: PopupEvent;
+  timeZone: string | null | undefined;
+  canEditCalendars: boolean;
+}) {
+  const now = useCurrentTime();
+  const ref = useRef<HTMLDivElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const close = () => ref.current?.closest("dialog")?.close();
+
+  if (isEditing && event.version) {
+    return (
+      <div ref={ref} className="w-full max-w-xl">
+        <EventForm
+          event={event}
+          timeZone={timeZone}
+          onDone={(result) => {
+            if (result === "changed") close();
+            setIsEditing(false);
+          }}
+        />
+      </div>
+    );
+  }
+
+  const isAllDay = event.datetype === "date";
+  return (
+    <div ref={ref}>
+      <EntryPopup
+        icon={getEventIcon(event, event.end < now)}
+        title={
+          <>
+            {event.summary}
+            {event.version && canEditCalendars ? (
+              <button
+                type="button"
+                title="Edit"
+                aria-label="Edit"
+                onClick={() => setIsEditing(true)}
+                className="cursor-pointer text-base"
+              >
+                ✏️
+              </button>
+            ) : null}
+          </>
+        }
+        start={event.start}
+        end={event.end}
+        isAllDay={isAllDay}
+        timeZone={getEventTimeZone(event, timeZone)}
+        timeNote={
+          event.transparency === "TRANSPARENT" ? (
+            <span className="text-stone-400"> · free</span>
+          ) : null
+        }
+        sources={
+          <SourceWidget
+            dataSource={DataSource.ICal}
+            // Every calendar, for an event from before it was stored
+            userDataSourceIds={event.dataSourceIds}
+          />
+        }
+      >
+        {event.location ? (
+          <div className="text-sm">📍 {event.location}</div>
+        ) : null}
+        {/* Unless it's the description's own, linked to there */}
+        {event.url && !event.description?.includes(event.url) ? (
+          <a
+            href={event.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`text-sm ${linkClassName}`}
+          >
+            <FontAwesomeIcon icon={faExternalLink} /> Open link
+          </a>
+        ) : null}
+        {event.guests?.some(({ isSelf }) => !isSelf) ? (
+          <ul className="flex flex-wrap gap-x-3 text-sm">
+            {event.guests.map(({ name, response, isSelf }) => (
+              <li key={name} className={isSelf ? "text-stone-400" : undefined}>
+                {guestResponses[response] ?? "❔"} {name}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {event.description?.trim() ? (
+          <EventDescription description={event.description.trim()} />
+        ) : null}
+        {event.version && !canEditCalendars ? <AllowCalendarEditing /> : null}
+      </EntryPopup>
+    </div>
+  );
+}
+
 export default function JournalEntryModal({
   params,
 }: {
@@ -258,8 +379,9 @@ export default function JournalEntryModal({
 
   const { data, loading } = useQuery(JournalEntryDocument, {
     variables: { type: entityType!, id: entityId! },
+    // An event can have been changed since it was last opened
+    fetchPolicy: "cache-and-network",
   });
-  const now = useCurrentTime();
 
   if (entityType === "Todo") {
     return (
@@ -337,47 +459,12 @@ export default function JournalEntryModal({
     }
 
     if (entry?.__typename === "Event") {
-      const isAllDay = entry.datetype === "date";
       return (
-        <EntryPopup
-          icon={getEventIcon(entry, entry.end < now)}
-          title={entry.summary}
-          start={entry.start}
-          end={entry.end}
-          isAllDay={isAllDay}
-          // All-day events are at midnight, in UTC in some calendars
-          timeZone={isAllDay && isUTCMidnight(entry.start) ? "UTC" : timeZone}
-          timeNote={
-            entry.transparency === "TRANSPARENT" ? (
-              <span className="text-stone-400"> · free</span>
-            ) : null
-          }
-          sources={
-            <SourceWidget
-              dataSource={DataSource.ICal}
-              // Every calendar, for an event from before it was stored
-              userDataSourceIds={entry.dataSourceIds}
-            />
-          }
-        >
-          {entry.location ? (
-            <div className="text-sm">📍 {entry.location}</div>
-          ) : null}
-          {/* Unless it's the description's own, linked to there */}
-          {entry.url && !entry.description?.includes(entry.url) ? (
-            <a
-              href={entry.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`text-sm ${linkClassName}`}
-            >
-              <FontAwesomeIcon icon={faExternalLink} /> Open link
-            </a>
-          ) : null}
-          {entry.description?.trim() ? (
-            <EventDescription description={entry.description.trim()} />
-          ) : null}
-        </EntryPopup>
+        <EventPopup
+          event={entry}
+          timeZone={data?.user?.timeZone}
+          canEditCalendars={Boolean(data?.user?.canEditCalendars)}
+        />
       );
     }
 

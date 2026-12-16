@@ -12,6 +12,7 @@ import {
   IcalEvents,
   isDeclinedByIo,
 } from "../sources/ical.server";
+import { pick } from "../utils";
 import type { ProxyCollection } from "../utils.server";
 import type { CalendarEvent } from "./event";
 import type { IUser } from "./user";
@@ -51,10 +52,20 @@ export async function getUserEventsBetween(
         dataSourceIds: event._io_userDataSourceId
           ? [event._io_userDataSourceId]
           : [],
+        seriesId: null,
+        guests: [],
+        isOrganizer: false,
+        editableIn: null,
+        version: null,
       }),
     ),
   ]);
   const replacedFeedIds = getReplacedFeedIds(user);
+  const ownEmails = new Set(
+    googleCalendarEvents.flatMap(({ guests }) =>
+      guests.filter(({ isSelf }) => isSelf).map(({ email }) => email),
+    ),
+  );
 
   const events: CalendarEvent[] = [];
   for (const event of [
@@ -74,8 +85,22 @@ export async function getUserEventsBetween(
         ...sameEvent.dataSourceIds,
         ...event.dataSourceIds,
       ];
+      // It's an invitation in the user's other calendars when it's their own in
+      // one of them, which is then the one to change it in
+      if (event.isOrganizer && !sameEvent.isOrganizer) {
+        Object.assign(
+          sameEvent,
+          pick(event, "id", "isOrganizer", "editableIn", "version"),
+        );
+      }
     } else {
-      events.push(event);
+      events.push({
+        ...event,
+        guests: event.guests.map((guest) => ({
+          ...guest,
+          isSelf: ownEmails.has(guest.email),
+        })),
+      });
     }
   }
   return events;

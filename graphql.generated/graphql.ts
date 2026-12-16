@@ -72,6 +72,26 @@ export type CreateWorkoutInput = {
   data: CreateWorkoutDataInput;
 };
 
+export type DeleteEventInput = {
+  id: string | number;
+  isTellingGuests?: boolean | null | undefined;
+  version: string;
+};
+
+/** What isn't given is left as it is */
+export type EventInput = {
+  /** The last day itself, for an all-day event */
+  end?: string | null | undefined;
+  location?: string | null | undefined;
+  /** Like 2026-12-16T09:00, or 2026-12-16 for an all-day event */
+  start?: string | null | undefined;
+  summary?: string | null | undefined;
+  /** That the times are in, the user's if it isn't given */
+  timeZone?: string | null | undefined;
+  /** TRANSPARENT or OPAQUE */
+  transparency?: string | null | undefined;
+};
+
 export type IntervalInput = {
   end: Date;
   start: Date;
@@ -111,6 +131,15 @@ export type TodoInput = {
 
 export type UnsnoozeExerciseScheduleInput = {
   exerciseScheduleId: string | number;
+};
+
+export type UpdateEventInput = {
+  data: EventInput;
+  id: string | number;
+  /** Whether to email the guests about it */
+  isTellingGuests?: boolean | null | undefined;
+  /** The event's, for a change made elsewhere since not to be lost */
+  version: string;
 };
 
 export type UpdateTodoInput = {
@@ -299,6 +328,20 @@ export type DeleteTodoMutationVariables = Exact<{
 
 export type DeleteTodoMutation = { deleteTodo: string | null };
 
+export type UpdateEventMutationVariables = Exact<{
+  input: UpdateEventInput;
+}>;
+
+
+export type UpdateEventMutation = { updateEvent: { __typename: 'UpdateEventPayload', event: { __typename: 'Event', id: string, created: Date | null, summary: string | null, start: Date, end: Date, datetype: string, location: string | null, url: string | null, transparency: string | null, description: string | null, dataSourceIds: Array<string> | null, seriesId: string | null, isOrganizer: boolean | null, version: string | null, guests: Array<{ __typename: 'EventGuest', name: string, response: string, isSelf: boolean }> | null } | null } | null };
+
+export type DeleteEventMutationVariables = Exact<{
+  input: DeleteEventInput;
+}>;
+
+
+export type DeleteEventMutation = { deleteEvent: string | null };
+
 export type UserTodoSchedulesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -310,10 +353,10 @@ export type JournalEntryQueryVariables = Exact<{
 }>;
 
 
-export type JournalEntryQuery = { user: { __typename: 'User', id: string, timeZone: string | null, journalEntry:
+export type JournalEntryQuery = { user: { __typename: 'User', id: string, timeZone: string | null, canEditCalendars: boolean | null, journalEntry:
       | { __typename: 'Achievement' }
       | { __typename: 'Delivery' }
-      | { __typename: 'Event', id: string, created: Date | null, summary: string | null, start: Date, end: Date, due: Date | null, datetype: string, location: string | null, url: string | null, transparency: string | null, description: string | null, dataSourceIds: Array<string> | null }
+      | { __typename: 'Event', id: string, created: Date | null, summary: string | null, start: Date, end: Date, due: Date | null, datetype: string, location: string | null, url: string | null, transparency: string | null, description: string | null, dataSourceIds: Array<string> | null, seriesId: string | null, isOrganizer: boolean | null, version: string | null, guests: Array<{ __typename: 'EventGuest', name: string, response: string, isSelf: boolean }> | null }
       | { __typename: 'GoalSet' }
       | { __typename: 'GoalTodo' }
       | { __typename: 'Meal' }
@@ -396,8 +439,10 @@ export const DiaryWeatherDocument = {"kind":"Document","definitions":[{"kind":"O
 export const UserSleepScheduleDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"UserSleepSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"sleepSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"bedtimes"}},{"kind":"Field","name":{"kind":"Name","value":"sleepMinutes"}},{"kind":"Field","name":{"kind":"Name","value":"getReadyMinutes"}}]}}]}}]}}]} as unknown as DocumentNode<UserSleepScheduleQuery, UserSleepScheduleQueryVariables>;
 export const UpdateTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateTodoInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"todo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"todoScheduleId"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]} as unknown as DocumentNode<UpdateTodoMutation, UpdateTodoMutationVariables>;
 export const DeleteTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"DeleteTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"deleteTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}]}}]} as unknown as DocumentNode<DeleteTodoMutation, DeleteTodoMutationVariables>;
+export const UpdateEventDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateEvent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateEventInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateEvent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"event"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"datetype"}},{"kind":"Field","name":{"kind":"Name","value":"location"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"transparency"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"dataSourceIds"}},{"kind":"Field","name":{"kind":"Name","value":"seriesId"}},{"kind":"Field","name":{"kind":"Name","value":"guests"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"response"}},{"kind":"Field","name":{"kind":"Name","value":"isSelf"}}]}},{"kind":"Field","name":{"kind":"Name","value":"isOrganizer"}},{"kind":"Field","name":{"kind":"Name","value":"version"}}]}}]}}]}}]} as unknown as DocumentNode<UpdateEventMutation, UpdateEventMutationVariables>;
+export const DeleteEventDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"DeleteEvent"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"DeleteEventInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"deleteEvent"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}]}]}}]} as unknown as DocumentNode<DeleteEventMutation, DeleteEventMutationVariables>;
 export const UserTodoSchedulesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"UserTodoSchedules"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"todoSchedules"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"frequency"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"years"}},{"kind":"Field","name":{"kind":"Name","value":"months"}},{"kind":"Field","name":{"kind":"Name","value":"weeks"}},{"kind":"Field","name":{"kind":"Name","value":"days"}},{"kind":"Field","name":{"kind":"Name","value":"hours"}},{"kind":"Field","name":{"kind":"Name","value":"minutes"}},{"kind":"Field","name":{"kind":"Name","value":"seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"snoozedUntil"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]} as unknown as DocumentNode<UserTodoSchedulesQuery, UserTodoSchedulesQueryVariables>;
-export const JournalEntryDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"JournalEntry"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"type"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"timeZone"}},{"kind":"Field","name":{"kind":"Name","value":"journalEntry"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"type"}}},{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"__typename"}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Todo"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Sleep"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"deviceId"}},{"kind":"Field","name":{"kind":"Name","value":"startedAt"}},{"kind":"Field","name":{"kind":"Name","value":"endedAt"}},{"kind":"Field","name":{"kind":"Name","value":"totalSleepTime"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Trip"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"legs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"from"}},{"kind":"Field","name":{"kind":"Name","value":"to"}},{"kind":"Field","name":{"kind":"Name","value":"fromLatitude"}},{"kind":"Field","name":{"kind":"Name","value":"fromLongitude"}},{"kind":"Field","name":{"kind":"Name","value":"toLatitude"}},{"kind":"Field","name":{"kind":"Name","value":"toLongitude"}},{"kind":"Field","name":{"kind":"Name","value":"mode"}},{"kind":"Field","name":{"kind":"Name","value":"badgeColor"}},{"kind":"Field","name":{"kind":"Name","value":"badgeTextColor"}},{"kind":"Field","name":{"kind":"Name","value":"badgeText"}}]}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Event"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"datetype"}},{"kind":"Field","name":{"kind":"Name","value":"location"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"transparency"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"dataSourceIds"}}]}}]}}]}}]}}]} as unknown as DocumentNode<JournalEntryQuery, JournalEntryQueryVariables>;
+export const JournalEntryDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"JournalEntry"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"type"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"timeZone"}},{"kind":"Field","name":{"kind":"Name","value":"canEditCalendars"}},{"kind":"Field","name":{"kind":"Name","value":"journalEntry"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"type"},"value":{"kind":"Variable","name":{"kind":"Name","value":"type"}}},{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"__typename"}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Todo"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Sleep"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"deviceId"}},{"kind":"Field","name":{"kind":"Name","value":"startedAt"}},{"kind":"Field","name":{"kind":"Name","value":"endedAt"}},{"kind":"Field","name":{"kind":"Name","value":"totalSleepTime"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Trip"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"legs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"from"}},{"kind":"Field","name":{"kind":"Name","value":"to"}},{"kind":"Field","name":{"kind":"Name","value":"fromLatitude"}},{"kind":"Field","name":{"kind":"Name","value":"fromLongitude"}},{"kind":"Field","name":{"kind":"Name","value":"toLatitude"}},{"kind":"Field","name":{"kind":"Name","value":"toLongitude"}},{"kind":"Field","name":{"kind":"Name","value":"mode"}},{"kind":"Field","name":{"kind":"Name","value":"badgeColor"}},{"kind":"Field","name":{"kind":"Name","value":"badgeTextColor"}},{"kind":"Field","name":{"kind":"Name","value":"badgeText"}}]}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Event"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"datetype"}},{"kind":"Field","name":{"kind":"Name","value":"location"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"transparency"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"dataSourceIds"}},{"kind":"Field","name":{"kind":"Name","value":"seriesId"}},{"kind":"Field","name":{"kind":"Name","value":"guests"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"response"}},{"kind":"Field","name":{"kind":"Name","value":"isSelf"}}]}},{"kind":"Field","name":{"kind":"Name","value":"isOrganizer"}},{"kind":"Field","name":{"kind":"Name","value":"version"}}]}}]}}]}}]}}]} as unknown as DocumentNode<JournalEntryQuery, JournalEntryQueryVariables>;
 export const UpdateWorkoutWorkedOutAtDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateWorkoutWorkedOutAt"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateWorkoutWorkedOutAtInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateWorkoutWorkedOutAt"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"workout"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"workedOutAt"}},{"kind":"Field","name":{"kind":"Name","value":"materializedAt"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}},{"kind":"Field","name":{"kind":"Name","value":"source"}}]}}]}}]}}]} as unknown as DocumentNode<UpdateWorkoutWorkedOutAtMutation, UpdateWorkoutWorkedOutAtMutationVariables>;
 export const UpdateWorkoutForWorkoutFormDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateWorkoutForWorkoutForm"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateWorkoutInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateWorkout"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"workout"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"workedOutAt"}},{"kind":"Field","name":{"kind":"Name","value":"materializedAt"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}},{"kind":"Field","name":{"kind":"Name","value":"source"}},{"kind":"Field","name":{"kind":"Name","value":"exercises"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"displayName"}},{"kind":"Field","name":{"kind":"Name","value":"comment"}},{"kind":"Field","name":{"kind":"Name","value":"setPRs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"allTimePR"}},{"kind":"Field","name":{"kind":"Name","value":"oneYearPR"}},{"kind":"Field","name":{"kind":"Name","value":"threeMonthPR"}}]}},{"kind":"Field","name":{"kind":"Name","value":"exerciseInfo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"aliases"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"isHidden"}},{"kind":"Field","name":{"kind":"Name","value":"inputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"options"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"value"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"tags"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"type"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"sets"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"comment"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"inputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"unit"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"assistType"}}]}},{"kind":"Field","name":{"kind":"Name","value":"meta"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"key"}},{"kind":"Field","name":{"kind":"Name","value":"value"}}]}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<UpdateWorkoutForWorkoutFormMutation, UpdateWorkoutForWorkoutFormMutationVariables>;
 export const CreateWorkoutForWorkoutFormDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"CreateWorkoutForWorkoutForm"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"CreateWorkoutInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"createWorkout"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"workout"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"workedOutAt"}},{"kind":"Field","name":{"kind":"Name","value":"materializedAt"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}},{"kind":"Field","name":{"kind":"Name","value":"source"}},{"kind":"Field","name":{"kind":"Name","value":"exercises"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"displayName"}},{"kind":"Field","name":{"kind":"Name","value":"comment"}},{"kind":"Field","name":{"kind":"Name","value":"setPRs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"allTimePR"}},{"kind":"Field","name":{"kind":"Name","value":"oneYearPR"}},{"kind":"Field","name":{"kind":"Name","value":"threeMonthPR"}}]}},{"kind":"Field","name":{"kind":"Name","value":"exerciseInfo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"aliases"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"isHidden"}},{"kind":"Field","name":{"kind":"Name","value":"inputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"options"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"value"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"tags"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"type"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"sets"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"comment"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"inputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"unit"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"assistType"}}]}},{"kind":"Field","name":{"kind":"Name","value":"meta"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"key"}},{"kind":"Field","name":{"kind":"Name","value":"value"}}]}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<CreateWorkoutForWorkoutFormMutation, CreateWorkoutForWorkoutFormMutationVariables>;
@@ -517,6 +562,12 @@ export type GQCreateWorkoutInput = {
   data: GQCreateWorkoutDataInput;
 };
 
+export type GQDeleteEventInput = {
+  id: Scalars['ID']['input'];
+  isTellingGuests?: InputMaybe<Scalars['Boolean']['input']>;
+  version: Scalars['String']['input'];
+};
+
 export type GQDelivery = GQJournalEntry & {
   __typename: 'Delivery';
   from: Scalars['String']['output'];
@@ -546,12 +597,41 @@ export type GQEvent = GQJournalEntry & {
   description?: Maybe<Scalars['String']['output']>;
   due?: Maybe<Scalars['Date']['output']>;
   end: Scalars['Date']['output'];
+  guests?: Maybe<Array<GQEventGuest>>;
   id: Scalars['ID']['output'];
+  /** Whether it's the user's own, rather than an invitation */
+  isOrganizer?: Maybe<Scalars['Boolean']['output']>;
   location?: Maybe<Scalars['String']['output']>;
+  /** The repeating event it's an occurrence of, if it is */
+  seriesId?: Maybe<Scalars['ID']['output']>;
   start: Scalars['Date']['output'];
   summary?: Maybe<Scalars['String']['output']>;
   transparency?: Maybe<Scalars['String']['output']>;
   url?: Maybe<Scalars['String']['output']>;
+  /** To change it with, null if the user can't */
+  version?: Maybe<Scalars['String']['output']>;
+};
+
+export type GQEventGuest = {
+  __typename: 'EventGuest';
+  isSelf: Scalars['Boolean']['output'];
+  name: Scalars['String']['output'];
+  /** needsAction, accepted, tentative or declined */
+  response: Scalars['String']['output'];
+};
+
+/** What isn't given is left as it is */
+export type GQEventInput = {
+  /** The last day itself, for an all-day event */
+  end?: InputMaybe<Scalars['String']['input']>;
+  location?: InputMaybe<Scalars['String']['input']>;
+  /** Like 2026-12-16T09:00, or 2026-12-16 for an all-day event */
+  start?: InputMaybe<Scalars['String']['input']>;
+  summary?: InputMaybe<Scalars['String']['input']>;
+  /** That the times are in, the user's if it isn't given */
+  timeZone?: InputMaybe<Scalars['String']['input']>;
+  /** TRANSPARENT or OPAQUE */
+  transparency?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type GQExerciseInfo = {
@@ -712,12 +792,14 @@ export type GQMutation = {
   completeTodoSchedule?: Maybe<GQCompleteTodoSchedulePayload>;
   createTodo?: Maybe<GQCreateTodoPayload>;
   createWorkout?: Maybe<GQUpdateWorkoutPayload>;
+  deleteEvent?: Maybe<Scalars['String']['output']>;
   deleteTodo?: Maybe<Scalars['String']['output']>;
   setNextSetLocation?: Maybe<GQSetNextSetLocationPayload>;
   setTodoScheduleLocation?: Maybe<GQSetTodoScheduleLocationPayload>;
   snoozeExerciseSchedule?: Maybe<GQSnoozeExerciseSchedulePayload>;
   snoozeTodoSchedule?: Maybe<GQSnoozeTodoSchedulePayload>;
   unsnoozeExerciseSchedule?: Maybe<GQUnsnoozeExerciseSchedulePayload>;
+  updateEvent?: Maybe<GQUpdateEventPayload>;
   updateTodo?: Maybe<GQUpdateTodoPayload>;
   updateWorkout?: Maybe<GQUpdateWorkoutPayload>;
   updateWorkoutWorkedOutAt?: Maybe<GQUpdateWorkoutPayload>;
@@ -736,6 +818,11 @@ export type GQMutationCreateTodoArgs = {
 
 export type GQMutationCreateWorkoutArgs = {
   input: GQCreateWorkoutInput;
+};
+
+
+export type GQMutationDeleteEventArgs = {
+  input: GQDeleteEventInput;
 };
 
 
@@ -766,6 +853,11 @@ export type GQMutationSnoozeTodoScheduleArgs = {
 
 export type GQMutationUnsnoozeExerciseScheduleArgs = {
   input: GQUnsnoozeExerciseScheduleInput;
+};
+
+
+export type GQMutationUpdateEventArgs = {
+  input: GQUpdateEventInput;
 };
 
 
@@ -965,6 +1057,20 @@ export type GQUnsnoozeExerciseSchedulePayload = {
   exerciseSchedule?: Maybe<GQExerciseSchedule>;
 };
 
+export type GQUpdateEventInput = {
+  data: GQEventInput;
+  id: Scalars['ID']['input'];
+  /** Whether to email the guests about it */
+  isTellingGuests?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The event's, for a change made elsewhere since not to be lost */
+  version: Scalars['String']['input'];
+};
+
+export type GQUpdateEventPayload = {
+  __typename: 'UpdateEventPayload';
+  event?: Maybe<GQEvent>;
+};
+
 export type GQUpdateTodoInput = {
   data: GQTodoInput;
   id: Scalars['ID']['input'];
@@ -1033,6 +1139,8 @@ export type GQUpdateWorkoutWorkedOutAtInput = {
 export type GQUser = {
   __typename: 'User';
   availableBalance?: Maybe<Scalars['Float']['output']>;
+  /** Whether io has been allowed to change what's in their Google calendars */
+  canEditCalendars?: Maybe<Scalars['Boolean']['output']>;
   dataSources?: Maybe<Array<GQUserDataSource>>;
   email?: Maybe<Scalars['String']['output']>;
   emailVerified?: Maybe<Scalars['Boolean']['output']>;
@@ -1338,9 +1446,12 @@ export type GQResolversTypes = {
   CreateWorkoutDataWorkoutSetMetaInput: GQCreateWorkoutDataWorkoutSetMetaInput;
   CreateWorkoutInput: GQCreateWorkoutInput;
   Date: ResolverTypeWrapper<Scalars['Date']['output']>;
+  DeleteEventInput: GQDeleteEventInput;
   Delivery: ResolverTypeWrapper<GQDelivery>;
   Duration: ResolverTypeWrapper<GQDuration>;
   Event: ResolverTypeWrapper<GQEvent>;
+  EventGuest: ResolverTypeWrapper<GQEventGuest>;
+  EventInput: GQEventInput;
   ExerciseInfo: ResolverTypeWrapper<GQExerciseInfo>;
   ExerciseInfoInput: ResolverTypeWrapper<GQExerciseInfoInput>;
   ExerciseInfoInstruction: ResolverTypeWrapper<GQExerciseInfoInstruction>;
@@ -1383,6 +1494,8 @@ export type GQResolversTypes = {
   TripLeg: ResolverTypeWrapper<GQTripLeg>;
   UnsnoozeExerciseScheduleInput: GQUnsnoozeExerciseScheduleInput;
   UnsnoozeExerciseSchedulePayload: ResolverTypeWrapper<GQUnsnoozeExerciseSchedulePayload>;
+  UpdateEventInput: GQUpdateEventInput;
+  UpdateEventPayload: ResolverTypeWrapper<GQUpdateEventPayload>;
   UpdateTodoInput: GQUpdateTodoInput;
   UpdateTodoPayload: ResolverTypeWrapper<GQUpdateTodoPayload>;
   UpdateWorkoutDataExercisesInput: GQUpdateWorkoutDataExercisesInput;
@@ -1427,9 +1540,12 @@ export type GQResolversParentTypes = {
   CreateWorkoutDataWorkoutSetMetaInput: GQCreateWorkoutDataWorkoutSetMetaInput;
   CreateWorkoutInput: GQCreateWorkoutInput;
   Date: Scalars['Date']['output'];
+  DeleteEventInput: GQDeleteEventInput;
   Delivery: GQDelivery;
   Duration: GQDuration;
   Event: GQEvent;
+  EventGuest: GQEventGuest;
+  EventInput: GQEventInput;
   ExerciseInfo: GQExerciseInfo;
   ExerciseInfoInput: GQExerciseInfoInput;
   ExerciseInfoInstruction: GQExerciseInfoInstruction;
@@ -1472,6 +1588,8 @@ export type GQResolversParentTypes = {
   TripLeg: GQTripLeg;
   UnsnoozeExerciseScheduleInput: GQUnsnoozeExerciseScheduleInput;
   UnsnoozeExerciseSchedulePayload: GQUnsnoozeExerciseSchedulePayload;
+  UpdateEventInput: GQUpdateEventInput;
+  UpdateEventPayload: GQUpdateEventPayload;
   UpdateTodoInput: GQUpdateTodoInput;
   UpdateTodoPayload: GQUpdateTodoPayload;
   UpdateWorkoutDataExercisesInput: GQUpdateWorkoutDataExercisesInput;
@@ -1567,13 +1685,23 @@ export type GQEventResolvers<ContextType = any, ParentType extends GQResolversPa
   description?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
   due?: Resolver<Maybe<GQResolversTypes['Date']>, ParentType, ContextType>;
   end?: Resolver<GQResolversTypes['Date'], ParentType, ContextType>;
+  guests?: Resolver<Maybe<Array<GQResolversTypes['EventGuest']>>, ParentType, ContextType>;
   id?: Resolver<GQResolversTypes['ID'], ParentType, ContextType>;
+  isOrganizer?: Resolver<Maybe<GQResolversTypes['Boolean']>, ParentType, ContextType>;
   location?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
+  seriesId?: Resolver<Maybe<GQResolversTypes['ID']>, ParentType, ContextType>;
   start?: Resolver<GQResolversTypes['Date'], ParentType, ContextType>;
   summary?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
   transparency?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
   url?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
+  version?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
+export type GQEventGuestResolvers<ContextType = any, ParentType extends GQResolversParentTypes['EventGuest'] = GQResolversParentTypes['EventGuest']> = {
+  isSelf?: Resolver<GQResolversTypes['Boolean'], ParentType, ContextType>;
+  name?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
+  response?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type GQExerciseInfoResolvers<ContextType = any, ParentType extends GQResolversParentTypes['ExerciseInfo'] = GQResolversParentTypes['ExerciseInfo']> = {
@@ -1722,12 +1850,14 @@ export type GQMutationResolvers<ContextType = any, ParentType extends GQResolver
   completeTodoSchedule?: Resolver<Maybe<GQResolversTypes['CompleteTodoSchedulePayload']>, ParentType, ContextType, RequireFields<GQMutationCompleteTodoScheduleArgs, 'input'>>;
   createTodo?: Resolver<Maybe<GQResolversTypes['CreateTodoPayload']>, ParentType, ContextType, RequireFields<GQMutationCreateTodoArgs, 'input'>>;
   createWorkout?: Resolver<Maybe<GQResolversTypes['UpdateWorkoutPayload']>, ParentType, ContextType, RequireFields<GQMutationCreateWorkoutArgs, 'input'>>;
+  deleteEvent?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType, RequireFields<GQMutationDeleteEventArgs, 'input'>>;
   deleteTodo?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType, RequireFields<GQMutationDeleteTodoArgs, 'id'>>;
   setNextSetLocation?: Resolver<Maybe<GQResolversTypes['SetNextSetLocationPayload']>, ParentType, ContextType, RequireFields<GQMutationSetNextSetLocationArgs, 'input'>>;
   setTodoScheduleLocation?: Resolver<Maybe<GQResolversTypes['SetTodoScheduleLocationPayload']>, ParentType, ContextType, RequireFields<GQMutationSetTodoScheduleLocationArgs, 'input'>>;
   snoozeExerciseSchedule?: Resolver<Maybe<GQResolversTypes['SnoozeExerciseSchedulePayload']>, ParentType, ContextType, RequireFields<GQMutationSnoozeExerciseScheduleArgs, 'input'>>;
   snoozeTodoSchedule?: Resolver<Maybe<GQResolversTypes['SnoozeTodoSchedulePayload']>, ParentType, ContextType, RequireFields<GQMutationSnoozeTodoScheduleArgs, 'input'>>;
   unsnoozeExerciseSchedule?: Resolver<Maybe<GQResolversTypes['UnsnoozeExerciseSchedulePayload']>, ParentType, ContextType, RequireFields<GQMutationUnsnoozeExerciseScheduleArgs, 'input'>>;
+  updateEvent?: Resolver<Maybe<GQResolversTypes['UpdateEventPayload']>, ParentType, ContextType, RequireFields<GQMutationUpdateEventArgs, 'input'>>;
   updateTodo?: Resolver<Maybe<GQResolversTypes['UpdateTodoPayload']>, ParentType, ContextType, RequireFields<GQMutationUpdateTodoArgs, 'input'>>;
   updateWorkout?: Resolver<Maybe<GQResolversTypes['UpdateWorkoutPayload']>, ParentType, ContextType, RequireFields<GQMutationUpdateWorkoutArgs, 'input'>>;
   updateWorkoutWorkedOutAt?: Resolver<Maybe<GQResolversTypes['UpdateWorkoutPayload']>, ParentType, ContextType, RequireFields<GQMutationUpdateWorkoutWorkedOutAtArgs, 'input'>>;
@@ -1849,6 +1979,10 @@ export type GQUnsnoozeExerciseSchedulePayloadResolvers<ContextType = any, Parent
   exerciseSchedule?: Resolver<Maybe<GQResolversTypes['ExerciseSchedule']>, ParentType, ContextType>;
 };
 
+export type GQUpdateEventPayloadResolvers<ContextType = any, ParentType extends GQResolversParentTypes['UpdateEventPayload'] = GQResolversParentTypes['UpdateEventPayload']> = {
+  event?: Resolver<Maybe<GQResolversTypes['Event']>, ParentType, ContextType>;
+};
+
 export type GQUpdateTodoPayloadResolvers<ContextType = any, ParentType extends GQResolversParentTypes['UpdateTodoPayload'] = GQResolversParentTypes['UpdateTodoPayload']> = {
   todo?: Resolver<Maybe<GQResolversTypes['Todo']>, ParentType, ContextType>;
 };
@@ -1859,6 +1993,7 @@ export type GQUpdateWorkoutPayloadResolvers<ContextType = any, ParentType extend
 
 export type GQUserResolvers<ContextType = any, ParentType extends GQResolversParentTypes['User'] = GQResolversParentTypes['User']> = {
   availableBalance?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  canEditCalendars?: Resolver<Maybe<GQResolversTypes['Boolean']>, ParentType, ContextType>;
   dataSources?: Resolver<Maybe<Array<GQResolversTypes['UserDataSource']>>, ParentType, ContextType>;
   email?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
   emailVerified?: Resolver<Maybe<GQResolversTypes['Boolean']>, ParentType, ContextType>;
@@ -1988,6 +2123,7 @@ export type GQResolvers<ContextType = any> = {
   Delivery?: GQDeliveryResolvers<ContextType>;
   Duration?: GQDurationResolvers<ContextType>;
   Event?: GQEventResolvers<ContextType>;
+  EventGuest?: GQEventGuestResolvers<ContextType>;
   ExerciseInfo?: GQExerciseInfoResolvers<ContextType>;
   ExerciseInfoInput?: GQExerciseInfoInputResolvers<ContextType>;
   ExerciseInfoInstruction?: GQExerciseInfoInstructionResolvers<ContextType>;
@@ -2023,6 +2159,7 @@ export type GQResolvers<ContextType = any> = {
   Trip?: GQTripResolvers<ContextType>;
   TripLeg?: GQTripLegResolvers<ContextType>;
   UnsnoozeExerciseSchedulePayload?: GQUnsnoozeExerciseSchedulePayloadResolvers<ContextType>;
+  UpdateEventPayload?: GQUpdateEventPayloadResolvers<ContextType>;
   UpdateTodoPayload?: GQUpdateTodoPayloadResolvers<ContextType>;
   UpdateWorkoutPayload?: GQUpdateWorkoutPayloadResolvers<ContextType>;
   User?: GQUserResolvers<ContextType>;

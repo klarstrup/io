@@ -38,6 +38,8 @@ interface GoogleCalendarTime {
  */
 export interface GoogleCalendarEvent {
   id: string;
+  /** Changes whenever the event does */
+  etag?: string;
   status: "confirmed" | "tentative" | "cancelled";
   iCalUID?: string;
   eventType?: string;
@@ -55,7 +57,17 @@ export interface GoogleCalendarEvent {
   recurringEventId?: string;
   originalStartTime?: GoogleCalendarTime;
   /** Self is whose calendar it's in */
-  attendees?: { self?: boolean; email?: string; responseStatus?: string }[];
+  organizer?: { self?: boolean };
+  guestsCanModify?: boolean;
+  /** Self is whose calendar it's in */
+  attendees?: {
+    self?: boolean;
+    email?: string;
+    displayName?: string;
+    responseStatus?: string;
+    /** A meeting room or the like */
+    resource?: boolean;
+  }[];
   hangoutLink?: string;
   conferenceData?: {
     entryPoints?: { entryPointType?: string; uri?: string }[];
@@ -68,6 +80,8 @@ export interface StoredGoogleCalendarEvent extends GoogleCalendarEvent {
   _io_userDataSourceId: string;
   /** The calendar's, which all-day events are in */
   _io_timeZone: string;
+  /** Whether the user can change what's in the calendar */
+  _io_isWritable: boolean;
   /** None for cancelled occurrences */
   _io_start?: Date;
   /** Its last millisecond, where Google's end is the first after it */
@@ -84,12 +98,13 @@ export const GoogleCalendarEvents = proxyCollection<StoredGoogleCalendarEvent>(
 
 export type GoogleCalendarIoMeta = Pick<
   StoredGoogleCalendarEvent,
-  "_io_userId" | "_io_userDataSourceId" | "_io_timeZone"
+  "_io_userId" | "_io_userDataSourceId" | "_io_timeZone" | "_io_isWritable"
 >;
 
 interface GoogleCalendarEventsPage {
   items: GoogleCalendarEvent[];
   timeZone: string;
+  accessRole: string;
   nextPageToken?: string;
   nextSyncToken?: string;
 }
@@ -107,10 +122,24 @@ export async function fetchGoogleCalendar<T>(
   accessToken: string,
   path: string,
   params: Record<string, string>,
+  change?: {
+    method: "PATCH" | "DELETE";
+    body?: object;
+    /** For it to fail with status 412 if it's been changed since */
+    etag?: string;
+  },
 ) {
   const response = await fetch(
     `https://www.googleapis.com/calendar/v3/${path}?${new URLSearchParams(params)}`,
-    { headers: { Authorization: `Bearer ${accessToken}` } },
+    {
+      method: change?.method,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...(change?.body && { "Content-Type": "application/json" }),
+        ...(change?.etag && { "If-Match": change.etag }),
+      },
+      body: change?.body && JSON.stringify(change.body),
+    },
   );
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
@@ -121,7 +150,8 @@ export async function fetchGoogleCalendar<T>(
       body?.error?.message ?? response.statusText,
     );
   }
-  return (await response.json()) as T;
+  // Nothing's left of what's deleted
+  return (response.status === 204 ? null : await response.json()) as T;
 }
 
 /**
@@ -153,6 +183,7 @@ export async function listGoogleCalendarEvents(
       return {
         events,
         timeZone: page.timeZone,
+        isWritable: ["writer", "owner"].includes(page.accessRole),
         syncToken: page.nextSyncToken,
       };
     }
@@ -275,6 +306,13 @@ function toCalendarEvent(event: StoredGoogleCalendarEvent): CalendarEvent {
     event.conferenceData?.entryPoints?.find(
       ({ entryPointType }) => entryPointType === "video",
     )?.uri ?? event.hangoutLink;
+  const isOrganizer =
+    event._io_isWritable && (!event.organizer || Boolean(event.organizer.self));
+  // Not birthdays, working locations and such, which are made elsewhere
+  const isEditable =
+    event._io_isWritable &&
+    (event.eventType ?? "default") === "default" &&
+    (isOrganizer || Boolean(event.guestsCanModify));
 
   return {
     id: event.id,
@@ -301,6 +339,19 @@ function toCalendarEvent(event: StoredGoogleCalendarEvent): CalendarEvent {
       ),
     ),
     dataSourceIds: [event._io_userDataSourceId],
+    seriesId: event.recurringEventId ?? null,
+    guests: (event.attendees ?? [])
+      .filter(({ resource }) => !resource)
+      .map(({ displayName, email = "", responseStatus, self }) => ({
+        __typename: "EventGuest",
+        email,
+        name: displayName ?? email,
+        response: responseStatus ?? "needsAction",
+        isSelf: Boolean(self),
+      })),
+    isOrganizer,
+    editableIn: isEditable ? event._io_userDataSourceId : null,
+    version: isEditable ? (event.etag ?? null) : null,
   };
 }
 
@@ -397,6 +448,7 @@ export function* getOccurrencesBetween(
       const occurrence = {
         ...event,
         id: getOccurrenceId(storedEvent, start),
+        seriesId: storedEvent.id,
         start,
         end: getRepeatEnd(event, start, storedEvent._io_timeZone),
       };

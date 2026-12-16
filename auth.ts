@@ -60,6 +60,7 @@ export const auth = betterAuth({
       scope: [
         "https://www.googleapis.com/auth/gmail.readonly",
         "https://www.googleapis.com/auth/calendar.readonly",
+        "https://www.googleapis.com/auth/calendar.events",
       ],
     },
   },

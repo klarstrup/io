@@ -7,6 +7,7 @@ import {
   toStoredEvent,
 } from "../sources/googleCalendar.server";
 import type { UserDataSource } from "../sources/utils";
+import { pick } from "../utils";
 
 const event = (fields: Partial<GoogleCalendarEvent>): GoogleCalendarEvent => ({
   id: "event-1",
@@ -25,6 +26,7 @@ const ioMeta = {
   _io_userId: "user",
   _io_userDataSourceId: "source",
   _io_timeZone: "Europe/Copenhagen",
+  _io_isWritable: true,
 };
 
 /** What the diary gets of them, in 2026 unless they're looked for elsewhere */
@@ -271,6 +273,45 @@ describe("getOccurrencesBetween", () => {
       ),
     ).toBe(false);
     expect(isDeclined()).toBe(false);
+  });
+
+  test("it can be changed by whom it's of", () => {
+    const editing = (fields: Partial<GoogleCalendarEvent>, isWritable = true) =>
+      pick(
+        [
+          ...getOccurrencesBetween(
+            [
+              toStoredEvent(event({ etag: '"1"', ...fields }), {
+                ...ioMeta,
+                _io_isWritable: isWritable,
+              }),
+            ],
+            [],
+            { start: new Date("2026-03-01"), end: new Date("2026-03-04") },
+          ),
+        ][0]!,
+        "editableIn",
+        "version",
+      );
+    const ours = { editableIn: "source", version: '"1"' };
+    const neither = { editableIn: null, version: null };
+    const organizer = { self: true };
+    const attendees = [
+      { email: "me@example.com", self: true, responseStatus: "tentative" },
+      { email: "you@example.com", responseStatus: "accepted" },
+    ];
+
+    expect(editing({})).toEqual(ours);
+    expect(editing({ organizer, attendees })).toEqual(ours);
+    expect(editing({ organizer, eventType: "birthday" })).toEqual(neither);
+    expect(editing({ organizer }, false)).toEqual(neither);
+    // Google leaves out that it isn't
+    expect(editing({ organizer: {} })).toEqual(neither);
+    expect(editing({ organizer: {}, attendees })).toEqual(neither);
+    expect(
+      editing({ organizer: {}, attendees, guestsCanModify: true }),
+    ).toEqual(ours);
+    expect(editing({ organizer: {}, attendees }, false)).toEqual(neither);
   });
 
   test("the video call is its link, unless it's on a service that's gone", () => {
