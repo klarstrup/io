@@ -299,6 +299,60 @@ describe("getOccurrencesBetween", () => {
   });
 });
 
+describe("toStoredEvent", () => {
+  const repeatsUntil = (fields: Partial<GoogleCalendarEvent>) =>
+    toStoredEvent(event(fields), ioMeta)._io_repeatsUntil;
+
+  test("a series has when it's over, at most a day or so late", () => {
+    for (const recurrence of [
+      ["RRULE:FREQ=WEEKLY;UNTIL=20260323T090000Z"],
+      ["RRULE:FREQ=WEEKLY;COUNT=4"],
+      ["EXDATE:20260309T090000Z", "RRULE:FREQ=WEEKLY;COUNT=4"],
+    ]) {
+      const until = repeatsUntil({ recurrence })!;
+      expect(until >= new Date("2026-03-23T10:00:00Z")).toBe(true);
+      expect(until < new Date("2026-03-25T00:00:00Z")).toBe(true);
+    }
+  });
+
+  test("an all-day series is over when its last repeat is", () => {
+    const until = repeatsUntil({
+      start: { date: "2026-03-02" },
+      end: { date: "2026-03-05" },
+      recurrence: ["RRULE:FREQ=WEEKLY;UNTIL=20260309"],
+    })!;
+    expect(until >= new Date("2026-03-11T23:00:00Z")).toBe(true);
+    expect(until < new Date("2026-03-14T00:00:00Z")).toBe(true);
+  });
+
+  test("a series cut off before its first repeat still has that", () => {
+    const until = repeatsUntil({
+      recurrence: ["RRULE:FREQ=WEEKLY;UNTIL=20260101T000000Z"],
+    })!;
+    expect(until >= new Date("2026-03-02T10:00:00Z")).toBe(true);
+  });
+
+  test("an endless series, or a single event, has no such thing", () => {
+    expect(repeatsUntil({ recurrence: ["RRULE:FREQ=WEEKLY"] })).toBeUndefined();
+    expect(repeatsUntil({})).toBeUndefined();
+  });
+
+  test("a changed or cancelled occurrence has when it would have been", () => {
+    const occurrence = {
+      id: "event-1_20260309T090000Z",
+      recurringEventId: "event-1",
+      originalStartTime: { dateTime: "2026-03-09T10:00:00+01:00" },
+    };
+    const originalStart = new Date("2026-03-09T09:00:00Z");
+    expect(toStoredEvent(event(occurrence), ioMeta)).toMatchObject({
+      _io_originalStart: originalStart,
+    });
+    expect(
+      toStoredEvent({ ...occurrence, status: "cancelled" }, ioMeta),
+    ).toMatchObject({ _io_originalStart: originalStart });
+  });
+});
+
 describe("getReplacedFeedIds", () => {
   const feed = (id: string, url: string) =>
     ({ id, source: DataSource.ICal, config: { url } }) as UserDataSource;

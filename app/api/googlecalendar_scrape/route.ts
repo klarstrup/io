@@ -15,7 +15,7 @@ import { jsonStreamResponse } from "../scraper-utils";
 export const maxDuration = 60;
 
 /** Raise it when toStoredEvent changes, for every event to be stored again */
-const SYNC_VERSION = 1;
+const SYNC_VERSION = 2;
 
 export const GET = (request: NextRequest) =>
   jsonStreamResponse(async function* () {

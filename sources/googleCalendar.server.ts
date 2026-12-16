@@ -1,12 +1,16 @@
 import { TZDate } from "@date-fns/tz";
 import {
   addDays,
+  addMilliseconds,
   areIntervalsOverlapping,
+  differenceInMilliseconds,
   format,
   type Interval,
   max,
+  subDays,
   subMilliseconds,
 } from "date-fns";
+import { millisecondsInDay } from "date-fns/constants";
 import type { CalendarEvent } from "../models/event";
 import type { IUser } from "../models/user";
 import { proxyCollection } from "../utils.server";
@@ -68,6 +72,10 @@ export interface StoredGoogleCalendarEvent extends GoogleCalendarEvent {
   _io_start?: Date;
   /** Its last millisecond, where Google's end is the first after it */
   _io_end?: Date;
+  /** For a repeating event that stops, when it's sure to have */
+  _io_repeatsUntil?: Date;
+  /** For an occurrence changed or cancelled, when it would have been */
+  _io_originalStart?: Date;
 }
 
 export const GoogleCalendarEvents = proxyCollection<StoredGoogleCalendarEvent>(
@@ -195,7 +203,14 @@ export function toStoredEvent(
     "_io_userId" | "_io_userDataSourceId" | "_io_timeZone"
   >,
 ): StoredGoogleCalendarEvent {
-  if (!event.start || !event.end) return { ...event, ...ioMeta };
+  const storedEvent: StoredGoogleCalendarEvent = {
+    ...event,
+    ...ioMeta,
+    ...(event.originalStartTime && {
+      _io_originalStart: toDate(event.originalStartTime, ioMeta._io_timeZone),
+    }),
+  };
+  if (!event.start || !event.end) return storedEvent;
 
   const start = toDate(event.start, ioMeta._io_timeZone);
   let end = toDate(event.end, ioMeta._io_timeZone);
@@ -203,12 +218,25 @@ export function toStoredEvent(
   if (event.end.date && end <= start) {
     end = addDays(new TZDate(start, ioMeta._io_timeZone), 1);
   }
-  return {
-    ...event,
-    ...ioMeta,
-    _io_start: start,
-    _io_end: new Date(max([subMilliseconds(end, 1), start]).getTime()),
-  };
+  storedEvent._io_start = start;
+  storedEvent._io_end = new Date(
+    max([subMilliseconds(end, 1), start]).getTime(),
+  );
+
+  if (event.recurrence) {
+    const { rrule } = parseRecurrence(storedEvent);
+    const lastStart = rrule?.options.count
+      ? rrule.all().at(-1)
+      : rrule?.options.until;
+    if (lastStart) {
+      storedEvent._io_repeatsUntil = addMilliseconds(
+        max([lastStart, start]),
+        // A day more, as the rule's times are in no particular time zone
+        differenceInMilliseconds(end, start) + millisecondsInDay,
+      );
+    }
+  }
+  return storedEvent;
 }
 
 function toCalendarEvent(event: StoredGoogleCalendarEvent): CalendarEvent {
@@ -374,14 +402,24 @@ export async function* getUserGoogleCalendarEventsBetween(
           {
             recurrence: { $type: "string" },
             _io_start: { $lte: interval.end },
+            // Nor those that don't stop, which don't have it
+            _io_repeatsUntil: { $not: { $lt: interval.start } },
           },
         ],
       },
       { sort: { updated: -1 } },
     ).toArray(),
-    // Of all the user's repeating events, nearly all of which are found above
+    // Of any of the user's repeating events, to not wait for those above
     GoogleCalendarEvents.find(
-      { _io_userId: user.id, recurringEventId: { $type: "string" } },
+      {
+        _io_userId: user.id,
+        recurringEventId: { $type: "string" },
+        $nor: [
+          // Their events are far shorter, so they'd be over by the interval
+          { _io_originalStart: { $lt: subDays(interval.start, 31) } },
+          { _io_originalStart: { $gt: interval.end } },
+        ],
+      },
       {
         projection: {
           _id: 0,
