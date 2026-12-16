@@ -319,11 +319,136 @@ const weather = Array.from({ length: 24 * 6 }, (_, hour) => {
   };
 });
 
+// For the entries' own pages. Not for the others, as the list of sources shows
+// the first few of them.
+const entrySources = [
+  dataSource(
+    DataSource.GoogleCalendar,
+    "Sam’s calendar",
+    { sync: { isWritable: true } },
+    5,
+  ),
+  dataSource(DataSource.DSB, "DSB", {}, 6),
+  dataSource(
+    DataSource.Steam,
+    "Steam",
+    { steamid: "1", profile_url: "example" },
+    7,
+  ),
+];
+export const invitationId = "invitation";
+const invitation = {
+  _io_userId,
+  _io_userDataSourceId: entrySources[0]!.id,
+  _io_timeZone: timeZone,
+  _io_isWritable: true,
+  _io_start: at(1, 17),
+  _io_end: new Date(+at(1, 19) - 1),
+  id: invitationId,
+  iCalUID: invitationId,
+  etag: "1",
+  status: "confirmed",
+  summary: "Climbing with Alex",
+  location: "Boulder Barn, Climbing Street 1",
+  description:
+    '<p>There’s a new set! We’ll start with the <b>yellow</b> ones.</p><ul><li>chalk</li><li>shoes</li></ul><a href="https://example.com/new-set">All of the new problems</a>',
+  start: { dateTime: at(1, 17).toJSON() },
+  end: { dateTime: at(1, 19).toJSON() },
+  organizer: { self: false },
+  guestsCanModify: true,
+  attendees: [
+    {
+      email: "alex@example.com",
+      displayName: "Alex",
+      responseStatus: "accepted",
+    },
+    {
+      email: "robin@example.com",
+      displayName: "Robin",
+      responseStatus: "tentative",
+    },
+    {
+      email: "sam@example.com",
+      displayName: "Sam",
+      responseStatus: "accepted",
+      self: true,
+    },
+  ],
+};
+
+const stations = {
+  "Nørreport St.": { latitude: 55.683, longitude: 12.572 },
+  "København H": { latitude: 55.673, longitude: 12.565 },
+  "Roskilde St.": { latitude: 55.639, longitude: 12.088 },
+};
+const tripLeg = (
+  from: keyof typeof stations,
+  to: keyof typeof stations,
+  departureTime: Date,
+  arrivalTime: Date,
+  meansOfTransportation: string,
+  longBadgeText: string,
+  colorCode: string,
+) => ({
+  startDateTime: departureTime,
+  endDateTime: arrivalTime,
+  stops: [
+    {
+      location: { name: from, coordinate: stations[from] },
+      plannedTimeAndTrackInfo: { departureTime },
+    },
+    {
+      location: { name: to, coordinate: stations[to] },
+      plannedTimeAndTrackInfo: { arrivalTime },
+    },
+  ],
+  transports: [
+    {
+      meansOfTransportation,
+      badge: { longBadgeText, colorCode, badgeTextColor: "#ffffff" },
+    },
+  ],
+});
+export const tripId = "trip";
+const trip = {
+  _io_userId,
+  checkInId: tripId,
+  productSummary: {
+    trips: [
+      {
+        tripLegs: [
+          tripLeg(
+            "Nørreport St.",
+            "København H",
+            at(0, 7, 52),
+            at(0, 7, 57),
+            "S_TRAIN",
+            "B",
+            "#4faf46",
+          ),
+          tripLeg(
+            "København H",
+            "Roskilde St.",
+            at(0, 8, 6),
+            at(0, 8, 28),
+            "REGIONAL_TRAIN",
+            "RE",
+            "#4b9560",
+          ),
+        ],
+      },
+    ],
+  },
+};
+
+export const achievementId = "1-1-1";
+const achievementKey = { appid: 1, internal_key: 1 };
+
 /**
  * Fills the screenshots' own database with a made up user's data, and returns
  * the session cookie that signs in as them
  */
-export async function seed() {
+export async function seed({ isForEntries }: { isForEntries: boolean }) {
   const client = new MongoClient(`mongodb://${SCREENSHOTS_MONGODB_URI}`);
   const db = client.db();
   await db.dropDatabase();
@@ -337,7 +462,9 @@ export async function seed() {
         email: "sam@example.com",
         emailVerified: true,
         timeZone,
-        dataSources,
+        dataSources: isForEntries
+          ? [...dataSources, ...entrySources]
+          : dataSources,
         todoSchedules: [
           schedule(288, "Pull-Up", 4, 0),
           schedule(2, "Barbell Squat", 7, 60),
@@ -365,6 +492,33 @@ export async function seed() {
     withings_sleep_summary_series: sleeps,
     withings_measure_groups: measureGroups,
     tomorrow_intervals: weather,
+    ...(isForEntries && {
+      // Without a token, so Google isn't asked for anything
+      accounts: [
+        {
+          userId,
+          providerId: "google",
+          scope: "https://www.googleapis.com/auth/calendar.events",
+        },
+      ],
+      google_calendar_events: [invitation],
+      dsb_product_summaries: [trip],
+      steam_user_achievements: [
+        { ...achievementKey, steamid: "1", unlocked_at: at(-1, 22, 41) },
+      ],
+      steam_app_achievements: [
+        {
+          ...achievementKey,
+          name: "Top of the world",
+          description: "Finish the last boulder without falling",
+          icon_achieved: "achievement.jpg",
+          globalpercentage: 4.2,
+        },
+      ],
+      steam_store_items: [
+        { appid: 1, name: "Crux Quest", community_icon: "game" },
+      ],
+    }),
   })) {
     await db.collection(collection).insertMany(documents);
   }
