@@ -352,8 +352,6 @@ export async function* getUserGoogleCalendarEventsBetween(
   interval: Interval<Date, Date>,
   { includeSpanning = true }: IcalBetweenOptions = {},
 ) {
-  // At the same time and each in one batch, rather than the first 101 and then
-  // the rest, as it's the trips to the database that take the time
   const [events, replacedOccurrences] = await Promise.all([
     GoogleCalendarEvents.find(
       {
@@ -379,7 +377,7 @@ export async function* getUserGoogleCalendarEventsBetween(
           },
         ],
       },
-      { sort: { updated: -1 }, batchSize: 10_000 },
+      { sort: { updated: -1 } },
     ).toArray(),
     // Of all the user's repeating events, nearly all of which are found above
     GoogleCalendarEvents.find(
@@ -392,7 +390,6 @@ export async function* getUserGoogleCalendarEventsBetween(
           _io_userDataSourceId: 1,
           _io_timeZone: 1,
         },
-        batchSize: 10_000,
       },
     ).toArray(),
   ]);

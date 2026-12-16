@@ -16,7 +16,27 @@ const config: CodegenConfig = {
       preset: "client",
       plugins: [
         { typescript: { typesPrefix: "GQ" } },
-        { "typescript-resolvers": { typesPrefix: "GQ" } },
+        {
+          "typescript-resolvers": {
+            typesPrefix: "GQ",
+            mappers: {
+              JournalEntriesConnection:
+                "Omit<GQJournalEntriesConnection, 'nodes'> & { nodes: AsyncIterable<GQJournalEntryUnion> }",
+            },
+            // Lists can be generators too
+            customResolverFn: `(
+  parent: TParent,
+  args: TArgs,
+  context: TContext,
+  info: GraphQLResolveInfo
+) =>
+  | Promise<TResult>
+  | TResult
+  | (NonNullable<TResult> extends readonly (infer TItem)[]
+      ? AsyncIterable<TItem>
+      : never)`,
+          },
+        },
 //        { "typescript-operations": { typesPrefix: "GQ" } },
       ], // Generate both schema types and operation types
       config: {

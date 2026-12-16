@@ -96,18 +96,23 @@ export function proxyCollection<TSchema extends Document>(name: string) {
       property: K,
     ) {
       if (property === "find") {
-        return function (...args: Parameters<Collection<TSchema>["find"]>) {
+        return function (
+          ...[filter, options]: Parameters<Collection<TSchema>["find"]>
+        ) {
+          // Everything in one batch, rather than the first 101 and then the
+          // rest, as it's the trips to the database that take the time
+          const optionsWithBatchSize = { batchSize: 10_000, ...options };
           return {
             async *[Symbol.asyncIterator]() {
               const DB = await getDB();
 
-              yield* DB.collection(name).find(...args);
+              yield* DB.collection(name).find(filter, optionsWithBatchSize);
             },
             async toArray() {
               const DB = await getDB();
 
               return DB.collection(name)
-                .find(...args)
+                .find(filter, optionsWithBatchSize)
                 .toArray();
             },
           };

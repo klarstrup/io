@@ -3,6 +3,17 @@ import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } f
 import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-node/core';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
+export type ResolverFn<TResult, TParent, TContext, TArgs> = (
+  parent: TParent,
+  args: TArgs,
+  context: TContext,
+  info: GraphQLResolveInfo
+) =>
+  | Promise<TResult>
+  | TResult
+  | (NonNullable<TResult> extends readonly (infer TItem)[]
+      ? AsyncIterable<TItem>
+      : never)
 export type Omit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>;
 export type RequireFields<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> };
 /** Internal type. DO NOT USE DIRECTLY. */
@@ -1222,13 +1233,6 @@ export type ResolverWithResolve<TResult, TParent, TContext, TArgs> = {
 };
 export type Resolver<TResult, TParent = Record<PropertyKey, never>, TContext = Record<PropertyKey, never>, TArgs = Record<PropertyKey, never>> = ResolverFn<TResult, TParent, TContext, TArgs> | ResolverWithResolve<TResult, TParent, TContext, TArgs>;
 
-export type ResolverFn<TResult, TParent, TContext, TArgs> = (
-  parent: TParent,
-  args: TArgs,
-  context: TContext,
-  info: GraphQLResolveInfo
-) => Promise<TResult> | TResult;
-
 export type SubscriptionSubscribeFn<TResult, TParent, TContext, TArgs> = (
   parent: TParent,
   args: TArgs,
@@ -1351,7 +1355,7 @@ export type GQResolversTypes = {
   IntervalInput: GQIntervalInput;
   JSON: ResolverTypeWrapper<Scalars['JSON']['output']>;
   JSONObject: ResolverTypeWrapper<Scalars['JSONObject']['output']>;
-  JournalEntriesConnection: ResolverTypeWrapper<Omit<GQJournalEntriesConnection, 'nodes'> & { nodes: Array<GQResolversTypes['JournalEntryUnion']> }>;
+  JournalEntriesConnection: ResolverTypeWrapper<Omit<GQJournalEntriesConnection, 'nodes'> & { nodes: AsyncIterable<GQJournalEntryUnion> }>;
   JournalEntry: ResolverTypeWrapper<GQResolversInterfaceTypes<GQResolversTypes>['JournalEntry']>;
   JournalEntryUnion: ResolverTypeWrapper<GQResolversUnionTypes<GQResolversTypes>['JournalEntryUnion']>;
   Location: ResolverTypeWrapper<GQLocation>;
@@ -1440,7 +1444,7 @@ export type GQResolversParentTypes = {
   IntervalInput: GQIntervalInput;
   JSON: Scalars['JSON']['output'];
   JSONObject: Scalars['JSONObject']['output'];
-  JournalEntriesConnection: Omit<GQJournalEntriesConnection, 'nodes'> & { nodes: Array<GQResolversParentTypes['JournalEntryUnion']> };
+  JournalEntriesConnection: Omit<GQJournalEntriesConnection, 'nodes'> & { nodes: AsyncIterable<GQJournalEntryUnion> };
   JournalEntry: GQResolversInterfaceTypes<GQResolversParentTypes>['JournalEntry'];
   JournalEntryUnion: GQResolversUnionTypes<GQResolversParentTypes>['JournalEntryUnion'];
   Location: GQLocation;

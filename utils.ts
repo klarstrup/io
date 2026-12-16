@@ -170,6 +170,23 @@ export async function arrayFromAsyncIterable<T>(
   for await (const x of gen) out.push(x);
   return out;
 }
+/** Runs them all at once, yielding from each as soon as it has something */
+export async function* mergeGenerators<T>(gens: AsyncGenerator<T>[]) {
+  const promises: (Promise<{ r: IteratorResult<T>; i: number }> | null)[] =
+    gens.map(async (g, i) => ({ r: await g.next(), i }));
+
+  while (promises.some(Boolean)) {
+    const { r, i } = await Promise.race(promises.filter(Boolean));
+
+    if (r.done) {
+      promises[i] = null;
+    } else {
+      yield r.value;
+      promises[i] = gens[i]!.next().then((r) => ({ r, i }));
+    }
+  }
+}
+
 export function jsonReadableStreamFromAsyncIterable<T>(
   iterable: AsyncGenerator<T, T[]>,
 ) {

@@ -42,6 +42,7 @@ import {
 import { DataSource } from "../sources/utils";
 import {
   endOfDayButItRespectsDayStartHour,
+  mergeGenerators,
   rangeToQuery,
   unique,
 } from "../utils";
@@ -136,7 +137,7 @@ export const getUserJournalEntry = async (
   }
 };
 
-export const getUserJournalEntries = async (
+export const getUserJournalEntries = (
   user: IUser,
   fromDay: Date,
   toDay: Date,
@@ -153,8 +154,7 @@ export const getUserJournalEntries = async (
 
   let hasNextPage = false;
   let hasPreviousPage = false;
-  const entries: GQJournalEntryUnion[] = [];
-  const promises: Promise<unknown>[] = [];
+  const generators: AsyncGenerator<GQJournalEntryUnion>[] = [];
 
   const userId = user.id;
 
@@ -165,40 +165,40 @@ export const getUserJournalEntries = async (
       case "Todo":
         hasNextPage = true;
         hasPreviousPage = true;
-        promises.push(
-          Array.fromAsync(
-            getUserIcalTodosBetween(user, interval, { includeSpanning }),
-            (todo) =>
-              entries.push({
+        generators.push(
+          (async function* () {
+            for await (const todo of getUserIcalTodosBetween(user, interval, {
+              includeSpanning,
+            })) {
+              yield {
                 ...todo,
                 id: todo.uid,
                 todoScheduleId: todo._io_todoScheduleId,
                 locationId: todo._io_locationId,
                 __typename: "Todo",
-              } satisfies GQTodo),
-          ),
+              } satisfies GQTodo;
+            }
+          })(),
         );
         break;
       case "Event":
         hasNextPage = true;
         hasPreviousPage = true;
-        promises.push(
-          getUserEventsBetween(user, interval, { includeSpanning }).then(
-            (events) =>
-              entries.push(
-                ...events.map(
-                  (event) =>
-                    ({ ...event, __typename: "Event" }) satisfies GQEvent,
-                ),
-              ),
-          ),
+        generators.push(
+          (async function* () {
+            for (const event of await getUserEventsBetween(user, interval, {
+              includeSpanning,
+            })) {
+              yield { ...event, __typename: "Event" } satisfies GQEvent;
+            }
+          })(),
         );
         break;
       case "Workout":
         hasPreviousPage = true; // Workouts are only in the past
-        promises.push(
-          Array.fromAsync(
-            MaterializedWorkoutsView.find({
+        generators.push(
+          (async function* () {
+            for await (const workout of MaterializedWorkoutsView.find({
               userId,
               $or: [
                 { workedOutAt: intervalQuery },
@@ -206,9 +206,8 @@ export const getUserJournalEntries = async (
                 { workedOutAt: startOfDay(interval.start, { in: tz("UTC") }) },
               ],
               deletedAt: { $exists: false },
-            }),
-            (workout) =>
-              entries.push({
+            })) {
+              yield {
                 ...workout,
                 location: undefined,
                 exercises: workout.exercises.map(
@@ -247,33 +246,33 @@ export const getUserJournalEntries = async (
                 // The _id field of the MaterializedWorkoutsView is different from the Workouts document _ID
                 id: workout.id || workout._id.toString(),
                 __typename: "Workout",
-              } satisfies GQWorkout),
-          ),
+              } satisfies GQWorkout;
+            }
+          })(),
         );
         break;
       case "Sleep":
         hasPreviousPage = true;
         hasNextPage = true; // The goal sleeps of the nights to come
-        promises.push(
-          getUserSleepsBetween(user, interval, now).then((sleeps) =>
-            entries.push(...sleeps),
-          ),
+        generators.push(
+          (async function* () {
+            yield* await getUserSleepsBetween(user, interval, now);
+          })(),
         );
         break;
       case "GoalSet":
         hasNextPage = true; // Next sets are only in the future
-        promises.push(
-          Array.fromAsync(
-            getNextSets(
+        generators.push(
+          (async function* () {
+            for await (const nextSet of getNextSets(
               userId,
               (user.todoSchedules || []).filter(
                 (schedule): schedule is ITodoScheduleWithExerciseProgram =>
                   Boolean(schedule.exerciseProgram),
               ),
               { interval },
-            ),
-            (nextSet) => {
-              entries.push({
+            )) {
+              yield {
                 ...nextSet,
                 __typename: "GoalSet",
                 nextWorkingSetInputs: nextSet.nextWorkingSetInputs?.map(
@@ -297,17 +296,19 @@ export const getUserJournalEntries = async (
                   // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
                   exerciseInfo: undefined as unknown as GQExerciseInfo,
                 },
-              } satisfies GQGoalSet);
-            },
-          ),
+              } satisfies GQGoalSet;
+            }
+          })(),
         );
         break;
       case "GoalTodo":
         hasNextPage = true; // Goal todos are only in the future
-        promises.push(
-          getGoalTodos(userId, user.todoSchedules ?? [], { interval }).then(
-            (goalTodos) => entries.push(...goalTodos),
-          ),
+        generators.push(
+          (async function* () {
+            yield* await getGoalTodos(userId, user.todoSchedules ?? [], {
+              interval,
+            });
+          })(),
         );
         break;
       case "Trip":
@@ -319,18 +320,19 @@ export const getUserJournalEntries = async (
         hasPreviousPage = true; // Trips are only in the past
         if (isAfter(interval.start, now)) break;
 
-        promises.push(
-          Array.fromAsync(
-            DSBProductSummaries.find(
+        generators.push(
+          (async function* () {
+            for await (const productSummary of DSBProductSummaries.find(
               {
                 _io_userId: userId,
                 timestamp: intervalQuery,
                 "paymentStatus.state": { $nin: ["ZERO_TRIP"] },
               },
               { projection: { productSummary: 1, timestamp: 1, checkInId: 1 } },
-            ),
-            (productSummary) => entries.push(toTrip(productSummary)),
-          ),
+            )) {
+              yield toTrip(productSummary);
+            }
+          })(),
         );
         break;
       case "Meal":
@@ -344,9 +346,9 @@ export const getUserJournalEntries = async (
         }
         hasPreviousPage = true;
         hasNextPage = true;
-        promises.push(
-          Array.fromAsync(
-            user?.dataSources?.some(
+        generators.push(
+          (async function* () {
+            for await (const menu of user?.dataSources?.some(
               (dataSource) =>
                 dataSource.source === DataSource.Meyers &&
                 dataSource.paused !== true,
@@ -355,11 +357,10 @@ export const getUserJournalEntries = async (
                   { date_time: intervalQuery, "names.da": "Almanak" },
                   { projection: { date_time: 1, menu_sections: 1 } },
                 )
-              : [],
-            (menu) => {
-              if (getDay(menu.date_time) === 3) return; // wfh wednesday, skip
+              : []) {
+              if (getDay(menu.date_time) === 3) continue; // wfh wednesday, skip
 
-              entries.push({
+              yield {
                 __typename: "Meal",
                 id: menu._id.toString(),
                 datetime: setHours(menu.date_time, 12, {
@@ -462,41 +463,40 @@ export const getUserJournalEntries = async (
                   __typename: "FoodEntry",
                 })),
                 url: "https://meyers.dk/frokost/almanak",
-              } satisfies GQMeal);
-            },
-          ),
+              } satisfies GQMeal;
+            }
+          })(),
         );
         break;
       case "Delivery":
         hasNextPage = hasPreviousPage = true; // Deliveries can be both in the past and the future
-        promises.push(
-          Array.fromAsync(
-            PostNordShipmentInformation.find(
+        generators.push(
+          (async function* () {
+            for await (const postNordShipmentInformation of PostNordShipmentInformation.find(
               { _io_userId: userId },
               { projection: { shipmentId: 1, sender: 1, items: 1 } },
-            ),
-            (postNordShipmentInformation) => {
+            )) {
               const firstItem = postNordShipmentInformation.items[0];
-              if (!firstItem) return;
+              if (!firstItem) continue;
               const lastEvent = firstItem.events[firstItem.events.length - 1];
-              if (!lastEvent) return;
+              if (!lastEvent) continue;
 
-              if (!isWithinInterval(lastEvent.eventTime, interval)) return;
+              if (!isWithinInterval(lastEvent.eventTime, interval)) continue;
 
-              entries.push({
+              yield {
                 id: postNordShipmentInformation.shipmentId,
                 url: `https://tracking.postnord.com/dk/tracking?id=${postNordShipmentInformation.shipmentId}`,
                 timestamp: lastEvent.eventTime,
                 status: lastEvent.status,
                 from: postNordShipmentInformation.sender.name,
                 __typename: "Delivery",
-              } satisfies GQJournalEntryUnion);
-            },
-          ),
+              } satisfies GQJournalEntryUnion;
+            }
+          })(),
         );
         break;
       case "Achievement":
-        promises.push(
+        generators.push(
           ...(user.dataSources || [])
             .filter((ds) => ds.source === "steam")
             .map((ds) => ds.config)
@@ -506,12 +506,13 @@ export const getUserJournalEntries = async (
                 ? isBefore(config.created_at, interval.start)
                 : true;
 
-              return Array.fromAsync(
-                SteamUserAchievements.find({
-                  steamid: { $in: [config.steamid!] },
-                  unlocked_at: intervalQuery,
-                }),
-                async (steamUserAchievement) => {
+              return (async function* () {
+                for await (const steamUserAchievement of SteamUserAchievements.find(
+                  {
+                    steamid: { $in: [config.steamid!] },
+                    unlocked_at: intervalQuery,
+                  },
+                )) {
                   const [steamAchievement, steamStoreItem] = await Promise.all([
                     SteamAppAchievements.findOne({
                       appid: steamUserAchievement.appid,
@@ -525,16 +526,16 @@ export const getUserJournalEntries = async (
                     console.warn(
                       `Missing steamAchievement for achievement: ${steamUserAchievement.internal_key} in app: ${steamUserAchievement.appid} with internal key: ${steamUserAchievement.internal_key}`,
                     );
-                    return;
+                    continue;
                   }
                   if (!steamStoreItem) {
                     console.warn(
                       `Missing steamStoreItem for achievement: ${steamUserAchievement.internal_key} in app: ${steamUserAchievement.appid}`,
                     );
-                    return;
+                    continue;
                   }
 
-                  entries.push({
+                  yield {
                     id: `${steamUserAchievement.appid}-${steamUserAchievement.internal_key}-${steamUserAchievement.steamid}`,
                     gameName: steamStoreItem.name,
                     name: steamAchievement.name,
@@ -552,16 +553,20 @@ export const getUserJournalEntries = async (
                     icon: `https://shared.akamai.steamstatic.com/community_assets/images/apps/${steamUserAchievement.appid}/${steamAchievement.icon_achieved}`,
                     url: `https://steamcommunity.com/id/${config.profile_url}/achievements/${steamUserAchievement.appid}`,
                     __typename: "Achievement",
-                  } satisfies GQJournalEntryUnion);
-                },
-              );
+                  } satisfies GQJournalEntryUnion;
+                }
+              })();
             }),
         );
         break;
     }
   }
 
-  await Promise.all(promises);
-
-  return { entries, hasNextPage, hasPreviousPage };
+  return {
+    // As they're found, for what GraphQL looks up for one, like a workout's
+    // PRs, to not wait for the others
+    entries: mergeGenerators(generators),
+    hasNextPage,
+    hasPreviousPage,
+  };
 };

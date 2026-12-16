@@ -32,9 +32,9 @@ import type {
   GQExerciseSchedule,
   GQFloatTimeSeriesEntry,
   GQFoodEntry,
-  GQJournalEntriesConnection,
   GQGoalSet,
   GQResolvers,
+  GQResolversParentTypes,
   GQSleep,
   GQSnoozeExerciseSchedulePayload,
   GQSnoozeTodoSchedulePayload,
@@ -240,7 +240,8 @@ export const resolvers: GQResolvers<
         ...user,
         __typename: "User",
         // zzz
-        journalEntries: undefined as unknown as GQJournalEntriesConnection,
+        journalEntries:
+          undefined as unknown as GQResolversParentTypes["JournalEntriesConnection"],
         // With the defaults for what isn't set
         sleepSchedule: {
           ...getSleepSchedule(user),
@@ -338,10 +339,15 @@ export const resolvers: GQResolvers<
         throw new Error(`Invalid journal entry type: ${type}`);
       }
 
-      const { entries, hasNextPage, hasPreviousPage } =
-        await getUserJournalEntries(user, after, before, type, {
+      const { entries, hasNextPage, hasPreviousPage } = getUserJournalEntries(
+        user,
+        after,
+        before,
+        type,
+        {
           includeSpanning: args.includeSpanning ?? true,
-        });
+        },
+      );
 
       return {
         __typename: "JournalEntriesConnection",
@@ -684,20 +690,19 @@ export const resolvers: GQResolvers<
         };
       });
     },
-    todos: async (_parent, args, context) => {
+    todos: async function* (_parent, args, context) {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
 
-      return Array.fromAsync(
-        getUserIcalTodosBetween(user, args.interval),
-        (todo) => ({
+      for await (const todo of getUserIcalTodosBetween(user, args.interval)) {
+        yield {
           ...todo,
           id: todo.uid,
           todoScheduleId: todo._io_todoScheduleId,
           locationId: todo._io_locationId,
           __typename: "Todo",
-        }),
-      );
+        };
+      }
     },
     events: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
@@ -726,21 +731,22 @@ export const resolvers: GQResolvers<
       return data.resultSizeEstimate ?? null;
     },
 
-    sleeps: async (_parent, args, context) => {
+    sleeps: async function* (_parent, args, context) {
       const user = context?.user ?? (await authUser());
-      if (!user) return [];
+      if (!user) return;
 
-      return Array.fromAsync(
-        getUserWithingsSleepSummarySeriesBetween(user, args.interval),
-        (sleep) =>
-          ({
-            ...sleep,
-            deviceId: sleep.hash_deviceid,
-            id: String(sleep.id),
-            totalSleepTime: sleep.data.total_sleep_time,
-            __typename: "Sleep",
-          }) satisfies GQSleep,
-      );
+      for await (const sleep of getUserWithingsSleepSummarySeriesBetween(
+        user,
+        args.interval,
+      )) {
+        yield {
+          ...sleep,
+          deviceId: sleep.hash_deviceid,
+          id: String(sleep.id),
+          totalSleepTime: sleep.data.total_sleep_time,
+          __typename: "Sleep",
+        } satisfies GQSleep;
+      }
     },
     foodEntries: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
@@ -860,62 +866,61 @@ export const resolvers: GQResolvers<
         __typename: "Workout",
       } satisfies GQWorkout;
     },
-    workouts: (parent, { interval }) =>
-      Array.fromAsync(
-        MaterializedWorkoutsView.find({
-          userId: parent.id,
-          $or: [
-            { workedOutAt: rangeToQuery(interval.start, interval.end) },
-            // All-Day workouts are stored with workedOutAt at UTC 00:00 of the day
-            { workedOutAt: startOfDay(interval.start, { in: tz("UTC") }) },
-          ],
-          deletedAt: { $exists: false },
-        }),
-        (workout) =>
-          ({
-            ...workout,
-            location: undefined,
-            exercises: workout.exercises.map(
-              (exercise) =>
-                ({
-                  ...exercise,
-                  __typename: "WorkoutExercise",
-                  // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
-                  exerciseInfo: undefined as unknown as GQExerciseInfo,
-                  sets: exercise.sets.map(
-                    (set) =>
-                      ({
-                        ...set,
-                        __typename: "WorkoutSet",
-                        inputs: set.inputs.map(
-                          (input) =>
+    workouts: async function* (parent, { interval }) {
+      for await (const workout of MaterializedWorkoutsView.find({
+        userId: parent.id,
+        $or: [
+          { workedOutAt: rangeToQuery(interval.start, interval.end) },
+          // All-Day workouts are stored with workedOutAt at UTC 00:00 of the day
+          { workedOutAt: startOfDay(interval.start, { in: tz("UTC") }) },
+        ],
+        deletedAt: { $exists: false },
+      })) {
+        yield {
+          ...workout,
+          location: undefined,
+          exercises: workout.exercises.map(
+            (exercise) =>
+              ({
+                ...exercise,
+                __typename: "WorkoutExercise",
+                // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
+                exerciseInfo: undefined as unknown as GQExerciseInfo,
+                sets: exercise.sets.map(
+                  (set) =>
+                    ({
+                      ...set,
+                      __typename: "WorkoutSet",
+                      inputs: set.inputs.map(
+                        (input) =>
+                          ({
+                            ...input,
+                            __typename: "WorkoutSetInput",
+                          }) satisfies GQWorkoutSetInput,
+                      ),
+                      meta:
+                        set.meta &&
+                        Object.entries(set.meta || {}).map(
+                          ([key, value]) =>
                             ({
-                              ...input,
-                              __typename: "WorkoutSetInput",
-                            }) satisfies GQWorkoutSetInput,
+                              key,
+                              value: String(value),
+                              __typename: "WorkoutSetMeta",
+                            }) satisfies GQWorkoutSetMeta,
                         ),
-                        meta:
-                          set.meta &&
-                          Object.entries(set.meta || {}).map(
-                            ([key, value]) =>
-                              ({
-                                key,
-                                value: String(value),
-                                __typename: "WorkoutSetMeta",
-                              }) satisfies GQWorkoutSetMeta,
-                          ),
-                      }) satisfies GQWorkoutSet,
-                  ),
-                }) satisfies GQWorkoutExercise,
-            ),
-            // The _id field of the MaterializedWorkoutsView is different from the Workouts document _ID
-            id: workout.id || workout._id.toString(),
-            __typename: "Workout",
-          }) satisfies GQWorkout,
-      ),
-    nextSets: async (parent, args, context) => {
+                    }) satisfies GQWorkoutSet,
+                ),
+              }) satisfies GQWorkoutExercise,
+          ),
+          // The _id field of the MaterializedWorkoutsView is different from the Workouts document _ID
+          id: workout.id || workout._id.toString(),
+          __typename: "Workout",
+        } satisfies GQWorkout;
+      }
+    },
+    nextSets: async function* (parent, args, context) {
       const user = context?.user ?? (await authUser());
-      if (!user) return [];
+      if (!user) return;
       const userExerciseSchedules = user.todoSchedules?.filter(
         (schedule): schedule is ITodoScheduleWithExerciseProgram =>
           Boolean(schedule.exerciseProgram),
@@ -927,34 +932,35 @@ export const resolvers: GQResolvers<
             ? args.exerciseIds.includes(s.exerciseProgram.exerciseId)
             : true),
       );
-      if (!exerciseSchedules?.length) return [];
+      if (!exerciseSchedules?.length) return;
 
-      return Array.fromAsync(
-        getNextSets(user.id, exerciseSchedules, { asOf: args.asOf }),
-        (nextSet) =>
-          ({
-            ...nextSet,
-            __typename: "GoalSet",
-            nextWorkingSetInputs: nextSet.nextWorkingSetInputs?.map(
-              (input) => ({ ...input, __typename: "WorkoutSetInput" }),
-            ),
-            effortChange: nextSet.effortChange && {
-              ...nextSet.effortChange,
-              __typename: "WorkoutSetInput",
+      for await (const nextSet of getNextSets(user.id, exerciseSchedules, {
+        asOf: args.asOf,
+      })) {
+        yield {
+          ...nextSet,
+          __typename: "GoalSet",
+          nextWorkingSetInputs: nextSet.nextWorkingSetInputs?.map((input) => ({
+            ...input,
+            __typename: "WorkoutSetInput",
+          })),
+          effortChange: nextSet.effortChange && {
+            ...nextSet.effortChange,
+            __typename: "WorkoutSetInput",
+          },
+          exerciseSchedule: {
+            ...nextSet.exerciseSchedule,
+            ...nextSet.exerciseSchedule.exerciseProgram,
+            __typename: "ExerciseSchedule",
+            frequency: {
+              ...nextSet.exerciseSchedule.frequency,
+              __typename: "Duration",
             },
-            exerciseSchedule: {
-              ...nextSet.exerciseSchedule,
-              ...nextSet.exerciseSchedule.exerciseProgram,
-              __typename: "ExerciseSchedule",
-              frequency: {
-                ...nextSet.exerciseSchedule.frequency,
-                __typename: "Duration",
-              },
-              // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
-              exerciseInfo: undefined as unknown as GQExerciseInfo,
-            },
-          }) satisfies GQGoalSet,
-      );
+            // This will be resolved in the WorkoutExercise.exerciseInfo resolver, I don't know how to make the type system understand that
+            exerciseInfo: undefined as unknown as GQExerciseInfo,
+          },
+        } satisfies GQGoalSet;
+      }
     },
   },
   Mutation: {

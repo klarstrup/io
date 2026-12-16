@@ -7,13 +7,14 @@ import {
   updateLocationCounts,
 } from "../../../models/workout.server";
 import { notifyUserDataChanged } from "../../../sources/utils.server";
+import { mergeGenerators } from "../../../utils";
 import { jsonStreamResponse } from "../scraper-utils";
 import { materializeIoWorkouts, sourceToMaterializer } from "./materializers";
 
 export const maxDuration = 45;
 
 export const GET = async () => {
-    const user = await authUser();
+  const user = await authUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
 
   return jsonStreamResponse(async function* () {
@@ -88,19 +89,3 @@ export const GET = async () => {
     await notifyUserDataChanged(user.id, "materialize_workouts");
   });
 };
-
-async function* mergeGenerators<T>(gens: AsyncGenerator<T>[]) {
-  const promises: (Promise<{ r: IteratorResult<T>; i: number }> | null)[] =
-    gens.map(async (g, i) => ({ r: await g.next(), i }));
-
-  while (promises.some(Boolean)) {
-    const { r, i } = await Promise.race(promises.filter(Boolean));
-
-    if (r.done) {
-      promises[i] = null;
-    } else {
-      yield r.value;
-      promises[i] = gens[i]!.next().then((r) => ({ r, i }));
-    }
-  }
-}
