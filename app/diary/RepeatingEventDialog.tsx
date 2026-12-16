@@ -1,5 +1,5 @@
 "use client";
-import { type ComponentRef, useEffect, useRef } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import type { EventScope } from "../../graphql.generated/graphql";
 
 const choices: [EventScope, dots: string, label: string, text: string][] = [
@@ -14,7 +14,7 @@ const choices: [EventScope, dots: string, label: string, text: string][] = [
 ];
 
 /** Asks which occurrences of a repeating event a change is for, as Teamup does */
-export function RepeatingEventDialog({
+function RepeatingEventDialog({
   question,
   canSplit,
   onAnswer,
@@ -69,4 +69,30 @@ export function RepeatingEventDialog({
       </div>
     </dialog>
   );
+}
+
+/** The dialog to render, and a way to ask with it */
+export function useRepeatingEventDialog({ canSplit }: { canSplit: boolean }) {
+  const [question, setQuestion] = useState<{
+    text: string;
+    answer: (scope: EventScope | null) => void;
+  } | null>(null);
+
+  return {
+    /** Null to not do it after all */
+    askScope: async (text: string) => {
+      const scope = await new Promise<EventScope | null>((answer) =>
+        setQuestion({ text, answer }),
+      );
+      setQuestion(null);
+      return scope;
+    },
+    scopeDialog: question && (
+      <RepeatingEventDialog
+        question={question.text}
+        canSplit={canSplit}
+        onAnswer={question.answer}
+      />
+    ),
+  };
 }

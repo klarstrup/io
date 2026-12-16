@@ -1,6 +1,6 @@
 "use client";
 import { gql } from "@apollo/client";
-import { useQuery } from "@apollo/client/react";
+import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
 import {
   faExternalLink,
   type IconDefinition,
@@ -13,24 +13,56 @@ import {
 import { Fragment, use, useRef, useState } from "react";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
-import { JournalEntryDocument } from "../../graphql.generated/graphql";
+import {
+  JournalEntryDocument,
+  RespondToEventDocument,
+} from "../../graphql.generated/graphql";
 import { useCurrentTime } from "../../hooks";
 import { formatShortDuration } from "../../models/workout";
 import { DataSource } from "../../sources/dataSource";
 import { DEFAULT_TIMEZONE } from "../../utils";
 import { getEventIcon } from "./DiaryAgendaDayEvent";
 import { getTripIcon } from "./DiaryAgendaDayTrip";
-import { getStationName } from "./diaryUtils";
+import { getStationName, REFRESH_DIARY_EVENT } from "./diaryUtils";
 import { EventDescription, linkClassName } from "./EventDescription";
 import {
   AllowCalendarEditing,
   EventForm,
   getEventTimeZone,
   type PopupEvent,
+  removeEventFromCache,
+  useEventError,
 } from "./EventForm";
+import { useRepeatingEventDialog } from "./RepeatingEventDialog";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
+  mutation RespondToEvent($input: RespondToEventInput!) {
+    respondToEvent(input: $input) {
+      event {
+        id
+        created
+        summary
+        start
+        end
+        datetype
+        location
+        url
+        transparency
+        description
+        dataSourceIds
+        seriesId
+        guests {
+          name
+          response
+          isSelf
+        }
+        isOrganizer
+        version
+        response
+      }
+    }
+  }
   query JournalEntry($type: String!, $id: ID!) {
     user {
       id
@@ -93,6 +125,7 @@ gql`
           }
           isOrganizer
           version
+          response
         }
       }
     }
@@ -177,6 +210,81 @@ const guestResponses: Record<string, string> = {
   declined: "❌",
 };
 
+const answers = [
+  ["accepted", "Yes"],
+  ["tentative", "Maybe"],
+  ["declined", "No"],
+] as const;
+
+/** Answers the invitation that an event is */
+function EventResponse({
+  event,
+  onDeclined,
+}: {
+  event: PopupEvent;
+  onDeclined: () => void;
+}) {
+  const client = useApolloClient();
+  const [respondToEvent, { loading }] = useMutation(RespondToEventDocument);
+  const { clearError, showError, errorElement } = useEventError();
+  const { askScope, scopeDialog } = useRepeatingEventDialog({
+    canSplit: false,
+  });
+
+  const respond = async (response: string) => {
+    const scope = event.seriesId
+      ? await askScope(
+          "There are several events in this series. Which is your answer for?",
+        )
+      : "ONE";
+    if (!scope) return;
+    clearError();
+    const isSeries = scope === "ALL";
+    try {
+      await respondToEvent({
+        variables: { input: { id: event.id, response, isSeries } },
+      });
+      window.dispatchEvent(
+        new CustomEvent(REFRESH_DIARY_EVENT, {
+          detail: isSeries ? "all" : undefined,
+        }),
+      );
+      if (response === "declined") {
+        onDeclined();
+        removeEventFromCache(client.cache, event.id);
+      }
+    } catch (error) {
+      await showError(error);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      <div className="flex items-center gap-2">
+        Going?
+        {answers.map(([response, label]) => (
+          <button
+            key={response}
+            type="button"
+            disabled={loading}
+            aria-pressed={event.response === response}
+            onClick={() => respond(response)}
+            className={`cursor-pointer rounded-xl px-3 py-1 font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+              event.response === response
+                ? "bg-blue-500/80 text-white"
+                : "bg-stone-100 hover:bg-stone-200"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {errorElement}
+      {scopeDialog}
+    </div>
+  );
+}
+
 /** An event, to see and to change */
 function EventPopup({
   event,
@@ -245,6 +353,9 @@ function EventPopup({
           />
         }
       >
+        {event.response && canEditCalendars ? (
+          <EventResponse event={event} onDeclined={close} />
+        ) : null}
         {event.location ? (
           <div className="text-sm">📍 {event.location}</div>
         ) : null}
@@ -271,7 +382,9 @@ function EventPopup({
         {event.description?.trim() ? (
           <EventDescription description={event.description.trim()} />
         ) : null}
-        {event.version && !canEditCalendars ? <AllowCalendarEditing /> : null}
+        {(event.version || event.response) && !canEditCalendars ? (
+          <AllowCalendarEditing />
+        ) : null}
       </EntryPopup>
     </div>
   );

@@ -275,7 +275,7 @@ describe("getOccurrencesBetween", () => {
     expect(isDeclined()).toBe(false);
   });
 
-  test("it can be changed by whom it's of", () => {
+  test("it can be changed by whom it's of, and answered by whom it isn't", () => {
     const editing = (fields: Partial<GoogleCalendarEvent>, isWritable = true) =>
       pick(
         [
@@ -292,9 +292,10 @@ describe("getOccurrencesBetween", () => {
         ][0]!,
         "editableIn",
         "version",
+        "response",
       );
-    const ours = { editableIn: "source", version: '"1"' };
-    const neither = { editableIn: null, version: null };
+    const ours = { editableIn: "source", version: '"1"', response: null };
+    const neither = { editableIn: null, version: null, response: null };
     const organizer = { self: true };
     const attendees = [
       { email: "me@example.com", self: true, responseStatus: "tentative" },
@@ -307,10 +308,13 @@ describe("getOccurrencesBetween", () => {
     expect(editing({ organizer }, false)).toEqual(neither);
     // Google leaves out that it isn't
     expect(editing({ organizer: {} })).toEqual(neither);
-    expect(editing({ organizer: {}, attendees })).toEqual(neither);
+    expect(editing({ organizer: {}, attendees })).toEqual({
+      ...neither,
+      response: "tentative",
+    });
     expect(
       editing({ organizer: {}, attendees, guestsCanModify: true }),
-    ).toEqual(ours);
+    ).toEqual({ ...ours, response: "tentative" });
     expect(editing({ organizer: {}, attendees }, false)).toEqual(neither);
   });
 

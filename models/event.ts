@@ -42,4 +42,6 @@ export interface CalendarEvent {
   editableIn: string | null;
   /** What's different there after any change to it, null if it can't be */
   version: string | null;
+  /** The user's, to someone else's invitation, if it can be answered */
+  response: string | null;
 }

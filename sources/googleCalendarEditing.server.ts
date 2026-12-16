@@ -572,3 +572,59 @@ export async function deleteEvent(
   }
   refreshAfterChange(user);
 }
+
+/** Answers an invitation, in each of the user's calendars it's in */
+export async function respondToEvent(
+  user: IUser,
+  input: { id: string; response: string; isSeries?: boolean | null },
+) {
+  const { id, response } = input;
+  if (!["accepted", "tentative", "declined"].includes(response)) {
+    throw new GraphQLError("That isn't an answer");
+  }
+  const event = await getUserEvent(user, id);
+  if (!event) throw eventChangedError();
+  if (!event.response) throw new GraphQLError("This can't be answered here");
+
+  const storedEvents = await getStoredEvents(user, event);
+  for (const stored of storedEvents) {
+    const isChangedOccurrence = storedEvents.some(
+      (other) =>
+        other.id === id &&
+        other._io_userDataSourceId === stored._io_userDataSourceId,
+    );
+    // The series has the answer to the occurrences that are like the rest
+    if (stored.id !== id && !input.isSeries && isChangedOccurrence) continue;
+    const self = stored.attendees?.find(({ self }) => self);
+    if (!self || !stored._io_isWritable) continue;
+
+    const answeredSelf = { ...self, responseStatus: response };
+    const answeredEvent = await changeGoogleCalendar(
+      user,
+      stored._io_userDataSourceId,
+      input.isSeries ? stored.id : id,
+      {
+        method: "PATCH",
+        // Google leaves the other guests as they are then
+        body: { attendeesOmitted: true, attendees: [answeredSelf] },
+      },
+      // Who it's by, that is
+      { isTellingGuests: true },
+    );
+    await storeGoogleCalendarEvents(
+      [
+        {
+          ...answeredEvent,
+          attendees: stored.attendees?.map((attendee) =>
+            attendee === self ? answeredSelf : attendee,
+          ),
+        },
+      ],
+      getIoMeta(stored),
+    );
+  }
+  refreshAfterChange(user);
+
+  // Not there when it's declined
+  return getUserEvent(user, id);
+}

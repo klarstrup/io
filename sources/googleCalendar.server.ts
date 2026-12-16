@@ -352,6 +352,10 @@ function toCalendarEvent(event: StoredGoogleCalendarEvent): CalendarEvent {
     isOrganizer,
     editableIn: isEditable ? event._io_userDataSourceId : null,
     version: isEditable ? (event.etag ?? null) : null,
+    response:
+      event._io_isWritable && !isOrganizer
+        ? (event.attendees?.find(({ self }) => self)?.responseStatus ?? null)
+        : null,
   };
 }
 

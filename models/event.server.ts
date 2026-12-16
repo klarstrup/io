@@ -57,6 +57,7 @@ export async function getUserEventsBetween(
         isOrganizer: false,
         editableIn: null,
         version: null,
+        response: null,
       }),
     ),
   ]);
@@ -90,7 +91,7 @@ export async function getUserEventsBetween(
       if (event.isOrganizer && !sameEvent.isOrganizer) {
         Object.assign(
           sameEvent,
-          pick(event, "id", "isOrganizer", "editableIn", "version"),
+          pick(event, "id", "isOrganizer", "editableIn", "version", "response"),
         );
       }
     } else {

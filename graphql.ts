@@ -86,6 +86,7 @@ import {
 import {
   canEditGoogleCalendars,
   deleteEvent,
+  respondToEvent,
   updateEvent,
 } from "./sources/googleCalendarEditing.server";
 import { getUserIcalTodosBetween, IcalEvents } from "./sources/ical.server";
@@ -1152,6 +1153,17 @@ export const resolvers: GQResolvers<
 
       return args.input.id;
     },
+    respondToEvent: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      const event = await respondToEvent(user, args.input);
+
+      return {
+        __typename: "UpdateEventPayload",
+        event: event && { ...event, __typename: "Event" },
+      };
+    },
     completeTodoSchedule: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
@@ -2139,6 +2151,7 @@ export const typeDefs = gql`
 
     updateEvent(input: UpdateEventInput!): UpdateEventPayload
     deleteEvent(input: DeleteEventInput!): String
+    respondToEvent(input: RespondToEventInput!): UpdateEventPayload
 
     snoozeExerciseSchedule(
       input: SnoozeExerciseScheduleInput!
@@ -2204,8 +2217,14 @@ export const typeDefs = gql`
     scope: EventScope
     isTellingGuests: Boolean
   }
+  input RespondToEventInput {
+    id: ID!
+    "accepted, tentative or declined"
+    response: String!
+    isSeries: Boolean
+  }
   type UpdateEventPayload {
-    "None if its occurrences have other ids now"
+    "None if it's declined, or its occurrences have other ids now"
     event: Event
   }
 
@@ -2556,6 +2575,8 @@ export const typeDefs = gql`
     isOrganizer: Boolean
     "To change it with, null if the user can't"
     version: String
+    "The user's answer to the invitation it is, if it can be answered: needsAction, accepted, tentative or declined"
+    response: String
   }
 
   type EventGuest {

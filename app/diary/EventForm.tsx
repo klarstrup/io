@@ -21,7 +21,7 @@ import { authClient } from "../../lib/auth-client";
 import { DEFAULT_TIMEZONE, isUTCMidnight } from "../../utils";
 import { REFRESH_DIARY_EVENT } from "./diaryUtils";
 import { fromMarkdown, toMarkdown } from "./EventDescription";
-import { RepeatingEventDialog } from "./RepeatingEventDialog";
+import { useRepeatingEventDialog } from "./RepeatingEventDialog";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -47,6 +47,7 @@ gql`
         }
         isOrganizer
         version
+        response
       }
     }
   }
@@ -66,7 +67,7 @@ const inputClassName =
   "min-w-0 border-b-2 border-gray-200 focus:border-gray-500";
 
 // As removeTodoFromCache does for a todo
-const removeEventFromCache = (cache: ApolloCache, id: string) =>
+export const removeEventFromCache = (cache: ApolloCache, id: string) =>
   cache.modify({
     id: cache.identify({ __typename: "Event", id }),
     fields: (_value, { DELETE }) => DELETE as never,
@@ -110,7 +111,7 @@ export function AllowCalendarEditing() {
 }
 
 /** What went wrong with a change to an event, and what can be done about it */
-function useEventError() {
+export function useEventError() {
   const client = useApolloClient();
   const [error, setError] = useState<{
     message: string;
@@ -224,10 +225,9 @@ export function EventForm({
   const [updateEvent] = useMutation(UpdateEventDocument);
   const [deleteEvent] = useMutation(DeleteEventDocument);
   const { clearError, showError, errorElement } = useEventError();
-  const [scopeQuestion, setScopeQuestion] = useState<{
-    text: string;
-    answer: (scope: EventScope | null) => void;
-  } | null>(null);
+  const { askScope, scopeDialog } = useRepeatingEventDialog({
+    canSplit: Boolean(event.isOrganizer),
+  });
 
   const initialValues = toFormValues(event, userTimeZone);
   const {
@@ -253,15 +253,6 @@ export function EventForm({
       }),
     );
     onDone("changed");
-  };
-
-  /** Null to not do it after all */
-  const askScope = async (text: string) => {
-    const scope = await new Promise<EventScope | null>((answer) =>
-      setScopeQuestion({ text, answer }),
-    );
-    setScopeQuestion(null);
-    return scope;
   };
 
   const save = handleSubmit(async (values, submitEvent) => {
@@ -460,7 +451,7 @@ export function EventForm({
           disabled={isSubmitting}
           className={primaryButtonClassName}
         >
-          {isSubmitting && !scopeQuestion
+          {isSubmitting && !scopeDialog
             ? "Saving…"
             : hasGuests
               ? "Save quietly"
@@ -497,13 +488,7 @@ export function EventForm({
           </button>
         ) : null}
       </div>
-      {scopeQuestion ? (
-        <RepeatingEventDialog
-          question={scopeQuestion.text}
-          canSplit={Boolean(event.isOrganizer)}
-          onAnswer={scopeQuestion.answer}
-        />
-      ) : null}
+      {scopeDialog}
     </form>
   );
 }
