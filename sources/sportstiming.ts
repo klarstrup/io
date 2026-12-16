@@ -9,6 +9,7 @@ import {
   type Score,
 } from "../lib";
 import { percentile } from "../utils";
+import { type DateRange, overlapsRange } from "../utils.server";
 import {
   SportstimingEvents,
   SportstimingFavorites,
@@ -96,7 +97,6 @@ export async function getSportsTimingEventResults(
   const event = await SportstimingEvents.findOne({ EventId: eventId });
   if (!event) throw new Error("???");
 
-  await SportstimingFavorites.createIndexes([{ key: { Id: 1 } }]);
   const ioResult = await SportstimingFavorites.findOne({ Id: ioId });
   const rank = ioResult?.Position;
   const noParticipants = ioResult?._io_NumberOfParticipants || NaN;
@@ -172,8 +172,11 @@ export async function getSportsTimingEventResults(
   } as const;
 }
 
-export async function getSportsTimingEventEntries(ioName: string) {
-  await SportstimingFavorites.createIndexes([{ key: { Name: 1 } }]);
+/** The races someone by the name is in, those in the range if there is one */
+export async function getSportsTimingEventEntries(
+  ioName: string,
+  range: DateRange = {},
+): Promise<EventEntry[]> {
   const results = await SportstimingFavorites.find(
     {
       Name: new RegExp(ioName, "i"),
@@ -181,15 +184,15 @@ export async function getSportsTimingEventEntries(ioName: string) {
     { projection: { Name: 1, _io_EventId: 1, Id: 1 } },
   ).toArray();
 
-  await SportstimingEvents.createIndexes([{ key: { EventId: 1 } }]);
-  return Promise.all(
-    results.map(async (result) => {
-      const event = await SportstimingEvents.findOne({
-        EventId: result._io_EventId,
-      });
-      if (!event) throw new Error("???");
+  const events = await SportstimingEvents.find({
+    EventId: { $in: results.map(({ _io_EventId }) => _io_EventId) },
+    ...overlapsRange("RawDate", "RawDate", range),
+  }).toArray();
 
-      return {
+  return results.flatMap((result) =>
+    events
+      .filter((event) => event.EventId === result._io_EventId)
+      .map((event) => ({
         source: EventSource.Sportstiming,
         type: "competition",
         discipline: "running",
@@ -209,7 +212,6 @@ export async function getSportsTimingEventEntries(ioName: string) {
         ioId: result.Id,
         start: addMinutes(addHours(new Date(event.RawDate), 8), 30),
         end: addHours(new Date(event.RawDate), 16),
-      } satisfies EventEntry;
-    }),
+      })),
   );
 }

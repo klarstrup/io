@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment, HTMLProps } from "react";
 import ProblemByProblem from "../../../components/ProblemByProblem";
 import {
+  type EventDetails,
   type EventEntry,
   EventSource,
   SCORING_SOURCE,
@@ -11,7 +12,6 @@ import {
 } from "../../../lib";
 import { getIoClimbAlongCompetitionEvent } from "../../../sources/climbalong";
 import { getIoOnsightCompetitionEvent } from "../../../sources/onsight";
-import { getSongkickEvents } from "../../../sources/songkick";
 import { getSportsTimingEventResults } from "../../../sources/sportstiming";
 import { getIoTopLoggerCompEvent } from "../../../sources/toplogger";
 import {
@@ -149,9 +149,8 @@ export default async function TimelineEventContent({
                 Number(eventEntry.ioId),
               )
             : eventEntry.source === EventSource.Songkick
-              ? (await getSongkickEvents()).find(
-                  ({ id }) => eventEntry.id === id,
-                )
+              ? // Gigs come with all their details from the start
+                (eventEntry as EventDetails)
               : undefined
   )!;
 

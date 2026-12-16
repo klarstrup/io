@@ -7,6 +7,7 @@ import {
   SCORING_SYSTEM,
 } from "../lib";
 import { percentile } from "../utils";
+import { type DateRange, overlapsRange } from "../utils.server";
 import {
   OnsightCompetitions,
   OnsightCompetitionScores,
@@ -111,9 +112,6 @@ export async function getIoOnsightCompetitionEvent(
 
   if (!competition) throw new Error("???" + competitionId);
 
-  await OnsightCompetitionScores.createIndexes([
-    { key: { Competition_name: 1 } },
-  ]);
   const competitionScores = await OnsightCompetitionScores.find({
     Competition_name: `${competition.Name}/${competitionId}`,
   }).toArray();
@@ -204,28 +202,34 @@ export async function getIoOnsightCompetitionEvent(
   } as const;
 }
 
+/** The competitions the user is in, those in the range if there is one */
 export async function getIoOnsightCompetitionEventEntries(
   Username: string,
+  range: DateRange = {},
 ): Promise<EventEntry[]> {
-  await OnsightCompetitionScores.createIndexes([{ key: { Username: 1 } }]);
-
   const competitionScores = await OnsightCompetitionScores.find({
     Username,
   }).toArray();
 
-  return await Promise.all(
-    competitionScores.map(async (competitionScore) => {
-      const competition = await OnsightCompetitions.findOne({
-        _id: competitionScore.Competition_name.split("/")[1]!,
-      });
+  const competitions = await OnsightCompetitions.find({
+    _id: {
+      $in: competitionScores.map(
+        ({ Competition_name }) => Competition_name.split("/")[1]!,
+      ),
+    },
+    ...overlapsRange("startAt", "endAt", range),
+  }).toArray();
 
-      if (!competition) throw new Error("???");
-
-      return {
+  return competitionScores.flatMap((competitionScore) =>
+    competitions
+      .filter(
+        ({ _id }) => _id === competitionScore.Competition_name.split("/")[1],
+      )
+      .map((competition) => ({
         source: EventSource.Onsight,
         type: "competition",
         discipline: "bouldering",
-        id: competitionScore.Competition_name.split("/")[1]!,
+        id: competition._id,
         venue: "Blocs & Walls",
         eventName: competitionScore.Competition_name.split("/")[0]!.trim(),
         subEventName: competitionScore.Competition_name.split("/")[0]!
@@ -237,7 +241,6 @@ export async function getIoOnsightCompetitionEventEntries(
         ioId: competitionScore.Username,
         start: competition.startAt,
         end: competition.endAt,
-      } satisfies EventEntry;
-    }),
+      })),
   );
 }

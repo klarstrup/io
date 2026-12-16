@@ -11,6 +11,7 @@ import {
   type TopsAndZonesScore,
 } from "../lib";
 import { percentile, unique } from "../utils";
+import { type DateRange, overlapsRange } from "../utils.server";
 import {
   ClimbAlongAthletes,
   ClimbAlongCircuits,
@@ -266,17 +267,6 @@ export async function getIoClimbAlongCompetitionEvent(
   const competition = await ClimbAlongCompetitions.findOne({ competitionId });
   if (!competition) throw new Error("???");
 
-  await Promise.all([
-    ClimbAlongAthletes.createIndexes([{ key: { competitionId: 1 } }]),
-    ClimbAlongCircuits.createIndexes([{ key: { competitionId: 1 } }]),
-    ClimbAlongPerformances.createIndexes([{ key: { circuitId: 1 } }]),
-    ClimbAlongProblems.createIndexes([{ key: { circuitId: 1 } }]),
-    ClimbAlongNodes.createIndexes([{ key: { "circuit.circuitId": 1 } }]),
-    ClimbAlongEdges.createIndexes([
-      { key: { "processedBy.nodeId": 1, "processedBy.edge": 1 } },
-    ]),
-  ]);
-
   const [athletes, circuits, lanes, rounds] = await Promise.all([
     ClimbAlongAthletes.find({ competitionId }).toArray(),
     ClimbAlongCircuits.find({ competitionId }).toArray(),
@@ -531,26 +521,34 @@ export async function getIoClimbAlongCompetitionEvent(
   } as const;
 }
 
-export async function getIoClimbAlongCompetitionEventEntry(
-  competitionId: number,
-  athleteId: number,
-): Promise<EventEntry> {
-  const competition = await ClimbAlongCompetitions.findOne({ competitionId });
+/** The competitions the user is in, those in the range if there is one */
+export async function getIoClimbAlongCompetitionEventEntries(
+  userId: Climbalong.Athlete["userId"],
+  range: DateRange = {},
+): Promise<EventEntry[]> {
+  const athletes = await ClimbAlongAthletes.find(
+    { userId },
+    { projection: { competitionId: 1, athleteId: 1 } },
+  ).toArray();
+  const competitions = await ClimbAlongCompetitions.find({
+    competitionId: { $in: athletes.map(({ competitionId }) => competitionId) },
+    ...overlapsRange("startTime", "endTime", range),
+  }).toArray();
 
-  if (!competition) {
-    throw new Error("???");
-  }
-
-  return {
-    source: EventSource.ClimbAlong,
-    type: "competition",
-    discipline: "bouldering",
-    id: competitionId,
-    venue: competition.facility,
-    eventName: competition.title,
-    location: competition.address,
-    ioId: athleteId,
-    start: new Date(competition.startTime),
-    end: new Date(competition.endTime),
-  } as const;
+  return athletes.flatMap(({ competitionId, athleteId }) =>
+    competitions
+      .filter((competition) => competition.competitionId === competitionId)
+      .map((competition) => ({
+        source: EventSource.ClimbAlong,
+        type: "competition",
+        discipline: "bouldering",
+        id: competitionId,
+        venue: competition.facility,
+        eventName: competition.title,
+        location: competition.address,
+        ioId: athleteId,
+        start: new Date(competition.startTime),
+        end: new Date(competition.endTime),
+      })),
+  );
 }

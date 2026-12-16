@@ -10,16 +10,14 @@ import { Suspense } from "react";
 import LoadMore from "../../../components/LoadMore";
 import type { EventEntry } from "../../../lib";
 import { Users } from "../../../models/user.server";
-import { getIoClimbAlongCompetitionEventEntry } from "../../../sources/climbalong";
-import { ClimbAlongAthletes } from "../../../sources/climbalong.server";
+import { getIoClimbAlongCompetitionEventEntries } from "../../../sources/climbalong";
 import { getIoOnsightCompetitionEventEntries } from "../../../sources/onsight";
 import { getSongkickEvents } from "../../../sources/songkick";
 import { getSportsTimingEventEntries } from "../../../sources/sportstiming";
-import { getTopLoggerCompEventEntry } from "../../../sources/toplogger";
-import { TopLoggerGraphQL } from "../../../sources/toplogger.server";
+import { getTopLoggerCompEventEntries } from "../../../sources/toplogger";
 import { DataSource } from "../../../sources/utils";
 import { isNonEmptyArray } from "../../../utils";
-import { CompUserScalars } from "../../api/toplogger_scrape/fragments";
+import type { DateRange } from "../../../utils.server";
 import { TimelineEventsList } from "./TimelineEventsList";
 
 const monthsPerPage = 3;
@@ -65,13 +63,19 @@ export default async function Home(props: {
 async function loadMoreData(cursor: string) {
   "use server";
 
-  const { disciplines, from, to } = JSON.parse(cursor) as {
+  const {
+    disciplines,
+    from: fromString,
+    to: toString,
+  } = JSON.parse(cursor) as {
     disciplines?: string[];
-    from?: Date;
-    to?: Date;
+    from: string;
+    to: string;
   };
+  const from = new Date(fromString);
+  const to = new Date(toString);
 
-  const isAtLimit = isAfter(new Date(2013, 9), to || from || new Date());
+  const isAtLimit = isAfter(new Date(2013, 9), to);
 
   if (isAtLimit) return [null, null] as const;
 
@@ -88,79 +92,53 @@ async function loadMoreData(cursor: string) {
     </Suspense>,
     JSON.stringify({
       disciplines,
-      from: subMonths(from!, monthsPerPage),
+      from: subMonths(from, monthsPerPage),
       to: from,
     }),
   ] as const;
 }
 
 const getData = async (
-  disciplines?: string[],
-  { from, to }: { from?: Date; to?: Date } | undefined = {},
+  disciplines: string[] | undefined,
+  { from, to }: DateRange,
 ) => {
   const user = await Users.findOne();
+  const dataSources = user?.dataSources ?? [];
+  const includesDiscipline = (discipline: EventEntry["discipline"]) =>
+    !isNonEmptyArray(disciplines) || disciplines.includes(discipline);
 
-  const eventsPromises: (Promise<EventEntry[]> | Promise<EventEntry>)[] = [];
+  const eventsPromises: Promise<EventEntry[]>[] = [];
 
-  const noDisciplines = !isNonEmptyArray(disciplines);
+  if (includesDiscipline("bouldering")) {
+    for (const { source, config } of dataSources) {
+      if (source === DataSource.ClimbAlong) {
+        eventsPromises.push(
+          getIoClimbAlongCompetitionEventEntries(config.userId, { from, to }),
+        );
+      } else if (source === DataSource.TopLogger) {
+        eventsPromises.push(
+          getTopLoggerCompEventEntries(config.graphQLId, { from, to }),
+        );
+      } else if (source === DataSource.Onsight) {
+        eventsPromises.push(
+          getIoOnsightCompetitionEventEntries(config.username, { from, to }),
+        );
+      }
+    }
+  }
 
-  if (user?.dataSources)
-    await Promise.all(
-      user.dataSources.map(async ({ source, config }) => {
-        switch (source) {
-          case DataSource.ClimbAlong: {
-            if (!(noDisciplines || disciplines?.includes("bouldering"))) break;
+  if (includesDiscipline("running")) {
+    for (const { source, config } of dataSources) {
+      if (source === DataSource.Sportstiming) {
+        eventsPromises.push(
+          getSportsTimingEventEntries(config.name, { from, to }),
+        );
+      }
+    }
+  }
 
-            await ClimbAlongAthletes.createIndexes([{ key: { userId: 1 } }]);
-            for await (const athlete of ClimbAlongAthletes.find(
-              {
-                userId: config.userId,
-              },
-              {
-                projection: { competitionId: 1, athleteId: 1 },
-              },
-            )) {
-              eventsPromises.push(
-                getIoClimbAlongCompetitionEventEntry(
-                  athlete.competitionId,
-                  athlete.athleteId,
-                ),
-              );
-            }
-            break;
-          }
-          case DataSource.TopLogger: {
-            if (!(noDisciplines || disciplines?.includes("bouldering"))) break;
-
-            for await (const compUser of TopLoggerGraphQL.find<CompUserScalars>(
-              { userId: config.graphQLId, __typename: "CompUser" },
-            )) {
-              eventsPromises.push(
-                getTopLoggerCompEventEntry(compUser.compId, compUser.userId),
-              );
-            }
-            break;
-          }
-          case DataSource.Onsight: {
-            if (!(noDisciplines || disciplines?.includes("bouldering"))) break;
-
-            eventsPromises.push(
-              getIoOnsightCompetitionEventEntries(config.username),
-            );
-            break;
-          }
-          case DataSource.Sportstiming: {
-            if (!(noDisciplines || disciplines?.includes("running"))) break;
-
-            eventsPromises.push(getSportsTimingEventEntries(config.name));
-            break;
-          }
-        }
-      }),
-    );
-
-  if (noDisciplines || disciplines?.includes("metal")) {
-    eventsPromises.push(getSongkickEvents());
+  if (includesDiscipline("metal")) {
+    eventsPromises.push(getSongkickEvents(dataSources, { from, to }));
   }
 
   return (await Promise.all(eventsPromises))

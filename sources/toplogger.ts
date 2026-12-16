@@ -22,6 +22,7 @@ import {
   SCORING_SYSTEM,
 } from "../lib";
 import { epoch, percentile } from "../utils";
+import { type DateRange, overlapsRange } from "../utils.server";
 import { filterFromReference, type Reference } from "../utils/graphql";
 import { TopLoggerGraphQL } from "./toplogger.server";
 
@@ -260,47 +261,68 @@ export async function getIoTopLoggerCompEvent(
   } as const;
 }
 
-export async function getTopLoggerCompEventEntry(
-  compId: string,
-  userId: string,
-): Promise<EventEntry> {
-  const compUser = await TopLoggerGraphQL.findOne<CompUserScalars>({
+/** The competitions the user is in, those in the range if there is one */
+export async function getTopLoggerCompEventEntries(
+  userId: CompUserScalars["userId"],
+  range: DateRange = {},
+): Promise<EventEntry[]> {
+  const compUsers = await TopLoggerGraphQL.find<CompUserScalars>({
     __typename: "CompUser",
-    compId,
     userId,
-  });
-
-  if (!compUser) throw new Error("CompUser not found");
-
-  const comp = await TopLoggerGraphQL.findOne<
+  }).toArray();
+  const comps = await TopLoggerGraphQL.find<
     CompScalars & { compGyms: Reference<CompGymScalars>[] }
-  >({ __typename: "Comp", id: compUser.compId });
-
-  if (!comp) throw new Error("Comp not found");
+  >({
+    __typename: "Comp",
+    id: { $in: compUsers.map(({ compId }) => compId) },
+    ...overlapsRange("loggableStartAt", "loggableEndAt", range),
+  }).toArray();
+  if (!comps.length) return [];
 
   const compGyms = await TopLoggerGraphQL.find<CompGymScalars>({
     __typename: "CompGym",
-    id: { $in: comp.compGyms.map((ref) => filterFromReference(ref).id) },
+    id: {
+      $in: comps.flatMap((comp) =>
+        comp.compGyms.map((ref) => filterFromReference(ref).id),
+      ),
+    },
   }).toArray();
-
   const gyms = await TopLoggerGraphQL.find<GymScalars>({
     __typename: "Gym",
     id: { $in: compGyms.map(({ gymId }) => gymId) },
   }).toArray();
 
-  return {
-    source: EventSource.TopLogger,
-    type: "competition",
-    discipline: "bouldering",
-    id: compUser.compId,
-    venue: gyms.map(({ name }) => name).join(", ") || null,
-    location: gyms.map(({ name }) => name).join(", ") || null,
-    eventName: comp.name
-      .replace("- Qualification", "")
-      .replace("(Qualification)", "")
-      .trim(),
-    ioId: userId,
-    start: comp.loggableStartAt,
-    end: comp.loggableEndAt,
-  } as const;
+  return compUsers.flatMap(({ compId }) =>
+    comps
+      .filter((comp) => comp.id === compId)
+      .map((comp) => {
+        const compGymIds = comp.compGyms.map(
+          (ref) => filterFromReference(ref).id,
+        );
+        const gymIds = compGyms
+          .filter(({ id }) => compGymIds.includes(id))
+          .map(({ gymId }) => gymId);
+        const gymNames =
+          gyms
+            .filter(({ id }) => gymIds.includes(id))
+            .map(({ name }) => name)
+            .join(", ") || null;
+
+        return {
+          source: EventSource.TopLogger,
+          type: "competition",
+          discipline: "bouldering",
+          id: compId,
+          venue: gymNames,
+          location: gymNames,
+          eventName: comp.name
+            .replace("- Qualification", "")
+            .replace("(Qualification)", "")
+            .trim(),
+          ioId: userId,
+          start: comp.loggableStartAt,
+          end: comp.loggableEndAt,
+        };
+      }),
+  );
 }

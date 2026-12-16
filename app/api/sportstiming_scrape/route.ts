@@ -50,6 +50,14 @@ export const GET = (request: NextRequest) =>
       ({ EventId }) => EventId,
     );
 
+    await Promise.all([
+      SportstimingEvents.createIndexes([{ key: { EventId: 1 } }]),
+      SportstimingFavorites.createIndexes([
+        { key: { Id: 1 } },
+        { key: { Name: 1 } },
+      ]),
+    ]);
+
     let updatedSportstimingEvents = false;
     const bulkWriteResult = await SportstimingEvents.bulkWrite(
       events.map((event) => ({

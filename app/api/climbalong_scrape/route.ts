@@ -39,6 +39,20 @@ export const GET = (request: NextRequest) =>
       async function* ({ config: { token } }, setUpdated) {
         setUpdated(false);
 
+        await Promise.all([
+          ClimbAlongAthletes.createIndexes([
+            { key: { userId: 1 } },
+            { key: { competitionId: 1 } },
+          ]),
+          ClimbAlongCircuits.createIndexes([{ key: { competitionId: 1 } }]),
+          ClimbAlongPerformances.createIndexes([{ key: { circuitId: 1 } }]),
+          ClimbAlongProblems.createIndexes([{ key: { circuitId: 1 } }]),
+          ClimbAlongNodes.createIndexes([{ key: { "circuit.circuitId": 1 } }]),
+          ClimbAlongEdges.createIndexes([
+            { key: { "processedBy.nodeId": 1, "processedBy.edge": 1 } },
+          ]),
+        ]);
+
         const res = await fetch(
           "https://comp.climbalong.com/api/v0/userInCompetitions",
           { headers: { Authorization: `Bearer ${token}` } },

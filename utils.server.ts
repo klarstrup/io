@@ -1,3 +1,4 @@
+import { addDays, subDays } from "date-fns";
 import {
   Abortable,
   AggregateOptions,
@@ -8,6 +9,31 @@ import {
   WithId,
 } from "mongodb";
 import { getDB } from "./dbConnect";
+
+/** A part of a timeline, open at either end if that's left out */
+export interface DateRange {
+  from?: Date;
+  to?: Date;
+}
+
+/**
+ * Matches what's going on at some point in the range, or within a day of it as
+ * some events are shown at other hours than the ones stored. Anything without
+ * an end is over as it starts.
+ */
+export const overlapsRange = (
+  startKey: string,
+  endKey: string,
+  { from, to }: DateRange,
+) => ({
+  ...(to && { [startKey]: { $lte: addDays(to, 1) } }),
+  ...(from && {
+    $or: [
+      { [endKey]: { $gte: subDays(from, 1) } },
+      { [endKey]: null, [startKey]: { $gte: subDays(from, 1) } },
+    ],
+  }),
+});
 
 /**
  * 1 keeps a field and 0 leaves it out, like `_id: 0` does the id. An

@@ -8,18 +8,12 @@ import { DateTime } from "luxon";
 import { connection, NextResponse } from "next/server";
 import type { EventEntry } from "../../lib";
 import { Users } from "../../models/user.server";
-import {
-  Climbalong,
-  getIoClimbAlongCompetitionEventEntry,
-} from "../../sources/climbalong";
-import { ClimbAlongAthletes } from "../../sources/climbalong.server";
+import { getIoClimbAlongCompetitionEventEntries } from "../../sources/climbalong";
 import { getSongkickEvents } from "../../sources/songkick";
 import { getSportsTimingEventEntries } from "../../sources/sportstiming";
-import { getTopLoggerCompEventEntry } from "../../sources/toplogger";
-import { TopLoggerGraphQL } from "../../sources/toplogger.server";
+import { getTopLoggerCompEventEntries } from "../../sources/toplogger";
 import { DataSource } from "../../sources/utils";
 import { HOUR_IN_SECONDS } from "../../utils";
-import { CompUserScalars } from "../api/toplogger_scrape/fragments";
 
 export const maxDuration = 45;
 
@@ -28,51 +22,22 @@ export async function GET() {
 
   const user = await Users.findOne();
 
-  const eventsPromises: (Promise<EventEntry[]> | Promise<EventEntry>)[] = [];
+  const dataSources = user?.dataSources ?? [];
 
-  eventsPromises.push(
-    ...(user?.dataSources?.some(
-      (source) => source.source === DataSource.ClimbAlong,
-    )
-      ? await ClimbAlongAthletes.find<Climbalong.Athlete>({
-          userId: {
-            $in: user?.dataSources
-              ?.filter((source) => source.source === DataSource.ClimbAlong)
-              .map((source) => source.config.userId),
-          },
-        }).toArray()
-      : []
-    ).map((athlete) =>
-      getIoClimbAlongCompetitionEventEntry(
-        athlete.competitionId,
-        athlete.athleteId,
-      ),
-    ),
-    ...(user?.dataSources?.some(
-      (source) => source.source === DataSource.TopLogger,
-    )
-      ? await TopLoggerGraphQL.find<CompUserScalars>({
-          userId: {
-            $in: user?.dataSources
-              ?.filter((source) => source.source === DataSource.TopLogger)
-              .map((source) => source.config.graphQLId),
-          },
-          __typename: "CompUser",
-        }).toArray()
-      : []
-    ).map((compUser) =>
-      getTopLoggerCompEventEntry(compUser.compId, compUser.userId),
-    ),
-    ...(user?.dataSources?.some(
-      (source) => source.source === DataSource.Sportstiming,
-    )
-      ? user.dataSources
-          .filter((source) => source.source === DataSource.Sportstiming)
-          .map((source) => getSportsTimingEventEntries(source.config.name))
-      : []),
-  );
-
-  eventsPromises.push(getSongkickEvents());
+  const eventsPromises: Promise<EventEntry[]>[] = [
+    getSongkickEvents(dataSources),
+  ];
+  for (const { source, config } of dataSources) {
+    if (source === DataSource.ClimbAlong) {
+      eventsPromises.push(
+        getIoClimbAlongCompetitionEventEntries(config.userId),
+      );
+    } else if (source === DataSource.TopLogger) {
+      eventsPromises.push(getTopLoggerCompEventEntries(config.graphQLId));
+    } else if (source === DataSource.Sportstiming) {
+      eventsPromises.push(getSportsTimingEventEntries(config.name));
+    }
+  }
 
   const events = (await Promise.all(eventsPromises))
     .flat()

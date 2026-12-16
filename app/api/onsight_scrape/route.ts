@@ -23,6 +23,11 @@ export const GET = (request: NextRequest) =>
       async function* ({ config: { token } }, setUpdated) {
         setUpdated(false);
 
+        await OnsightCompetitionScores.createIndexes([
+          { key: { Competition_name: 1 } },
+          { key: { Username: 1 } },
+        ]);
+
         const headers = {
           "x-appery-database-id": "562e0e3be4b081edd3eb975d",
           "x-appery-session-token": token,

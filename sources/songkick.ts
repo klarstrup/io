@@ -1,7 +1,8 @@
 import { type EventDetails, EventSource } from "../lib";
-import { Users } from "../models/user.server";
+import { type DateRange, overlapsRange } from "../utils.server";
 import { DataSource } from "./dataSource";
 import { SongkickEvents } from "./songkick.server";
+import type { UserDataSource } from "./utils";
 
 export namespace Songkick {
   export interface Event {
@@ -88,10 +89,26 @@ export namespace Songkick {
   }
 }
 
-export const getEvents = (artistId: number) =>
-  SongkickEvents.find(
+/**
+ * The gigs of the artists the owner has Songkick data sources for, each within
+ * the dates set on its source, if any. With a range, only those in it.
+ */
+export async function getSongkickEvents(
+  dataSources: UserDataSource[],
+  range: DateRange = {},
+): Promise<EventDetails[]> {
+  const configs = dataSources.flatMap((dataSource) =>
+    dataSource.source === DataSource.Songkick &&
+    // Otherwise it's not set up yet
+    Number.isInteger(dataSource.config.artistId)
+      ? [dataSource.config]
+      : [],
+  );
+
+  const events = await SongkickEvents.find(
     {
-      "performance.artist.id": artistId,
+      "performance.artist.id": { $in: configs.map(({ artistId }) => artistId) },
+      ...overlapsRange("startDate", "endDate", range),
     },
     {
       projection: {
@@ -106,69 +123,53 @@ export const getEvents = (artistId: number) =>
     },
   ).toArray();
 
-/**
- * The gigs of the artists the owner has Songkick data sources for, each within
- * the dates set on its source, if any
- */
-export async function getSongkickEvents(): Promise<EventDetails[]> {
-  const user = await Users.findOne();
-
-  const events = await Promise.all(
-    (user?.dataSources ?? []).map(async (dataSource) => {
-      if (dataSource.source !== DataSource.Songkick) return [];
-
-      const { artistId, startDate, endDate } = dataSource.config;
-      // Not set up yet
-      if (!Number.isInteger(artistId)) return [];
-
-      return (await getEvents(artistId))
-        .map(
-          (event): EventDetails =>
-            ({
-              source: EventSource.Songkick,
-              type: "performance",
-              discipline: "metal",
-              id: event.id,
-              url: event.uri,
-              eventName:
-                event.series?.displayName?.replace(
-                  " - A Decade Of Noise",
-                  "",
-                ) ?? event.venue.displayName,
-              location: event.venue.metroArea.displayName,
-              venue:
-                event.venue.displayName !== "Unknown venue"
-                  ? event.venue.displayName
-                  : null,
-              team:
-                event.performance.find(({ artist }) => artist.id === artistId)
-                  ?.displayName || null,
-              start:
-                event.id === 41027597
-                  ? new Date("2023-08-26T14:15:00.000Z")
-                  : event.id === 40830303
-                    ? new Date("2023-05-11T17:30:00.000Z")
-                    : new Date(event.start.datetime || event.start.date),
-              end:
-                event.id === 41027597
-                  ? new Date("2023-08-26T14:45:00.000Z")
-                  : event.id === 40830303
-                    ? new Date("2023-05-11T18:00:00.000Z")
-                    : new Date(
-                        event.end?.datetime ||
-                          event.end?.date ||
-                          event.start.datetime ||
-                          event.start.date,
-                      ),
-            }) as const,
-        )
-        .filter(
-          // Any part of the gig within the dates
-          ({ start, end }) =>
-            (!startDate || end >= startDate) && (!endDate || start <= endDate),
-        );
-    }),
+  return configs.flatMap(({ artistId, startDate, endDate }) =>
+    events
+      .filter(({ performance }) =>
+        performance.some(({ artist }) => artist.id === artistId),
+      )
+      .map(
+        (event): EventDetails =>
+          ({
+            source: EventSource.Songkick,
+            type: "performance",
+            discipline: "metal",
+            id: event.id,
+            url: event.uri,
+            eventName:
+              event.series?.displayName?.replace(" - A Decade Of Noise", "") ??
+              event.venue.displayName,
+            location: event.venue.metroArea.displayName,
+            venue:
+              event.venue.displayName !== "Unknown venue"
+                ? event.venue.displayName
+                : null,
+            team:
+              event.performance.find(({ artist }) => artist.id === artistId)
+                ?.displayName || null,
+            start:
+              event.id === 41027597
+                ? new Date("2023-08-26T14:15:00.000Z")
+                : event.id === 40830303
+                  ? new Date("2023-05-11T17:30:00.000Z")
+                  : new Date(event.start.datetime || event.start.date),
+            end:
+              event.id === 41027597
+                ? new Date("2023-08-26T14:45:00.000Z")
+                : event.id === 40830303
+                  ? new Date("2023-05-11T18:00:00.000Z")
+                  : new Date(
+                      event.end?.datetime ||
+                        event.end?.date ||
+                        event.start.datetime ||
+                        event.start.date,
+                    ),
+          }) as const,
+      )
+      .filter(
+        // Any part of the gig within the dates
+        ({ start, end }) =>
+          (!startDate || end >= startDate) && (!endDate || start <= endDate),
+      ),
   );
-
-  return events.flat();
 }
