@@ -85,6 +85,10 @@ body {
   margin-left: -3px;
 
   background-color: #ff0;
+
+  /* Its top moves up as the timeline grows, and the scroll position would go
+     with it */
+  overflow-anchor: none;
 }
 
 /* CONTENT BOX */

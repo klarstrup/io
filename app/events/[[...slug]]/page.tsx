@@ -7,7 +7,7 @@ import {
 } from "date-fns";
 import { io } from "next/cache";
 import { Suspense } from "react";
-import LoadMore from "../../../components/LoadMore";
+import LoadMore, { LoadingArticle } from "../../../components/LoadMore";
 import type { EventEntry } from "../../../lib";
 import { Users } from "../../../models/user.server";
 import { getIoClimbAlongCompetitionEventEntries } from "../../../sources/climbalong";
@@ -21,6 +21,7 @@ import type { DateRange } from "../../../utils.server";
 import { TimelineEventsList } from "./TimelineEventsList";
 
 const monthsPerPage = 3;
+const oldest = new Date(2013, 9);
 
 export default async function Home(props: {
   params: Promise<{ slug?: string[] }>;
@@ -28,7 +29,10 @@ export default async function Home(props: {
   const { slug: [disciplinesString] = [] } = await props.params;
 
   const disciplines: string[] | undefined =
-    (disciplinesString !== "index" && disciplinesString?.split("+")) ||
+    (disciplinesString !== "index" &&
+      // The + between them comes encoded
+      disciplinesString &&
+      decodeURIComponent(disciplinesString).split("+")) ||
     undefined;
   // Render per request: the page shows the last few months up to now
   await io();
@@ -36,25 +40,22 @@ export default async function Home(props: {
   const to = undefined;
   const events = await getData(disciplines, { from, to });
 
-  const initialCursor = JSON.stringify({
-    disciplines,
-    from: subMonths(from, monthsPerPage),
-    to: from,
-  });
+  const initialCursor = JSON.stringify({ disciplines, to: from });
 
   return (
     <div>
       <section id="timeline">
-        <LoadMore loadMoreAction={loadMoreData} initialCursor={initialCursor}>
-          <Suspense>
+        {/* Around it all, so nothing more is loaded before the first are shown */}
+        <Suspense fallback={<LoadingArticle />}>
+          <LoadMore loadMoreAction={loadMoreData} initialCursor={initialCursor}>
             <TimelineEventsList
               events={events}
               disciplines={disciplines}
               from={from}
               to={to}
             />
-          </Suspense>
-        </LoadMore>
+          </LoadMore>
+        </Suspense>
       </section>
     </div>
   );
@@ -63,39 +64,35 @@ export default async function Home(props: {
 async function loadMoreData(cursor: string) {
   "use server";
 
-  const {
-    disciplines,
-    from: fromString,
-    to: toString,
-  } = JSON.parse(cursor) as {
+  const { disciplines, to: toString } = JSON.parse(cursor) as {
     disciplines?: string[];
-    from: string;
     to: string;
   };
-  const from = new Date(fromString);
-  const to = new Date(toString);
+  let to = new Date(toString);
 
-  const isAtLimit = isAfter(new Date(2013, 9), to);
+  // Go back twice as far each time there's nothing, to get past the empty
+  // months in one go
+  for (let months = monthsPerPage; !isAfter(oldest, to); months *= 2) {
+    const from = subMonths(to, months);
+    const events = await getData(disciplines, { from, to });
 
-  if (isAtLimit) return [null, null] as const;
+    if (events.length) {
+      return [
+        <TimelineEventsList
+          key={cursor}
+          from={from}
+          to={to}
+          disciplines={disciplines}
+          events={events}
+        />,
+        JSON.stringify({ disciplines, to: from }),
+      ] as const;
+    }
 
-  const events = await getData(disciplines, { from, to });
+    to = from;
+  }
 
-  return [
-    <Suspense key={JSON.stringify({ disciplines, from, to })}>
-      <TimelineEventsList
-        from={from}
-        to={to}
-        disciplines={disciplines}
-        events={events}
-      />
-    </Suspense>,
-    JSON.stringify({
-      disciplines,
-      from: subMonths(from, monthsPerPage),
-      to: from,
-    }),
-  ] as const;
+  return [null, null] as const;
 }
 
 const getData = async (

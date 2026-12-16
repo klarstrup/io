@@ -1,6 +1,22 @@
 "use client";
-import { ReactNode, useEffect, useState } from "react";
-import { useEvent, useInView } from "../hooks";
+import {
+  type ReactNode,
+  type Ref,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { useInView } from "../hooks";
+
+const RETRY_DELAY = 5000;
+
+export const LoadingArticle = ({ ref }: { ref?: Ref<HTMLElement> }) => (
+  <article className="now" ref={ref}>
+    <div className="content">
+      We are <b>loading</b>
+    </div>
+  </article>
+);
 
 function LoadMore<Cursor>({
   children,
@@ -15,48 +31,49 @@ function LoadMore<Cursor>({
   ) => Promise<readonly [ReactNode | null, Cursor | null]>;
   params?: Record<string, string | string[]>;
 }>) {
-  const { ref, inView } = useInView();
   const [loadMoreNodes, setLoadMoreNodes] = useState<ReactNode[]>([]);
+  const [cursor, setCursor] = useState<Cursor | null>(initialCursor);
 
-  const [currentOffsetRef, setCurrentOffsetRef] = useState<Cursor | undefined>(
-    initialCursor,
-  );
+  const [failures, setFailures] = useState(0);
 
-  const loadMore = useEvent(async (abortController?: AbortController) => {
-    if (currentOffsetRef === undefined) return;
+  const isFetchingRef = useRef(false);
+  // Pending until everything in the new part is ready to show, so the next one
+  // isn't loaded before this one has taken up its space
+  const [isPending, startTransition] = useTransition();
 
-    const [node, next] = await loadMoreAction(currentOffsetRef, params);
-    if (abortController?.signal.aborted) return;
+  const { ref } = useInView({
+    // Load the next part a little ahead
+    rootMargin: "25% 0px",
+    onChange(inView) {
+      if (!inView || isFetchingRef.current || isPending || cursor === null) {
+        return;
+      }
 
-    if (node !== null) {
-      setLoadMoreNodes((prev) => [...prev, node]);
-    }
-    if (next === null) {
-      setCurrentOffsetRef(undefined);
-      return;
-    }
-
-    setCurrentOffsetRef(next);
+      isFetchingRef.current = true;
+      void loadMoreAction(cursor, params)
+        .then(([node, nextCursor]) =>
+          startTransition(() => {
+            if (node !== null) setLoadMoreNodes((prev) => [...prev, node]);
+            setCursor(nextCursor);
+          }),
+        )
+        .catch((error: unknown) => {
+          console.error(error);
+          setTimeout(() => setFailures((prev) => prev + 1), RETRY_DELAY);
+        })
+        .finally(() => {
+          isFetchingRef.current = false;
+        });
+    },
   });
-
-  useEffect(() => {
-    const signal = new AbortController();
-
-    if (inView) void loadMore(signal);
-
-    return () => signal.abort();
-  }, [inView, loadMore, loadMoreNodes.length]);
 
   return (
     <>
       {children}
       {loadMoreNodes}
-      {currentOffsetRef ? (
-        <article className="now" ref={ref}>
-          <div className="content">
-            We are <b>loading</b>
-          </div>
-        </article>
+      {cursor !== null ? (
+        // A new one after each part or failure, to find out if it's in view
+        <LoadingArticle key={`${loadMoreNodes.length} ${failures}`} ref={ref} />
       ) : null}
     </>
   );
