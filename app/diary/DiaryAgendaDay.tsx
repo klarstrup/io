@@ -1281,11 +1281,7 @@ export function DiaryAgendaDay({
   // Where the day in view was before earlier days were added in front of it,
   // so it can be put back there. Browsers do this themselves when scrolling
   // vertically, except at the very top, but never when scrolling horizontally.
-  const scrollAnchorRef = useRef<{
-    date: string;
-    left: number;
-    top: number;
-  } | null>(null);
+  const scrollAnchorRef = useRef<ReturnType<typeof getScrollAnchor>>(null);
   // Scrolling it back counts as moving whatever is being dragged, which would be
   // dropped days away, so earlier days aren't added until it has been
   const isDraggingRef = useRef(false);
@@ -1300,7 +1296,7 @@ export function DiaryAgendaDay({
       isDraggingRef.current = false;
     },
   });
-  const captureScrollAnchor = () => {
+  const getScrollAnchor = () => {
     const dayInView =
       document
         .elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
@@ -1317,23 +1313,38 @@ export function DiaryAgendaDay({
         },
       );
     const date = dayInView?.dataset.day;
-    if (!dayInView || !date) return;
-    const rect = dayInView.getBoundingClientRect();
-    scrollAnchorRef.current = { date, left: rect.left, top: rect.top };
+    if (!dayInView || !date) return null;
+    const { left, top } = dayInView.getBoundingClientRect();
+    return { date, left, top };
   };
-  const firstDate = daysJournalEntriesIncludingLocationChanges2[0]
-    ? dateToString(daysJournalEntriesIncludingLocationChanges2[0][0].start)
-    : undefined;
-  useIsomorphicLayoutEffect(() => {
-    const anchor = scrollAnchorRef.current;
-    scrollAnchorRef.current = null;
+  const scrollToAnchor = (anchor: ReturnType<typeof getScrollAnchor>) => {
     if (!anchor) return;
     const rect = document
       .querySelector(`[data-day="${anchor.date}"]`)
       ?.getBoundingClientRect();
     // Whatever shift the browser hasn't already made up for
     if (rect) window.scrollBy(rect.left - anchor.left, rect.top - anchor.top);
+  };
+  const firstDate = daysJournalEntriesIncludingLocationChanges2[0]
+    ? dateToString(daysJournalEntriesIncludingLocationChanges2[0][0].start)
+    : undefined;
+  useIsomorphicLayoutEffect(() => {
+    scrollToAnchor(scrollAnchorRef.current);
+    scrollAnchorRef.current = null;
   }, [firstDate]);
+
+  // Closing an entry opened on top goes back, where the browser scrolls to the
+  // offset it was opened at, which is other days once earlier ones were added
+  const keepDayInView = useEffectEvent(() => {
+    if (window.location.pathname !== "/diary") return;
+    const anchor = getScrollAnchor();
+    requestAnimationFrame(() => scrollToAnchor(anchor));
+  });
+  useEffect(() => {
+    const onPopState = () => keepDayInView();
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // What's in the middle of the screen as it's scrolled, to be put back there
   // when the screen changes size, like turning it, which lays the days out the
@@ -1477,7 +1488,7 @@ export function DiaryAgendaDay({
         while (isDraggingRef.current) {
           await new Promise((resolve) => setTimeout(resolve, 100));
         }
-        captureScrollAnchor();
+        scrollAnchorRef.current = getScrollAnchor();
       },
     );
   };
