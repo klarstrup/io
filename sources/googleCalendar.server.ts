@@ -82,6 +82,11 @@ export const GoogleCalendarEvents = proxyCollection<StoredGoogleCalendarEvent>(
   "google_calendar_events",
 );
 
+export type GoogleCalendarIoMeta = Pick<
+  StoredGoogleCalendarEvent,
+  "_io_userId" | "_io_userDataSourceId" | "_io_timeZone"
+>;
+
 interface GoogleCalendarEventsPage {
   items: GoogleCalendarEvent[];
   timeZone: string;
@@ -198,10 +203,7 @@ const toDate = (time: GoogleCalendarTime, calendarTimeZone: string) => {
 
 export function toStoredEvent(
   event: GoogleCalendarEvent,
-  ioMeta: Pick<
-    StoredGoogleCalendarEvent,
-    "_io_userId" | "_io_userDataSourceId" | "_io_timeZone"
-  >,
+  ioMeta: GoogleCalendarIoMeta,
 ): StoredGoogleCalendarEvent {
   const storedEvent: StoredGoogleCalendarEvent = {
     ...event,
@@ -238,6 +240,35 @@ export function toStoredEvent(
   }
   return storedEvent;
 }
+
+/** Stores events as Google has them, or removes those that it doesn't anymore */
+export const storeGoogleCalendarEvents = (
+  events: GoogleCalendarEvent[],
+  ioMeta: GoogleCalendarIoMeta,
+) => {
+  const { _io_userDataSourceId } = ioMeta;
+  return GoogleCalendarEvents.bulkWrite(
+    events.map((event) =>
+      // A cancelled occurrence is kept, as its event still says it is
+      event.status === "cancelled" && !event.recurringEventId
+        ? {
+            deleteMany: {
+              filter: {
+                _io_userDataSourceId,
+                $or: [{ id: event.id }, { recurringEventId: event.id }],
+              },
+            },
+          }
+        : {
+            replaceOne: {
+              filter: { _io_userDataSourceId, id: event.id },
+              replacement: toStoredEvent(event, ioMeta),
+              upsert: true,
+            },
+          },
+    ),
+  );
+};
 
 function toCalendarEvent(event: StoredGoogleCalendarEvent): CalendarEvent {
   const videoCall =
