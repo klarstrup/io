@@ -7,7 +7,10 @@ import gql from "graphql-tag";
 import { type SVGProps, useMemo } from "react";
 import { DistanceToNowShort } from "../../components/DistanceToNowStrict";
 import { Masonry } from "../../components/Masonry";
-import { GetLatestWeightEntryDocument } from "../../graphql.generated/graphql";
+import {
+  GetInboxEmailCountDocument,
+  GetLatestWeightEntryDocument,
+} from "../../graphql.generated/graphql";
 import { useNow } from "../../hooks";
 import { useIsSSR } from "../../hooks/useIsSSR";
 import useTrendingNumber from "../../hooks/useTrendingNumber";
@@ -41,7 +44,6 @@ gql`
         value
       }
       availableBalance
-      inboxEmailCount
       dataSources {
         id
         name
@@ -58,6 +60,13 @@ gql`
         lastError
         source
       }
+    }
+  }
+  # By itself, as Gmail is slower to answer than the rest
+  query GetInboxEmailCount {
+    user {
+      id
+      inboxEmailCount
     }
   }
 `;
@@ -181,6 +190,9 @@ export default function DashBar() {
   const { data } = useQuery(GetLatestWeightEntryDocument, {
     errorPolicy: "all",
   });
+  const inboxEmailCount = useQuery(GetInboxEmailCountDocument, {
+    errorPolicy: "all",
+  }).data?.user?.inboxEmailCount;
 
   const { value: sleepDebt, slope: sleepDebtSlope } = useTrendingNumber(
     data?.user?.sleepDebtFractionTimeSeries
@@ -309,25 +321,25 @@ export default function DashBar() {
           </BarNumberContainer>
         </a>
       ) : null}
-      {data?.user?.inboxEmailCount != undefined ? (
+      {inboxEmailCount != undefined ? (
         <a
           href="https://mail.google.com/mail/u/0/#inbox"
           target="_blank"
           rel="noopener noreferrer"
           className="flex cursor-pointer! items-center"
-          title={`${data.user.inboxEmailCount} emails in inbox`}
+          title={`${inboxEmailCount} emails in inbox`}
         >
           <BarIcon>📧</BarIcon>
           <BarNumberContainer
             className={
-              data.user.inboxEmailCount === 0
+              inboxEmailCount === 0
                 ? "border-green-500/50 bg-green-500/90 text-green-700"
-                : data.user.inboxEmailCount > 100
+                : inboxEmailCount > 100
                   ? "border-red-500/25 bg-red-500/50 text-red-700"
                   : ""
             }
           >
-            {data.user.inboxEmailCount.toLocaleString(undefined, {
+            {inboxEmailCount.toLocaleString(undefined, {
               minimumFractionDigits: 0,
               maximumFractionDigits: 0,
             })}
