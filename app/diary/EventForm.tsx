@@ -7,6 +7,7 @@ import { addMilliseconds, format } from "date-fns";
 import gql from "graphql-tag";
 import { type ChangeEvent, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
   DeleteEventDocument,
   type EventScope,
@@ -19,6 +20,7 @@ import {
 import { authClient } from "../../lib/auth-client";
 import { DEFAULT_TIMEZONE, isUTCMidnight } from "../../utils";
 import { REFRESH_DIARY_EVENT } from "./diaryUtils";
+import { fromMarkdown, toMarkdown } from "./EventDescription";
 import { RepeatingEventDialog } from "./RepeatingEventDialog";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -155,6 +157,7 @@ interface EventFormValues {
   endDate: string;
   endTime: string;
   location: string;
+  description: string;
   isFree: boolean;
 }
 
@@ -198,6 +201,7 @@ const toFormValues = (
     endDate: format(end, "yyyy-MM-dd"),
     endTime: isAllDay ? "13:00" : format(end, "HH:mm"),
     location: event.location ?? "",
+    description: toMarkdown(event.description ?? ""),
     isFree: event.transparency === "TRANSPARENT",
   };
 };
@@ -269,9 +273,15 @@ export function EventForm({
     }
     const before = toTimes(initialValues);
     const data: GQEventInput = {};
-    for (const field of ["summary", "location"] as const) {
+    for (const field of ["summary", "location", "description"] as const) {
       const value = values[field].trim();
       if (value !== initialValues[field].trim()) data[field] = value;
+    }
+    if (data.description) {
+      data.description = fromMarkdown(
+        data.description,
+        event.description ?? "",
+      );
     }
     if (values.isFree !== initialValues.isFree) {
       data.transparency = values.isFree ? "TRANSPARENT" : "OPAQUE";
@@ -434,6 +444,12 @@ export function EventForm({
           <option key={id} value={knownAddresses?.[0] ?? name} label={name} />
         ))}
       </datalist>
+      <TextAreaThatGrows
+        aria-label="Notes"
+        placeholder="Notes, with **bold**, [links](https://…) and - lists"
+        {...register("description")}
+        className="max-h-60 w-full rounded border-2 border-gray-200 p-1 focus:border-gray-500"
+      />
       <label className="flex gap-1">
         <input type="checkbox" {...register("isFree")} /> Leaves me free
       </label>

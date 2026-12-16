@@ -21,104 +21,13 @@ import { DEFAULT_TIMEZONE } from "../../utils";
 import { getEventIcon } from "./DiaryAgendaDayEvent";
 import { getTripIcon } from "./DiaryAgendaDayTrip";
 import { getStationName } from "./diaryUtils";
+import { EventDescription, linkClassName } from "./EventDescription";
 import {
   AllowCalendarEditing,
   EventForm,
   getEventTimeZone,
   type PopupEvent,
 } from "./EventForm";
-
-const linkClassName = "text-[#edab00] hover:text-[#edab00]/80";
-
-/**
- * An event's description, as calendars send it: plain text or HTML, with its
- * links, written out or as anchors, to follow. Only text is ever rendered.
- */
-function EventDescription({ description }: { description: string }) {
-  const parts: (string | { href: string; text: string })[] = [];
-  const decodeEntities = (html: string) =>
-    html
-      .replace(/&nbsp;/gi, " ")
-      .replace(/&lt;/gi, "<")
-      .replace(/&gt;/gi, ">")
-      .replace(/&quot;/gi, '"')
-      .replace(/&#x([\da-f]+);/gi, (_, hex: string) =>
-        String.fromCodePoint(parseInt(hex, 16)),
-      )
-      .replace(/&#(\d+);/g, (_, decimal: string) =>
-        String.fromCodePoint(Number(decimal)),
-      )
-      .replace(/&amp;/gi, "&");
-  const htmlToText = (html: string) =>
-    decodeEntities(
-      html
-        .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, "")
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<\/(p|div|li|h\d|tr)>/gi, "\n")
-        .replace(/<li\b[^>]*>/gi, "• ")
-        // Not <https://…>, which Outlook puts after a link's text
-        .replace(/<\/?[a-z][a-z\d]*\b[^>]*>/gi, ""),
-    );
-  const isSafeHref = (href: string) => /^(https?|mailto|tel):/i.test(href);
-  const addText = (text: string) => {
-    let last = 0;
-    for (const match of text.matchAll(
-      /<?((?:https?:\/\/|mailto:)[^\s<>"]*[^\s<>"'.,;:!?)\]])>?/gi,
-    )) {
-      // Apart from the text it's in brackets after
-      parts.push(
-        text.slice(last, match.index) + (match[0].startsWith("<") ? " " : ""),
-      );
-      parts.push({ href: match[1]!, text: match[1]! });
-      last = match.index + match[0].length;
-    }
-    parts.push(text.slice(last));
-  };
-
-  if (
-    /<\/?(a|br|p|div|span|b|i|u|strong|em|ul|ol|li|html|body)\b[^>]*>/i.test(
-      description,
-    )
-  ) {
-    let last = 0;
-    for (const match of description.matchAll(
-      /<a\b[^>]*?\bhref\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi,
-    )) {
-      addText(htmlToText(description.slice(last, match.index)));
-      const href = decodeEntities(match[2]!);
-      const text = htmlToText(match[3]!).trim() || href;
-      if (isSafeHref(href)) parts.push({ href, text });
-      else addText(text);
-      last = match.index + match[0].length;
-    }
-    addText(htmlToText(description.slice(last)));
-  } else {
-    addText(description);
-  }
-
-  return (
-    <div className="text-sm [overflow-wrap:anywhere] whitespace-pre-line">
-      {parts.map((part, i) =>
-        typeof part === "string" ? (
-          // Teams and the like pad invites with blank lines
-          part.replace(/\n{3,}/g, "\n\n")
-        ) : (
-          <a
-            // The same link can be in it twice, and the parts never move
-            // eslint-disable-next-line @eslint-react/no-array-index-key
-            key={i}
-            href={part.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={linkClassName}
-          >
-            {part.text}
-          </a>
-        ),
-      )}
-    </div>
-  );
-}
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`

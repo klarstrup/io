@@ -2171,6 +2171,7 @@ export const typeDefs = gql`
   input EventInput {
     summary: String
     location: String
+    description: String
     "TRANSPARENT or OPAQUE"
     transparency: String
     "Like 2026-12-16T09:00, or 2026-12-16 for an all-day event"

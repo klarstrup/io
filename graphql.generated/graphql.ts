@@ -81,6 +81,7 @@ export type DeleteEventInput = {
 
 /** What isn't given is left as it is */
 export type EventInput = {
+  description?: string | null | undefined;
   /** The last day itself, for an all-day event */
   end?: string | null | undefined;
   location?: string | null | undefined;
@@ -633,6 +634,7 @@ export type GQEventGuest = {
 
 /** What isn't given is left as it is */
 export type GQEventInput = {
+  description?: InputMaybe<Scalars['String']['input']>;
   /** The last day itself, for an all-day event */
   end?: InputMaybe<Scalars['String']['input']>;
   location?: InputMaybe<Scalars['String']['input']>;

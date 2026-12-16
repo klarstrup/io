@@ -39,6 +39,7 @@ interface EventTimes {
 interface EventData extends Partial<EventTimes> {
   summary?: string;
   location?: string;
+  description?: string;
   transparency?: string;
 }
 
@@ -337,7 +338,7 @@ async function getEditableEvent(user: IUser, id: string, version: string) {
 }
 
 const toGoogleCalendarFields = (data: EventData) => ({
-  ...pick(data, "summary", "location"),
+  ...pick(data, "summary", "location", "description"),
   ...(data.transparency && {
     transparency:
       data.transparency === "TRANSPARENT" ? "transparent" : "opaque",
