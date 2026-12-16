@@ -347,50 +347,55 @@ export function* getOccurrencesBetween(
 }
 
 /** Those changed last first, as an event can differ between calendars */
-export async function getUserGoogleCalendarEventsBetween(
+export async function* getUserGoogleCalendarEventsBetween(
   user: IUser,
   interval: Interval<Date, Date>,
   { includeSpanning = true }: IcalBetweenOptions = {},
 ) {
-  const events = await GoogleCalendarEvents.find(
-    {
-      _io_userId: user.id,
-      // The iCal feed doesn't have these, which are the contacts'
-      eventType: { $ne: "birthday" },
-      $or: [
-        { _io_start: { $gte: interval.start, $lte: interval.end } },
-        { _io_end: { $gte: interval.start, $lte: interval.end } },
-        ...(includeSpanning
-          ? [
-              {
-                _io_start: { $lte: interval.start },
-                _io_end: { $gte: interval.end },
-              },
-            ]
-          : []),
-        // The repeating ones, few enough to find their repeats here. By type
-        // rather than $exists, for the index to only have to look at those
-        { recurrence: { $type: "string" }, _io_start: { $lte: interval.end } },
-      ],
-    },
-    { sort: { updated: -1 } },
-  ).toArray();
-  const repeatingIds = events
-    .filter((event) => event.recurrence)
-    .map((event) => event.id);
-  const replacedOccurrences = repeatingIds.length
-    ? await GoogleCalendarEvents.find(
-        { _io_userId: user.id, recurringEventId: { $in: repeatingIds } },
-        {
-          projection: {
-            recurringEventId: 1,
-            originalStartTime: 1,
-            _io_userDataSourceId: 1,
-            _io_timeZone: 1,
+  // At the same time and each in one batch, rather than the first 101 and then
+  // the rest, as it's the trips to the database that take the time
+  const [events, replacedOccurrences] = await Promise.all([
+    GoogleCalendarEvents.find(
+      {
+        _io_userId: user.id,
+        // The iCal feed doesn't have these, which are the contacts'
+        eventType: { $ne: "birthday" },
+        $or: [
+          { _io_start: { $gte: interval.start, $lte: interval.end } },
+          { _io_end: { $gte: interval.start, $lte: interval.end } },
+          ...(includeSpanning
+            ? [
+                {
+                  _io_start: { $lte: interval.start },
+                  _io_end: { $gte: interval.end },
+                },
+              ]
+            : []),
+          // The repeating ones, few enough to find their repeats here. By type
+          // rather than $exists, for the index to only have to look at those
+          {
+            recurrence: { $type: "string" },
+            _io_start: { $lte: interval.end },
           },
+        ],
+      },
+      { sort: { updated: -1 }, batchSize: 10_000 },
+    ).toArray(),
+    // Of all the user's repeating events, nearly all of which are found above
+    GoogleCalendarEvents.find(
+      { _io_userId: user.id, recurringEventId: { $type: "string" } },
+      {
+        projection: {
+          _id: 0,
+          recurringEventId: 1,
+          originalStartTime: 1,
+          _io_userDataSourceId: 1,
+          _io_timeZone: 1,
         },
-      ).toArray()
-    : [];
+        batchSize: 10_000,
+      },
+    ).toArray(),
+  ]);
 
-  return [...getOccurrencesBetween(events, replacedOccurrences, interval)];
+  yield* getOccurrencesBetween(events, replacedOccurrences, interval);
 }

@@ -27,7 +27,9 @@ export async function getUserEventsBetween(
   options?: IcalBetweenOptions,
 ) {
   const [googleCalendarEvents, icalEvents] = await Promise.all([
-    getUserGoogleCalendarEventsBetween(user, interval, options),
+    Array.fromAsync(
+      getUserGoogleCalendarEventsBetween(user, interval, options),
+    ),
     Array.fromAsync(
       getUserIcalEventsBetween(user, interval, options),
       (event): CalendarEvent => ({
