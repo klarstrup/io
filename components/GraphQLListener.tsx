@@ -16,7 +16,6 @@ function messageToGraphQLUpdate(
 ) {
   try {
     const data = JSON.parse(message) as unknown;
-    console.log(data);
     if (
       typeof data === "object" &&
       data !== null &&
@@ -50,7 +49,6 @@ function messageToGraphQLUpdate(
             operationDef.kind === "OperationDefinition" &&
             operationDef.operation === "mutation"
           ) {
-            console.log("GraphQL mutation update received", operationDef);
             const firstFieldOfMutationQuery =
               operationDef.selectionSet.selections[0];
 
@@ -115,7 +113,6 @@ export function GraphQLListener() {
   const user = session?.user;
 
   useChannel(user ? `GraphQL:${user.id}` : undefined, (message) => {
-    console.log("Ably:", message);
     if (typeof message.data === "string") {
       messageToGraphQLUpdate(client, message.data);
     }

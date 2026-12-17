@@ -121,24 +121,22 @@ export async function updateUserExerciseSchedule(
   const { locationId } = exerciseSchedule;
   if (locationId) await assertUserLocation(user.id, locationId);
 
-  console.log(
-    await Users.updateOne(
-      { _id: new ObjectId(user.id) },
-      {
-        $set: {
-          "todoSchedules.$[todoSchedule]": {
-            ...exerciseSchedule,
-            snoozedUntil: toDateOrNull(exerciseSchedule.snoozedUntil),
-            locationId: locationId || null,
-            // Moved from the diary, which the form doesn't know about
-            nextSetLocation:
-              user.todoSchedules?.find(({ id }) => id === exerciseScheduleId)
-                ?.nextSetLocation ?? null,
-          },
+  await Users.updateOne(
+    { _id: new ObjectId(user.id) },
+    {
+      $set: {
+        "todoSchedules.$[todoSchedule]": {
+          ...exerciseSchedule,
+          snoozedUntil: toDateOrNull(exerciseSchedule.snoozedUntil),
+          locationId: locationId || null,
+          // Moved from the diary, which the form doesn't know about
+          nextSetLocation:
+            user.todoSchedules?.find(({ id }) => id === exerciseScheduleId)
+              ?.nextSetLocation ?? null,
         },
       },
-      { arrayFilters: [{ "todoSchedule.id": exerciseScheduleId }] },
-    ),
+    },
+    { arrayFilters: [{ "todoSchedule.id": exerciseScheduleId }] },
   );
 
   emitIoUpdate(user.id);

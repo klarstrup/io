@@ -71,9 +71,10 @@ function UserStuffLocationForm({
     getValues,
     formState: { isDirty, isSubmitting, errors },
   } = useForm({ defaultValues });
+  // A newer version of it shows unless this one's being changed
   useEffect(() => {
-    reset(defaultValues);
-  }, [defaultValues, reset]);
+    if (!isDirty) reset(defaultValues);
+  }, [isDirty, defaultValues, reset]);
 
   const { fields: boulderCircuits, append } = useFieldArray({
     control,

@@ -167,8 +167,6 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         ? activeCurrent.entry.__typename
         : undefined;
 
-    console.log("Drag ended", { active, over });
-
     const items: UniqueIdentifier[] | undefined =
       typeof overCurrent === "object" &&
       overCurrent &&

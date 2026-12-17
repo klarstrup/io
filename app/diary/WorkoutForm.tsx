@@ -607,8 +607,6 @@ export function WorkoutForm<R extends string>({
             locationId: data.locationId,
           } satisfies GQCreateWorkoutDataInput | GQUpdateWorkoutDataInput;
 
-          console.log({ workout, data, newWorkout });
-
           if (workout) {
             await updateWorkout({
               variables: { input: { id: workout.id, data: newWorkout } },
