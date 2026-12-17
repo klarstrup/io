@@ -1,10 +1,21 @@
+"use client";
+
 import type { Route } from "next";
+import {
+  type ComponentRef,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+} from "react";
+import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
-import { BackButton } from "./BackButton";
+import { useDismiss } from "../hooks/useDismiss";
+import { useIsSSR } from "../hooks/useIsSSR";
 import { buttonClassName } from "./FormButtons";
 
 /** Above it, as what's in it scrolls */
-export const closeButtonProps = {
+const closeButtonProps = {
   type: "button",
   className: `absolute right-0 bottom-full mb-1.5 ${buttonClassName}`,
   children: (
@@ -51,30 +62,67 @@ export const ModalNote = ({ children }: { children: React.ReactNode }) => (
   </p>
 );
 
+/** Escape closes it, and Tab stays in it */
 export function Modal<R extends string>({
-  className,
   children,
   dismissTo,
 }: {
-  className?: string;
   children: React.ReactNode;
   dismissTo?: Route<R>;
 }) {
-  return (
-    <div className="max-h-vh fixed inset-0 z-60 flex items-center justify-center backdrop-blur-xs">
+  const isSSR = useIsSSR();
+  const dismiss = useDismiss(dismissTo ?? "/diary");
+  const dialogRef = useRef<ComponentRef<"dialog">>(null);
+  const modalRootEl = useMemo(
+    () => (!isSSR ? document.getElementById("modal-root") : null),
+    [isSSR],
+  );
+
+  const onClose = useEffectEvent(() => {
+    // The event comes a moment after closing, when it may be open again
+    if (!dialogRef.current?.open) dismiss();
+  });
+
+  // Next keeps the page around, hidden, after it's left. A dialog left open there
+  // would still block clicks on everything else.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    // showModal throws if the dialog isn't attached to the document
+    if (isSSR || !dialog || !document.body.contains(dialog)) return;
+
+    const handleClose = () => onClose();
+    dialog.showModal();
+    dialog.addEventListener("close", handleClose);
+    return () => {
+      dialog.removeEventListener("close", handleClose);
+      dialog.close();
+    };
+  }, [isSSR]);
+
+  if (isSSR) return null;
+
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      onClick={() => dialogRef.current?.close()}
+      // A react-select uses up Escape even when its menu is closed
+      onKeyDownCapture={(e) => {
+        if (e.key === "Escape" && e.target instanceof Element)
+          if (e.target.ariaExpanded === "false") dialogRef.current?.close();
+      }}
+      className="m-0 size-full max-h-none max-w-none items-center justify-center overscroll-contain bg-transparent backdrop:bg-black/50 backdrop:backdrop-blur-xs open:flex"
+    >
       <div
-        className={
-          "relative z-10 flex max-h-[min(90dvh,100dvh-5.5rem)] max-w-[90vw] flex-col " +
-          (className || "")
-        }
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex max-h-[min(90dvh,100dvh-5.5rem)] max-w-[90vw] flex-col"
       >
         {children}
-        <BackButton dismissTo={dismissTo} {...closeButtonProps} />
+        <button
+          {...closeButtonProps}
+          onClick={() => dialogRef.current?.close()}
+        />
       </div>
-      <BackButton
-        dismissTo={dismissTo}
-        className="absolute inset-0 bg-black/50"
-      />
-    </div>
+    </dialog>,
+    modalRootEl!,
   );
 }
