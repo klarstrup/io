@@ -5,6 +5,7 @@ import { getMetersBetween } from "../app/diary/diaryUtils";
 import { useLocationHere, useLocations } from "../app/diary/TodoLocation";
 import { requestUserPosition, useUserPosition } from "../hooks/useUserPosition";
 import { FieldSetX } from "./FieldSet";
+import { Button } from "./FormButtons";
 
 const failures = {
   denied:
@@ -37,14 +38,9 @@ export function UserStuffPosition() {
         For the place beside NOW, and to start workouts and sort todos by
         what&apos;s nearby. It stays in this browser.
       </p>
-      <button
-        type="button"
-        disabled={isLocating}
-        onClick={requestUserPosition}
-        className="my-1 rounded-sm bg-blue-500 px-4 py-2 font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-      >
+      <Button disabled={isLocating} onClick={requestUserPosition}>
         {isLocating ? "Looking…" : position ? "Look again" : "Use where I am"}
-      </button>
+      </Button>
       {position ? (
         <p className="text-sm">
           📍 Found you, give or take {Math.ceil(position.accuracy)} m,{" "}

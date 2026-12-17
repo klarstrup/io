@@ -62,7 +62,7 @@ function RepeatingEventDialog({
         <button
           type="button"
           onClick={() => onAnswer(null)}
-          className="cursor-pointer self-end rounded-xl bg-stone-100 px-3 py-1 font-semibold hover:bg-stone-200"
+          className="cursor-pointer self-start px-1"
         >
           Cancel
         </button>

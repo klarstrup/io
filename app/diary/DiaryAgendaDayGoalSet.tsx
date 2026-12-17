@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { showCouldntSave } from "../../components/CouldntSave";
 import { ExerciseName } from "../../components/ExerciseName";
+import { Button } from "../../components/FormButtons";
 import SourceWidget from "../../components/SourceWidget";
 import {
   type GQExerciseInfo,
@@ -406,8 +407,8 @@ export function DiaryAgendaDayGoalSet({
             <GoalSetProgram goalSet={goalSet} />
             <div className="flex flex-wrap items-center justify-center gap-1">
               {exerciseInfo.isHidden ? null : (
-                <button
-                  type="button"
+                <Button
+                  className="bg-green-500/80 text-white"
                   onClick={(e) => {
                     e.preventDefault();
                     const select = e.currentTarget.querySelector(
@@ -425,11 +426,8 @@ export function DiaryAgendaDayGoalSet({
                         : `/diary/${dateStr}/workout?${searchStr}${toLocationSearch(goalSet)}`,
                     );
                   }}
-                  className={
-                    "text-md cursor-pointer rounded-xl bg-green-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                  }
                 >
-                  Do now{" "}
+                  Do now
                   <select
                     // The workout already started where it's done
                     defaultValue={
@@ -443,7 +441,7 @@ export function DiaryAgendaDayGoalSet({
                       e.stopPropagation();
                       e.preventDefault();
                     }}
-                    className="ml-1 rounded-md border border-black/5 bg-white px-1 py-0.5 text-black"
+                    className="rounded-md border border-black/5 bg-white px-1 py-0.5 text-sm text-black"
                   >
                     <option value="">in new workout</option>
                     {workouts?.map((workout) => {
@@ -458,7 +456,7 @@ export function DiaryAgendaDayGoalSet({
                       );
                     })}
                   </select>
-                </button>
+                </Button>
               )}
               <SnoozeButton
                 from={max([goalSet.dueOn, now])}
@@ -483,14 +481,11 @@ export function DiaryAgendaDayGoalSet({
                     },
                   })
                 }
-                className={
-                  "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-2 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                }
               />
               {goalSet.exerciseSchedule.snoozedUntil &&
               goalSet.exerciseSchedule.snoozedUntil > now ? (
-                <button
-                  type="button"
+                <Button
+                  className="bg-red-500/80 text-white"
                   onClick={() =>
                     void unsnoozeExerciseSchedule({
                       variables: {
@@ -520,10 +515,9 @@ export function DiaryAgendaDayGoalSet({
                       },
                     })
                   }
-                  className="text-md cursor-pointer rounded-xl bg-red-500/80 px-2 py-1 leading-none font-semibold text-white"
                 >
                   Unsnooze
-                </button>
+                </Button>
               ) : null}
             </div>
             {locations?.length ? (

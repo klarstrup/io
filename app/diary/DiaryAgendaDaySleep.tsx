@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
+import { Button } from "../../components/FormButtons";
 import {
   type GQSleep,
   type GQUser,
@@ -541,16 +542,15 @@ function GoalSleepPanel({
       {sleep.idealStartedAt || sleep.idealEndedAt || status === "failed" ? (
         <div className="flex flex-wrap items-center justify-center gap-1">
           {sleep.idealStartedAt || sleep.idealEndedAt ? (
-            <button
-              type="button"
+            <Button
+              className="bg-red-500/80 text-white"
               disabled={isSaving}
               onClick={() =>
                 void save({ times: { startedAt: null, endedAt: null } })
               }
-              className="text-md cursor-pointer rounded-xl bg-red-500/80 px-2 py-1 leading-none font-semibold text-white disabled:opacity-50"
             >
               Reset
-            </button>
+            </Button>
           ) : null}
           {status === "failed" ? (
             <span className="text-xs text-red-600">Failed</span>

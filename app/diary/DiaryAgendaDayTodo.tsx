@@ -6,6 +6,7 @@ import { max, subSeconds } from "date-fns";
 import gql from "graphql-tag";
 import { useCallback, useRef, useState } from "react";
 import { showCouldntSave } from "../../components/CouldntSave";
+import { DeleteButton, Button } from "../../components/FormButtons";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
   DeleteTodoMutation,
@@ -274,57 +275,42 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
               <TodoGoalFrequency todoScheduleId={todo.todoScheduleId} />
             ) : null}
             {todo.completed ? (
-              <button
-                type="button"
+              <Button
+                className="bg-teal-500/80 text-white"
                 onClick={() => saveTodo({ completed: null })}
-                className={
-                  "text-md cursor-pointer rounded-xl bg-teal-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                }
               >
                 Undo
-              </button>
+              </Button>
             ) : todo.due ? (
               <>
-                <button
-                  type="button"
+                <Button
+                  className="bg-green-500/80 text-white"
                   onClick={() => saveTodo({ completed: new Date() })}
-                  className={
-                    "text-md cursor-pointer rounded-xl bg-green-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                  }
                 >
                   Do
-                </button>
+                </Button>
                 <SnoozeButton
                   // An overdue todo is shown today, so it's snoozed from now
                   from={max([todo.due, now])}
                   onSnooze={(due) => saveTodo({ due })}
-                  className={
-                    "text-md cursor-pointer rounded-xl bg-yellow-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                  }
                 />
-                <button
-                  type="button"
+                <Button
+                  className="bg-blue-300/80 text-white"
                   onClick={() => saveTodo({ due: null })}
-                  className={
-                    "text-md cursor-pointer rounded-xl bg-blue-300/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                  }
                 >
                   Put in Backlog
-                </button>
+                </Button>
               </>
             ) : (
-              <button
-                type="button"
+              <Button
+                className="bg-blue-300/80 text-white"
                 onClick={() => saveTodo({ due: new Date() })}
-                className={
-                  "text-md cursor-pointer rounded-xl bg-blue-300/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-                }
               >
                 Put on Agenda
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
+            <Button
+              className="bg-green-300 text-white"
               onClick={() =>
                 createTodo({
                   summary: getEditedSummary() ?? todo.summary,
@@ -332,33 +318,27 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
                   locationId: todo.locationId,
                 })
               }
-              className={
-                "text-md cursor-pointer rounded-xl bg-green-300 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-              }
             >
               Copy to Today
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void deleteTodo({
-                  variables: { id: todo.id },
-                  optimisticResponse: { deleteTodo: todo.id },
-                  update(cache, { data }) {
-                    if (data?.deleteTodo) removeTodoFromCache(cache, todo.id);
-                  },
-                })
-              }
-              className={
-                "text-md cursor-pointer rounded-xl bg-red-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
-              }
-            >
-              Delete
-            </button>
-            <TodoLocationSelect
-              locationId={todo.locationId}
-              onChange={(locationId) => saveTodo({ locationId })}
-            />
+            </Button>
+            <div className="flex w-full items-center gap-1">
+              <TodoLocationSelect
+                locationId={todo.locationId}
+                onChange={(locationId) => saveTodo({ locationId })}
+              />
+              <DeleteButton
+                onClick={() => {
+                  if (!confirm(`Delete "${todo.summary ?? ""}"?`)) return;
+                  void deleteTodo({
+                    variables: { id: todo.id },
+                    optimisticResponse: { deleteTodo: todo.id },
+                    update(cache, { data }) {
+                      if (data?.deleteTodo) removeTodoFromCache(cache, todo.id);
+                    },
+                  });
+                }}
+              />
+            </div>
           </div>
         )}
       </div>

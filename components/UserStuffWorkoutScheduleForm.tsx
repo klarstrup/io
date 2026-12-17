@@ -23,6 +23,7 @@ import type { ExerciseSchedule } from "../sources/fitocracy";
 import { epoch } from "../utils";
 import { ExerciseName } from "./ExerciseName";
 import { FieldSetY } from "./FieldSet";
+import { FormButtons, SaveButton } from "./FormButtons";
 import {
   dateToInputDate,
   FrequencySelect,
@@ -113,17 +114,6 @@ function UserStuffWorkoutScheduleForm({
       <FieldSetY
         legend={
           <div className="-ml-2 flex flex-1 gap-1 text-sm font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                reset(exerciseScheduleForForm(exerciseSchedule));
-                onDismiss();
-              }}
-              disabled={isSubmitting}
-              className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Cancel
-            </button>
             <Link
               href={`/diary/exercises/${exercise.id}`}
               style={{ color: "#edab00" }}
@@ -249,13 +239,9 @@ function UserStuffWorkoutScheduleForm({
             {errors.root.message}
           </div>
         ) : null}
-        <button
-          type="submit"
-          disabled={!isDirty || isSubmitting}
-          className="self-start rounded bg-blue-500 px-3 py-1 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Save
-        </button>
+        <FormButtons isSubmitting={isSubmitting} onCancel={onDismiss}>
+          <SaveButton disabled={!isDirty || isSubmitting} />
+        </FormButtons>
       </FieldSetY>
     </form>
   );

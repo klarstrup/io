@@ -16,6 +16,7 @@ import type { getTodoScheduleHistories } from "../models/todoSchedules.server";
 import type { ITodoSchedule } from "../models/user";
 import { epoch } from "../utils";
 import { FieldSetY } from "./FieldSet";
+import { FormButtons, SaveButton } from "./FormButtons";
 import {
   dateToInputDate,
   FrequencySelect,
@@ -105,14 +106,6 @@ function UserStuffTodoGoalForm({
       <FieldSetY
         legend={
           <div className="-ml-2 flex flex-1 gap-1 text-sm font-semibold">
-            <button
-              type="button"
-              onClick={onDismiss}
-              disabled={isSubmitting}
-              className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Cancel
-            </button>
             <span style={{ color: "#edab00" }}>{todoSchedule.name}</span>
             <label>
               <input type="checkbox" {...register("enabled")} /> Enabled
@@ -166,45 +159,32 @@ function UserStuffTodoGoalForm({
             {errors.root.message}
           </div>
         ) : null}
-        <div className="flex justify-between">
-          <button
-            type="submit"
-            disabled={!isDirty || isSubmitting}
-            className="self-start rounded bg-blue-500 px-3 py-1 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            disabled={isSubmitting}
-            title="Delete"
-            aria-label="Delete"
-            onClick={async () => {
-              if (
-                !confirm(
-                  `Delete the goal "${todoSchedule.name}"? Its done todos stay in the diary.`,
-                )
-              ) {
-                return;
-              }
-              try {
-                await deleteUserTodoSchedule(userId, id);
-              } catch (error) {
-                setError("root", {
-                  message: toSaveError(error, "Couldn’t delete, try again")
-                    .error,
-                });
-                return;
-              }
-              client.cache.evict({ id: `GoalTodo:goal-${id}` });
-              router.refresh();
-              onDismiss();
-            }}
-            className="cursor-pointer text-xl"
-          >
-            🗑️
-          </button>
-        </div>
+        <FormButtons
+          isSubmitting={isSubmitting}
+          onCancel={onDismiss}
+          onDelete={async () => {
+            if (
+              !confirm(
+                `Delete the goal "${todoSchedule.name}"? Its done todos stay in the diary.`,
+              )
+            ) {
+              return;
+            }
+            try {
+              await deleteUserTodoSchedule(userId, id);
+            } catch (error) {
+              setError("root", {
+                message: toSaveError(error, "Couldn’t delete, try again").error,
+              });
+              return;
+            }
+            client.cache.evict({ id: `GoalTodo:goal-${id}` });
+            router.refresh();
+            onDismiss();
+          }}
+        >
+          <SaveButton disabled={!isDirty || isSubmitting} />
+        </FormButtons>
       </FieldSetY>
     </form>
   );

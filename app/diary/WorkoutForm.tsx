@@ -21,6 +21,7 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import Select, { components, OnChangeValue } from "react-select";
 import Creatable from "react-select/creatable";
 import { FieldSetX } from "../../components/FieldSet";
+import { FormButtons, SaveButton } from "../../components/FormButtons";
 import { StealthButton } from "../../components/StealthButton";
 import { frenchRounded } from "../../grades";
 import {
@@ -670,52 +671,6 @@ export function WorkoutForm<R extends string>({
         })}
         className="flex flex-col gap-1"
       >
-        <div className="inset-x sticky -top-4 z-20 -mt-2 flex items-center justify-evenly border-b bg-white pt-2 pb-2">
-          <button type="button" onClick={dismiss}>
-            ❌
-          </button>
-          <button
-            type="submit"
-            disabled={!isDirty || isEmpty || isSubmitting}
-            className={
-              "rounded-xl bg-[#ff0] px-3 py-1 text-lg leading-none font-semibold disabled:bg-gray-200 disabled:opacity-50"
-            }
-          >
-            {workout ? "Update" : "Create"}
-          </button>
-          {workout?.id ? (
-            <button
-              disabled={isSubmitting}
-              type="button"
-              onClick={async () => {
-                if (window.confirm("Are you sure you want to delete this?")) {
-                  try {
-                    await deleteWorkout(workout.id);
-                  } catch (error) {
-                    console.error("Failed to delete workout:", error);
-                    setFailure("Couldn’t delete it, try again");
-                    return;
-                  }
-                  client.cache.evict({ id: client.cache.identify(workout) });
-                  dismiss();
-                  return;
-                }
-              }}
-            >
-              🚮
-            </button>
-          ) : (
-            <div />
-          )}
-          {saveError || failure ? (
-            <div
-              role="alert"
-              className="absolute inset-x-[2.5%] top-full rounded-b-2xl border border-t-0 border-black/25 bg-[#edab00] px-3 py-1.5 text-center font-semibold"
-            >
-              ⚠️ {failure ?? <>Couldn’t save: {saveError?.message}</>}
-            </div>
-          ) : null}
-        </div>
         <div>
           <Controller
             name="locationId"
@@ -832,7 +787,7 @@ export function WorkoutForm<R extends string>({
                       disabled={isSubmitting}
                       className="leading-0"
                     >
-                      ❌
+                      🗑️
                     </StealthButton>
                     {field.comment != undefined ? (
                       <StealthButton
@@ -974,6 +929,38 @@ export function WorkoutForm<R extends string>({
               });
             }}
           />
+        </div>
+        <div className="sticky -bottom-2 border-t bg-white py-2">
+          {saveError || failure ? (
+            <div
+              role="alert"
+              className="absolute inset-x-[2.5%] bottom-full rounded-t-2xl border border-b-0 border-black/25 bg-[#edab00] px-3 py-1.5 text-center font-semibold"
+            >
+              ⚠️ {failure ?? <>Couldn’t save: {saveError?.message}</>}
+            </div>
+          ) : null}
+          <FormButtons
+            isSubmitting={isSubmitting}
+            onDelete={
+              workout &&
+              (async () => {
+                if (!confirm("Are you sure you want to delete this?")) return;
+                try {
+                  await deleteWorkout(workout.id);
+                } catch (error) {
+                  console.error("Failed to delete workout:", error);
+                  setFailure("Couldn’t delete it, try again");
+                  return;
+                }
+                client.cache.evict({ id: client.cache.identify(workout) });
+                dismiss();
+              })
+            }
+          >
+            <SaveButton disabled={!isDirty || isEmpty || isSubmitting}>
+              {workout ? "Update" : "Create"}
+            </SaveButton>
+          </FormButtons>
         </div>
       </form>
       <div>
@@ -1306,7 +1293,7 @@ function SetsForm({
                   disabled={isDisabled}
                   onClick={() => remove(index)}
                 >
-                  ❌
+                  🗑️
                 </StealthButton>
               </td>
               <td width="1%">

@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import { updateUserTimeZone } from "../app/diary/actions";
 import { FieldSetX, FieldSetY } from "./FieldSet";
+import { SaveButton } from "./FormButtons";
 
 export function UserStuffTimeZoneForm({
   timeZone,
@@ -27,13 +28,7 @@ export function UserStuffTimeZoneForm({
 
   return (
     <FieldSetX legend="Settings">
-      <form action={save}>
-        <input
-          type="submit"
-          value="Update"
-          disabled={isSaving}
-          className="rounded-sm bg-blue-500 px-4 py-2 font-bold text-white hover:bg-blue-700 disabled:opacity-50"
-        />
+      <form action={save} className="flex flex-col items-start gap-1.5">
         <div className="grid grid-cols-2 gap-1.5">
           <FieldSetY legend="Time Zone">
             <input
@@ -49,6 +44,7 @@ export function UserStuffTimeZoneForm({
             {error}
           </div>
         ) : null}
+        <SaveButton disabled={isSaving} />
       </form>
     </FieldSetX>
   );

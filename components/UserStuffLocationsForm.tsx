@@ -17,6 +17,7 @@ import {
 import type { IUser } from "../models/user";
 import { omit } from "../utils";
 import { FieldSetX, FieldSetY } from "./FieldSet";
+import { DeleteButton, FormButtons, SaveButton } from "./FormButtons";
 import { TextAreaThatGrows } from "./TextAreaThatGrows";
 
 const toFormValues = (location: LocationData) => ({
@@ -303,33 +304,18 @@ function UserStuffLocationForm({
                     }
                   >
                     <td>
-                      {deletedAt && isPast(deletedAt) ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setValue(
-                              `boulderCircuits.${index}.deletedAt`,
-                              undefined,
-                              { shouldDirty: true },
-                            )
-                          }
-                        >
-                          🗑️
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setValue(
-                              `boulderCircuits.${index}.deletedAt`,
-                              new Date(),
-                              { shouldDirty: true },
-                            )
-                          }
-                        >
-                          🗑️
-                        </button>
-                      )}
+                      {/* Or undoes it */}
+                      <DeleteButton
+                        onClick={() =>
+                          setValue(
+                            `boulderCircuits.${index}.deletedAt`,
+                            deletedAt && isPast(deletedAt)
+                              ? undefined
+                              : new Date(),
+                            { shouldDirty: true },
+                          )
+                        }
+                      />
                     </td>
                     <td>
                       <input
@@ -436,53 +422,17 @@ function UserStuffLocationForm({
             {errors.root.message}
           </div>
         ) : null}
-        <div className="flex items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => onDismiss()}
-            disabled={isSubmitting}
-            className={
-              "rounded-md px-2 py-1 text-sm font-semibold " +
-              (isSubmitting ? " cursor-not-allowed" : " cursor-pointer") +
-              (isSubmitting ? " opacity-50" : "")
-            }
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={!isDirty || isSubmitting}
-            className={
-              "rounded-md px-2 py-1 text-sm font-semibold " +
-              (isDirty
-                ? "bg-blue-600 text-white hover:bg-blue-700 hover:text-white"
-                : "bg-gray-300 text-gray-600") +
-              " " +
-              (isSubmitting ? " cursor-not-allowed" : "") +
-              (isDirty ? " cursor-pointer" : "") +
-              (isSubmitting ? " opacity-50" : "")
-            }
-          >
-            Update
-          </button>
+        <FormButtons isSubmitting={isSubmitting} onCancel={onDismiss}>
+          <SaveButton disabled={!isDirty || isSubmitting}>Update</SaveButton>
           <button
             type="button"
             onClick={() => reset(defaultValues)}
             disabled={!isDirty || isSubmitting}
-            className={
-              "rounded-md px-2 py-1 text-sm font-semibold " +
-              (isDirty
-                ? "bg-blue-600 text-white hover:bg-blue-700 hover:text-white"
-                : "bg-gray-300 text-gray-600") +
-              " " +
-              (isSubmitting ? " cursor-not-allowed" : "") +
-              (isDirty ? " cursor-pointer" : "") +
-              (isSubmitting ? " opacity-50" : "")
-            }
+            className="cursor-pointer px-1 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Reset
           </button>
-        </div>
+        </FormButtons>
       </FieldSetY>
     </form>
   );

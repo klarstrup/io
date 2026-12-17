@@ -297,9 +297,9 @@ function EventResponse({
             disabled={loading}
             aria-pressed={event.response === response}
             onClick={() => respond(response)}
-            className={`cursor-pointer rounded-xl px-3 py-1 font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`cursor-pointer rounded-xl px-3 py-1.5 text-base leading-none font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
               event.response === response
-                ? "bg-blue-500/80 text-white"
+                ? "bg-[#ff0]"
                 : "bg-stone-100 hover:bg-stone-200"
             }`}
           >

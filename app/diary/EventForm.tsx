@@ -24,6 +24,7 @@ import { useWritableCalendars } from "./DiaryAgendaDayCreateEvent";
 import { REFRESH_DIARY_EVENT } from "./diaryUtils";
 import { fromMarkdown, toMarkdown } from "./EventDescription";
 import { useRepeatingEventDialog } from "./RepeatingEventDialog";
+import { FormButtons, SaveButton, Button } from "../../components/FormButtons";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -70,8 +71,6 @@ export type PopupEvent = Extract<
 type FormEvent = Pick<PopupEvent, "start" | "end" | "datetype"> &
   Partial<PopupEvent>;
 
-const primaryButtonClassName =
-  "cursor-pointer rounded-xl bg-blue-500/80 px-3 py-1 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
 const inputClassName =
   "min-w-0 border-b-2 border-gray-200 focus:border-gray-500";
 
@@ -96,9 +95,7 @@ export function AllowCalendarEditing() {
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="flex flex-col items-start gap-1 text-sm">
-      <button
-        type="button"
-        className={primaryButtonClassName}
+      <Button
         onClick={async () => {
           const { error } = await authClient.linkSocial({
             provider: "google",
@@ -109,7 +106,7 @@ export function AllowCalendarEditing() {
         }}
       >
         Let io change your Google calendars
-      </button>
+      </Button>
       {error ? (
         <div role="alert" className="text-xs text-red-600">
           {error}
@@ -502,49 +499,24 @@ export function EventForm({
         </div>
       )}
       {errorElement}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className={primaryButtonClassName}
-        >
+      <FormButtons
+        isSubmitting={isSubmitting}
+        onCancel={() => onDone("cancelled")}
+        onDelete={event.isOrganizer ? remove : undefined}
+      >
+        <SaveButton disabled={isSubmitting}>
           {isSubmitting && !scopeDialog
             ? "Saving…"
             : hasGuests
               ? "Save quietly"
               : "Save"}
-        </button>
+        </SaveButton>
         {hasGuests ? (
-          <button
-            type="submit"
-            value="tell"
-            disabled={isSubmitting}
-            className={primaryButtonClassName}
-          >
+          <SaveButton value="tell" disabled={isSubmitting}>
             Save &amp; email guests
-          </button>
+          </SaveButton>
         ) : null}
-        <button
-          type="button"
-          disabled={isSubmitting}
-          onClick={() => onDone("cancelled")}
-          className="cursor-pointer px-1 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Cancel
-        </button>
-        {event.isOrganizer ? (
-          <button
-            type="button"
-            title="Delete"
-            aria-label="Delete"
-            disabled={isSubmitting}
-            onClick={remove}
-            className="ml-auto cursor-pointer text-xl"
-          >
-            🗑️
-          </button>
-        ) : null}
-      </div>
+      </FormButtons>
       {scopeDialog}
     </form>
   );

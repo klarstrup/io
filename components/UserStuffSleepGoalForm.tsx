@@ -12,6 +12,7 @@ import {
 import type { getUserSleepStats } from "../models/goalSleep.server";
 import { formatShortDuration } from "../models/workout";
 import { FieldSetY } from "./FieldSet";
+import { FormButtons, SaveButton } from "./FormButtons";
 import {
   formatPercent,
   GoalAdherenceCell,
@@ -79,20 +80,9 @@ export default function UserStuffSleepGoalForm({
         >
           <FieldSetY
             legend={
-              <div className="-ml-2 flex flex-1 gap-1 text-sm font-semibold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsEditing(false);
-                    setHasFailed(false);
-                  }}
-                  disabled={isSaving}
-                  className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <span style={{ color: "#edab00" }}>Sleep</span>
-              </div>
+              <span className="-ml-2 text-sm font-semibold text-[#edab00]">
+                Sleep
+              </span>
             }
             className="flex flex-col gap-1.5"
           >
@@ -153,13 +143,15 @@ export default function UserStuffSleepGoalForm({
                 Couldn’t save, try again
               </div>
             ) : null}
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="self-start rounded bg-blue-500 px-3 py-1 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50"
+            <FormButtons
+              isSubmitting={isSaving}
+              onCancel={() => {
+                setIsEditing(false);
+                setHasFailed(false);
+              }}
             >
-              Save
-            </button>
+              <SaveButton disabled={isSaving} />
+            </FormButtons>
           </FieldSetY>
         </form>
       ) : (

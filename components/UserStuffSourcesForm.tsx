@@ -1,8 +1,6 @@
 "use client";
 import { useApolloClient } from "@apollo/client/react";
 import { useMutation } from "@tanstack/react-query";
-import { faTimes } from "@fortawesome/free-solid-svg-icons";
-import { FontAwesomeIcon } from "./FontAwesomeIcon";
 import { useRouter } from "next/navigation";
 import { ComponentType, useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -30,6 +28,7 @@ import {
 import { DataSource, dataSources, type UserDataSource } from "../sources/utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
 import { FieldSetY } from "./FieldSet";
+import { FormButtons, SaveButton } from "./FormButtons";
 import { SourceIcon } from "./SourceIcon";
 
 const DataSourceInput: ComponentType<
@@ -372,16 +371,6 @@ function UserStuffSourceForm({
       <FieldSetY
         legend={
           <div className="flex items-center gap-1 text-sm">
-            <button
-              type="button"
-              className="cursor-pointer text-sm"
-              onClick={() => {
-                reset(defaultValues);
-                setIsEditing(false);
-              }}
-            >
-              <FontAwesomeIcon icon={faTimes} />
-            </button>
             <SourceIcon source={userDataSource.source} size={20} />
             {userDataSource.source}
           </div>
@@ -409,20 +398,15 @@ function UserStuffSourceForm({
             {errors.root.message}
           </div>
         ) : null}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className={
-            "rounded-md px-4 py-2 text-sm font-semibold " +
-            (isDirty ? "bg-blue-600 text-white" : "bg-gray-300 text-gray-600") +
-            " hover:bg-blue-700 hover:text-white" +
-            (isSubmitting ? " cursor-not-allowed" : "") +
-            (isDirty ? " cursor-pointer" : "") +
-            (isSubmitting ? " opacity-50" : "")
-          }
+        <FormButtons
+          isSubmitting={isSubmitting}
+          onCancel={() => {
+            reset(defaultValues);
+            setIsEditing(false);
+          }}
         >
-          💾
-        </button>
+          <SaveButton disabled={!isDirty || isSubmitting} />
+        </FormButtons>
       </FieldSetY>
     </form>
   );

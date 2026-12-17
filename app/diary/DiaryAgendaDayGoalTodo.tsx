@@ -11,6 +11,7 @@ import {
   SnoozeTodoScheduleDocument,
 } from "../../graphql.generated/graphql";
 import { showCouldntSave } from "../../components/CouldntSave";
+import { Button } from "../../components/FormButtons";
 import { useClickOutside, useCurrentTime, useEvent } from "../../hooks";
 import { ObjectId } from "../../vendor/objectid";
 import { addTodoToCache } from "./DiaryAgendaDayCreateTodo";
@@ -228,27 +229,24 @@ export function DiaryAgendaDayGoalTodo({
           >
             <GoalFrequency frequency={todoSchedule.frequency} />
             <div className="flex flex-wrap items-center justify-center gap-1">
-              <button
-                type="button"
+              <Button
+                className="bg-green-500/80 text-white"
                 disabled={isCompleting}
                 onClick={complete}
-                className="text-md cursor-pointer rounded-xl bg-green-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
               >
                 Do
-              </button>
+              </Button>
               <SnoozeButton
                 from={max([goalTodo.dueOn, now])}
                 onSnooze={snooze}
-                className="text-md cursor-pointer rounded-xl bg-yellow-500/80 px-3 py-1 leading-none font-semibold text-white disabled:bg-gray-200 disabled:opacity-50"
               />
               {todoSchedule.snoozedUntil && todoSchedule.snoozedUntil > now ? (
-                <button
-                  type="button"
+                <Button
+                  className="bg-red-500/80 text-white"
                   onClick={() => snooze(null)}
-                  className="text-md cursor-pointer rounded-xl bg-red-500/80 px-3 py-1 leading-none font-semibold text-white"
                 >
                   Unsnooze
-                </button>
+                </Button>
               ) : null}
             </div>
             <TodoLocationSelect

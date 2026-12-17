@@ -11,6 +11,7 @@ import {
   setHours,
 } from "date-fns";
 import { type ReactNode, useRef, useState } from "react";
+import { Button } from "../../components/FormButtons";
 import { useCurrentTime } from "../../hooks";
 import { startOfDayButItRespectsDayStartHour } from "../../utils";
 
@@ -75,14 +76,12 @@ export function getSnoozeOptions(from: Date, now: Date) {
 export function SnoozeButton({
   from,
   onSnooze,
-  className,
-  children = "Snooze",
+  children,
   compact = false,
 }: {
   /** When it's due, or now if that's later */
   from: Date;
   onSnooze: (until: Date) => void;
-  className?: string;
   children?: ReactNode;
   /** Just its icon, which always asks until when */
   compact?: boolean;
@@ -114,7 +113,7 @@ export function SnoozeButton({
   return (
     <>
       {compact ? (
-        <span className={`relative ${className ?? ""}`}>
+        <span className="relative">
           {children}
           {/* Invisible over the icon, as dropdowns are styled differently */}
           <select
@@ -128,12 +127,11 @@ export function SnoozeButton({
           </select>
         </span>
       ) : (
-        <button
-          type="button"
+        <Button
+          className="bg-yellow-500/80 text-white"
           onClick={() => onSnooze(chosen.until)}
-          className={className}
         >
-          {children}{" "}
+          Snooze
           <select
             aria-label="Snooze until"
             value={chosen.key}
@@ -142,11 +140,11 @@ export function SnoozeButton({
               e.preventDefault();
             }}
             onChange={(e) => choose(e.target.value)}
-            className="ml-1 rounded-md border border-black/5 bg-white px-1 py-0.5 text-black"
+            className="rounded-md border border-black/5 bg-white px-1 py-0.5 text-sm text-black"
           >
             {optionElements}
           </select>
-        </button>
+        </Button>
       )}
       <input
         ref={pickerRef}
