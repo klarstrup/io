@@ -16,8 +16,7 @@ export function UserStuffTimeZoneForm({
     ) => {
       const typed = formData.get("timeZone") as string;
       try {
-        await updateUserTimeZone(typed);
-        return { typed, error: null };
+        return { typed, ...(await updateUserTimeZone(typed)) };
       } catch (error) {
         console.error("Failed to save time zone:", error);
         return { typed, error: "Couldn’t save, try again" };

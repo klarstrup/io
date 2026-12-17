@@ -298,12 +298,20 @@ export async function updateUserTimeZone(name: string) {
   if (!user) throw new Error("Unauthorized");
 
   const timeZone = name.trim() || null;
-  // Throws if there's no such time zone
-  if (timeZone) new Date().toLocaleString("da-DK", { timeZone });
+  if (timeZone) {
+    try {
+      new Date().toLocaleString("da-DK", { timeZone });
+    } catch {
+      return {
+        error: `There’s no time zone “${timeZone}”, they’re like Europe/Copenhagen`,
+      };
+    }
+  }
 
   await Users.updateOne({ _id: new ObjectId(user.id) }, { $set: { timeZone } });
 
   refresh();
+  return { error: null };
 }
 
 /** Throws if the form has something its inputs don't allow */
