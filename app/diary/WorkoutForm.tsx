@@ -710,9 +710,9 @@ export function WorkoutForm<R extends string>({
           {saveError || failure ? (
             <div
               role="alert"
-              className="absolute inset-x-0 top-full bg-red-600 px-2 py-1 text-center text-sm font-semibold text-white"
+              className="absolute inset-x-[2.5%] top-full rounded-b-2xl border border-t-0 border-black/25 bg-[#edab00] px-3 py-1.5 text-center font-semibold"
             >
-              {failure ?? <>Couldn’t save: {saveError?.message}</>}
+              ⚠️ {failure ?? <>Couldn’t save: {saveError?.message}</>}
             </div>
           ) : null}
         </div>
