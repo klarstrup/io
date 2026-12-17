@@ -185,7 +185,10 @@ function UserStuffSourceForm({
                 "flex h-full flex-col items-center justify-between gap-0.5 rounded-md text-sm"
               }
             >
-              <SourceIcon source={userDataSource.source} />
+              <SourceIcon
+                source={userDataSource.source}
+                userDataSource={userDataSource}
+              />
               <button
                 type="button"
                 className="cursor-pointer text-2xl leading-none"
