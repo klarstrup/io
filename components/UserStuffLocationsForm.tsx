@@ -20,6 +20,23 @@ import { FieldSetX, FieldSetY } from "./FieldSet";
 import { DeleteButton, FormButtons, SaveButton } from "./FormButtons";
 import { TextAreaThatGrows } from "./TextAreaThatGrows";
 
+const MapLink = ({
+  latitude,
+  longitude,
+}: {
+  latitude: number;
+  longitude: number;
+}) => (
+  <a
+    href={`https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`}
+    target="_blank"
+    rel="noreferrer"
+    title="See on the map"
+  >
+    🗺️
+  </a>
+);
+
 const toFormValues = (location: LocationData) => ({
   ...omit(location as LocationData & { id?: string }, "id"),
   knownAddresses: location.knownAddresses?.join("\n") ?? "",
@@ -222,16 +239,7 @@ function UserStuffLocationForm({
             >
               🌍
             </button>
-            {coordinates ? (
-              <a
-                href={`https://www.openstreetmap.org/?mlat=${coordinates.latitude}&mlon=${coordinates.longitude}#map=17/${coordinates.latitude}/${coordinates.longitude}`}
-                target="_blank"
-                rel="noreferrer"
-                title="See on the map"
-              >
-                🗺️
-              </a>
-            ) : null}
+            {coordinates ? <MapLink {...coordinates} /> : null}
           </div>
           {errors.coordinates ? (
             <div className="text-xs text-red-600">
@@ -469,58 +477,69 @@ export default function UserStuffLocationsForm({
             onDismiss={() => setEditingLocationId(null)}
           />
         </div>
+      ) : locations?.length ? (
+        <table className="w-full table-auto border-collapse border border-gray-200">
+          <thead>
+            <tr className="border-b-2 border-gray-200 text-left text-sm whitespace-nowrap">
+              <th className="px-1 font-semibold">
+                Location <small>(address)</small>
+              </th>
+              <th className="px-1 text-center font-semibold">Map</th>
+            </tr>
+          </thead>
+          <tbody>
+            {locations.map(({ id, name, knownAddresses, point }) => (
+              <tr key={id}>
+                <td className="flex items-center gap-1 px-1 text-left leading-snug">
+                  <button
+                    type="button"
+                    onClick={() => setEditingLocationId(id)}
+                    className="cursor-pointer text-xl"
+                  >
+                    ✍️
+                  </button>
+                  <div>
+                    <div className="font-semibold">
+                      {locationId ? (
+                        name
+                      ) : (
+                        <Link
+                          href={`/diary/locations/${id}`}
+                          style={{ color: "#edab00" }}
+                        >
+                          {name}
+                        </Link>
+                      )}
+                    </div>
+                    <div
+                      title={knownAddresses?.join("\n")}
+                      className="text-xs text-gray-500"
+                    >
+                      {knownAddresses?.[0] ?? "❌ No address"}
+                      {knownAddresses && knownAddresses.length > 1
+                        ? ` (+${knownAddresses.length - 1})`
+                        : null}
+                    </div>
+                  </div>
+                </td>
+                <td className="px-1 text-center text-xl">
+                  {point ? (
+                    <MapLink
+                      latitude={point.coordinates[1]}
+                      longitude={point.coordinates[0]}
+                    />
+                  ) : (
+                    <span title="Not on the map" className="text-xs">
+                      ❌
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-2">
-          {locations?.map((location) => (
-            <div
-              key={location.id}
-              className="flex items-center gap-2 rounded-md bg-gray-100 px-2 py-1"
-            >
-              <button
-                type="button"
-                onClick={() => setEditingLocationId(location.id)}
-                className={"cursor-pointer text-2xl"}
-              >
-                ✍️
-              </button>
-              <div className="flex flex-col">
-                {locationId ? (
-                  <span className="font-bold">{location.name}</span>
-                ) : (
-                  <Link
-                    href={`/diary/locations/${location.id}`}
-                    className="font-bold"
-                    style={{ color: "#edab00" }}
-                  >
-                    {location.name}
-                  </Link>
-                )}
-                <span className="text-xs">
-                  <span
-                    className={
-                      location.knownAddresses?.length
-                        ? "text-gray-500"
-                        : "text-red-700"
-                    }
-                  >
-                    {location.knownAddresses?.length
-                      ? `${location.knownAddresses.length} ${location.knownAddresses.length === 1 ? "address" : "addresses"}`
-                      : "No address"}
-                  </span>
-                  {" · "}
-                  <span
-                    className={
-                      location.point ? "text-gray-500" : "text-red-700"
-                    }
-                  >
-                    {location.point ? "On the map" : "Not on the map"}
-                  </span>
-                </span>
-              </div>
-            </div>
-          ))}
-          {locations?.length ? null : <div>No locations yet</div>}
-        </div>
+        <div>No locations yet</div>
       )}
     </div>
   );
