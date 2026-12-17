@@ -17,11 +17,6 @@ const unknownPosition: UserPositionState = {
   failure: null,
 };
 let state = unknownPosition;
-/**
- * Set in localStorage once it's been allowed. Until a page has used the
- * position, Safari says it'd have to ask, even when it's been allowed to.
- */
-const ALLOWED_KEY = "user-position-allowed";
 const listeners = new Set<() => void>();
 const setState = (newState: UserPositionState) => {
   state = newState;
@@ -36,17 +31,14 @@ export function requestUserPosition() {
   if (!("geolocation" in navigator)) return;
   setState({ ...state, isLocating: true, canAsk: false });
   navigator.geolocation.getCurrentPosition(
-    ({ coords: { latitude, longitude, accuracy } }) => {
-      localStorage.setItem(ALLOWED_KEY, "true");
+    ({ coords: { latitude, longitude, accuracy } }) =>
       setState({
         ...unknownPosition,
         position: { latitude, longitude, accuracy },
-      });
-    },
+      }),
     (error) => {
       console.error("Failed to get position:", error.message);
       const isDenied = error.code === error.PERMISSION_DENIED;
-      if (isDenied) localStorage.removeItem(ALLOWED_KEY);
       setState({
         ...unknownPosition,
         canAsk: !isDenied,
@@ -73,10 +65,7 @@ const refreshUserPosition = async () => {
       .catch(() => null)) ?? null;
   permission?.addEventListener("change", refreshUserPosition);
   if (state.isLocating) return;
-  if (
-    permission?.state === "granted" ||
-    (permission?.state !== "denied" && localStorage.getItem(ALLOWED_KEY))
-  ) {
+  if (permission?.state === "granted") {
     requestUserPosition();
   } else {
     const isDenied = permission?.state === "denied";

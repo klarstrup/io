@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { linkClassName } from "../app/diary/EventDescription";
-import { useLocationHere } from "../app/diary/TodoLocation";
+import { getMetersBetween } from "../app/diary/diaryUtils";
+import { useLocationHere, useLocations } from "../app/diary/TodoLocation";
 import { requestUserPosition, useUserPosition } from "../hooks/useUserPosition";
 import { FieldSetX } from "./FieldSet";
 
@@ -17,6 +18,18 @@ const failures = {
 export function UserStuffPosition() {
   const { position, isLocating, failure } = useUserPosition();
   const here = useLocationHere();
+  const [nearest] = (useLocations() ?? [])
+    .flatMap(({ name, latitude, longitude }) =>
+      position && latitude != null && longitude != null
+        ? [
+            {
+              name,
+              meters: getMetersBetween({ latitude, longitude }, position),
+            },
+          ]
+        : [],
+    )
+    .sort((a, b) => a.meters - b.meters);
 
   return (
     <FieldSetX legend="Where you are">
@@ -34,9 +47,10 @@ export function UserStuffPosition() {
       </button>
       {position ? (
         <p className="text-sm">
+          📍 Found you, give or take {Math.ceil(position.accuracy)} m,{" "}
           {here ? (
             <>
-              📍 You&apos;re at{" "}
+              at{" "}
               <Link
                 prefetch={false}
                 href={`/diary/locations/${here.id}`}
@@ -46,9 +60,17 @@ export function UserStuffPosition() {
               </Link>
             </>
           ) : (
-            "📍 Found you, but not at a saved place"
+            <>
+              but not at a saved place.
+              {nearest
+                ? ` The nearest is ${nearest.name}, ${
+                    nearest.meters < 1000
+                      ? `${Math.round(nearest.meters)} m`
+                      : `${Math.round(nearest.meters / 1000)} km`
+                  } away.`
+                : null}
+            </>
           )}
-          , give or take {Math.ceil(position.accuracy)} m
         </p>
       ) : failure && !isLocating ? (
         <p role="alert" className="text-xs text-red-600">
