@@ -13,6 +13,7 @@ import {
 } from "../../graphql.generated/graphql";
 import { useNow } from "../../hooks";
 import { useIsSSR } from "../../hooks/useIsSSR";
+import { useUserPosition } from "../../hooks/useUserPosition";
 import useTrendingNumber from "../../hooks/useTrendingNumber";
 import { useSession } from "../../lib/auth-client";
 import { DataSource } from "../../sources/dataSource";
@@ -186,6 +187,7 @@ function BarIcon({ children }: { children: React.ReactNode }) {
 
 export default function DashBar() {
   const isSSR = useIsSSR();
+  const { position } = useUserPosition();
   const { data: sessionData, isPending: sessionPending } = useSession();
   const { data } = useQuery(GetLatestWeightEntryDocument, {
     errorPolicy: "all",
@@ -227,7 +229,8 @@ export default function DashBar() {
   const userGeohash = sessionData?.user?.dataSources?.find(
     (source) => source.source === DataSource.Tomorrow,
   )?.config?.geohash;
-  const userLocation = userGeohash ? decodeGeohash(userGeohash) : null;
+  const userLocation =
+    position ?? (userGeohash ? decodeGeohash(userGeohash) : null);
   const sunrise =
     userLocation &&
     !isSSR &&
