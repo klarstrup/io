@@ -6,8 +6,11 @@ import { useMemo, useState } from "react";
 import { FieldSetY } from "../../components/FieldSet";
 import { DiaryAgendaDayDayBacklogTodosDocument } from "../../graphql.generated/graphql";
 import { useVisibilityAwarePollInterval } from "../../hooks";
+import { useUserPosition } from "../../hooks/useUserPosition";
+import { sortTodosNearbyFirst } from "../../models/nearby";
 import { DEFAULT_TIMEZONE, shuffle } from "../../utils";
 import { DiaryAgendaDayTodo } from "../diary/DiaryAgendaDayTodo";
+import { useLocations } from "./TodoLocation";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -41,7 +44,9 @@ export default function DiaryAgendaDayDayBacklog({
 
   const calendarTodos = data?.user?.todos;
   const timeZone = data?.user?.timeZone || DEFAULT_TIMEZONE;
-  const backlogTodos = useMemo(
+  const locations = useLocations();
+  const { position } = useUserPosition();
+  const shuffledTodos = useMemo(
     () =>
       shuffle(
         (calendarTodos || [])
@@ -50,6 +55,10 @@ export default function DiaryAgendaDayDayBacklog({
         startDay,
       ),
     [calendarTodos, startDay],
+  );
+  const backlogTodos = useMemo(
+    () => sortTodosNearbyFirst(shuffledTodos, locations ?? [], position),
+    [shuffledTodos, locations, position],
   );
   const todosToShow = useMemo(
     () => (isExpanded ? backlogTodos : backlogTodos.slice(0, 4)),
