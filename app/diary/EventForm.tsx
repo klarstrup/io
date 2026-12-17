@@ -24,7 +24,12 @@ import { useWritableCalendars } from "./DiaryAgendaDayCreateEvent";
 import { REFRESH_DIARY_EVENT } from "./diaryUtils";
 import { fromMarkdown, toMarkdown } from "./EventDescription";
 import { useRepeatingEventDialog } from "./RepeatingEventDialog";
-import { FormButtons, SaveButton, Button } from "../../components/FormButtons";
+import {
+  belowPopupClassName,
+  Button,
+  FormButtons,
+  SaveButton,
+} from "../../components/FormButtons";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -116,6 +121,10 @@ export function AllowCalendarEditing() {
   );
 }
 
+/** As what was clicked on can be in view without it. Just when it's new. */
+const scrollIntoView = (element: HTMLElement | null) =>
+  element?.scrollIntoView({ block: "nearest" });
+
 /** What went wrong with a change to an event, and what can be done about it */
 export function useEventError() {
   const client = useApolloClient();
@@ -146,7 +155,7 @@ export function useEventError() {
       });
     },
     errorElement: error ? (
-      <div className="flex flex-col gap-1">
+      <div ref={scrollIntoView} className="flex flex-col gap-1">
         <div role="alert" className="text-xs text-red-600">
           {error.message}
         </div>
@@ -564,25 +573,22 @@ export function EventForm({
       {isEditing || (canEdit && event.isOrganizer) ? (
         <FormButtons
           isSubmitting={isSubmitting}
-          onCancel={isEditing ? () => onDone(Boolean(event.id)) : undefined}
-          onDelete={canEdit && event.isOrganizer ? remove : undefined}
-          // In reach below long notes, over the popup's padding
-          className={
-            isEditing ? "sticky -bottom-5 -mx-1 -my-2 bg-white px-1 py-2" : ""
+          onCancel={
+            isEditing && !isSubmitting
+              ? () => onDone(Boolean(event.id))
+              : undefined
           }
+          onDelete={canEdit && event.isOrganizer ? remove : undefined}
+          className={belowPopupClassName}
         >
           {isEditing ? (
             <SaveButton disabled={isSubmitting}>
-              {isSubmitting && !scopeDialog
-                ? "Saving…"
-                : hasGuests
-                  ? "Save quietly"
-                  : "Save"}
+              {isSubmitting && !scopeDialog ? "Saving…" : "Save"}
             </SaveButton>
           ) : null}
           {isEditing && hasGuests ? (
             <SaveButton value="tell" disabled={isSubmitting}>
-              Save &amp; email guests
+              Save &amp; email
             </SaveButton>
           ) : null}
         </FormButtons>

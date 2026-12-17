@@ -21,7 +21,11 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import Select, { components, OnChangeValue } from "react-select";
 import Creatable from "react-select/creatable";
 import { FieldSetX } from "../../components/FieldSet";
-import { FormButtons, SaveButton } from "../../components/FormButtons";
+import {
+  belowPopupClassName,
+  FormButtons,
+  SaveButton,
+} from "../../components/FormButtons";
 import { StealthButton } from "../../components/StealthButton";
 import { frenchRounded } from "../../grades";
 import {
@@ -930,38 +934,39 @@ export function WorkoutForm<R extends string>({
             }}
           />
         </div>
-        <div className="sticky -bottom-2 border-t bg-white py-2">
+        <FormButtons
+          isSubmitting={isSubmitting}
+          onDelete={
+            workout &&
+            (async () => {
+              if (!confirm("Are you sure you want to delete this?")) return;
+              try {
+                await deleteWorkout(workout.id);
+              } catch (error) {
+                console.error("Failed to delete workout:", error);
+                setFailure("Couldn’t delete it, try again");
+                return;
+              }
+              client.cache.evict({ id: client.cache.identify(workout) });
+              dismiss();
+            })
+          }
+          className={belowPopupClassName}
+        >
           {saveError || failure ? (
             <div
               role="alert"
-              className="absolute inset-x-[2.5%] bottom-full rounded-t-2xl border border-b-0 border-black/25 bg-[#edab00] px-3 py-1.5 text-center font-semibold"
+              className="absolute bottom-full left-2 mb-1.5 w-max max-w-[80vw] rounded-t-2xl border border-b-0 border-black/25 bg-[#edab00] px-3 py-1.5 text-base font-semibold text-black"
             >
               ⚠️ {failure ?? <>Couldn’t save: {saveError?.message}</>}
             </div>
           ) : null}
-          <FormButtons
-            isSubmitting={isSubmitting}
-            onDelete={
-              workout &&
-              (async () => {
-                if (!confirm("Are you sure you want to delete this?")) return;
-                try {
-                  await deleteWorkout(workout.id);
-                } catch (error) {
-                  console.error("Failed to delete workout:", error);
-                  setFailure("Couldn’t delete it, try again");
-                  return;
-                }
-                client.cache.evict({ id: client.cache.identify(workout) });
-                dismiss();
-              })
-            }
-          >
-            <SaveButton disabled={!isDirty || isEmpty || isSubmitting}>
+          {isDirty && !isEmpty ? (
+            <SaveButton disabled={isSubmitting}>
               {workout ? "Update" : "Create"}
             </SaveButton>
-          </FormButtons>
-        </div>
+          ) : null}
+        </FormButtons>
       </form>
       <div>
         {isNonEmptyArray(dueSets) ? (

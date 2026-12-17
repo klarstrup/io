@@ -52,7 +52,7 @@ export function Modal({ children }: { children: React.ReactNode }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[min(90dvh,100dvh-4.5rem)] max-w-[min(36rem,90vw)] min-w-[min(20rem,90vw)] flex-col"
+        className="relative flex max-h-[min(90dvh,100dvh-5.5rem)] max-w-[min(36rem,90vw)] min-w-[min(20rem,90vw)] flex-col"
       >
         <div className="overflow-y-auto overscroll-contain rounded-xl bg-white p-5 font-medium shadow-xl shadow-black/50">
           {children}

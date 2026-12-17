@@ -45,6 +45,14 @@ export function DeleteButton({
   );
 }
 
+/**
+ * For FormButtons to go below a popup's box, as Close is above it, and stay
+ * there as the box scrolls. From anywhere in the box, as long as nothing around
+ * it there is positioned.
+ */
+export const belowPopupClassName =
+  "absolute inset-x-0 top-full mt-1.5 gap-x-1 text-white";
+
 /** The row at the bottom of a form: what saves it, Cancel and Delete */
 export function FormButtons({
   children,
@@ -54,7 +62,7 @@ export function FormButtons({
   className,
 }: {
   /** What saves it */
-  children: ReactNode;
+  children?: ReactNode;
   isSubmitting: boolean;
   onCancel?: () => void;
   onDelete?: () => void;

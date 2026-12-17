@@ -26,7 +26,7 @@ export function Modal<R extends string>({
     <div className="max-h-vh fixed inset-0 z-60 flex items-center justify-center backdrop-blur-xs">
       <div
         className={
-          "relative z-10 flex max-h-[min(90dvh,100dvh-4.5rem)] max-w-[90vw] flex-col " +
+          "relative z-10 flex max-h-[min(90dvh,100dvh-5.5rem)] max-w-[90vw] flex-col " +
           (className || "")
         }
       >
