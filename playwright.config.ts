@@ -10,6 +10,8 @@ const baseURL = "http://localhost:1338";
 export const screenshotsTime = new Date("2026-06-10T14:00+02:00");
 
 export const webServerEnv = {
+  // Like where it's deployed
+  TZ: "Etc/UTC",
   MONGODB_URI: SCREENSHOTS_MONGODB_URI,
   NEXTAUTH_URL: baseURL,
   JWT_SECRET: "secret_for_tests",

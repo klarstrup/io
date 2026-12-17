@@ -1,5 +1,12 @@
 import { TZDate } from "@date-fns/tz";
-import { addDays, addMinutes, startOfDay } from "date-fns";
+import {
+  addDays,
+  addMinutes,
+  differenceInSeconds,
+  startOfDay,
+  subMonths,
+  subQuarters,
+} from "date-fns";
 import { createHmac } from "crypto";
 import { MongoClient, ObjectId } from "mongodb";
 import {
@@ -157,6 +164,24 @@ const todaysWorkout = workout(
 );
 workouts.push(todaysWorkout);
 export const todaysWorkoutId = todaysWorkout._id.toString();
+/** Like updateExerciseCounts makes them, for how well exercise goals are kept to */
+const exerciseCounts = [2, 3, 181, 183, 288, 2001].map((exerciseId) => {
+  const dates = workouts
+    .filter(({ exercises }) =>
+      exercises.some((exercise) => exercise.exerciseId === exerciseId),
+    )
+    .map(({ workedOutAt }) => workedOutAt);
+  const countSince = (since: Date) =>
+    dates.filter((date) => date >= since).length;
+  return {
+    userId: _io_userId,
+    exerciseId,
+    exerciseCount: dates.length,
+    workedOutAt: new Date(Math.max(...dates.map(Number))),
+    monthlyCount: countSince(subMonths(screenshotsTime, 1)),
+    quarterlyCount: countSince(subQuarters(screenshotsTime, 1)),
+  };
+});
 export const gymId = ironTemple!._id.toString();
 
 const schedule = (
@@ -270,22 +295,68 @@ const icalEvents = [
   event("Standup", at(1, 9, 30), at(1, 10), "Example HQ, Office Square 2"),
   event("Concert: The Placeholders", at(1, 20), at(1, 23), "Sample Hall"),
   event("Board games 🎲", at(2, 18), at(2, 22), "Alex's place"),
-  todo("Water the plants", { due: at(0, 15), completed: at(0, 11) }),
   todo("Buy chalk", { due: at(0, 17, 30) }),
   todo("Book train tickets", { due: at(1, 12) }),
   todo("Fix the bike 🚲"),
   todo("Reply to grandma"),
 ];
 
-const sleeps = Array.from({ length: 10 }, (_, i) => ({
-  _withings_userId: 1,
-  _io_userId,
-  id: i,
-  hash_deviceid: "device",
-  startedAt: at(-i - 1, 23, 10 + i * 2),
-  endedAt: at(-i, 6, 35 + ((i * 17) % 40)),
-  data: { total_sleep_time: (7 + ((i * 3) % 5) / 5) * 3600 },
-}));
+/** Done about every gap of days, since before the quarter */
+const todoGoals = (
+  [
+    ["Water the plants 🪴", 4, 4.4, 0, 11],
+    ["Practice the drums 🥁", 2, 2.7, 1, 17],
+    ["Call grandma", 7, 7, 3, 19],
+    ["Vacuum", 7, 9.5, 5, 13],
+    ["Change the sheets", 14, 17, 9, 12],
+  ] as const
+).map(([name, days, gap, lastDoneDaysAgo, hour]) => {
+  const doneAt: Date[] = [];
+  for (let daysAgo: number = lastDoneDaysAgo; daysAgo < 100; daysAgo += gap) {
+    doneAt.push(at(-Math.round(daysAgo), hour));
+  }
+  return {
+    schedule: {
+      id: name,
+      name,
+      frequency: { days },
+      enabled: true,
+      snoozedUntil: null,
+    },
+    todos: doneAt.map((completed) => ({
+      ...todo(name, { completed }),
+      uid: name + completed.toJSON(),
+      _io_todoScheduleId: name,
+    })),
+  };
+});
+
+/** By the weekday of the evening, from Sunday, and later before the weekend */
+const bedtimes = [23.5, 23.5, 23.5, 23.5, 23.5, 24.5, 24.5].map(
+  (hours) => hours * 60,
+);
+// Since before the quarter, and closer to the bedtimes in the last month
+const sleeps = Array.from({ length: 100 }, (_, i) => {
+  const bedtime = bedtimes[addDays(today, -i - 1).getDay()]!;
+  const startedAt = at(
+    -i - 1,
+    0,
+    bedtime - 20 + ((i * 8) % 35) + (i > 30 ? 25 : 0),
+  );
+  const endedAt = at(-i, 0, bedtime - 16 * 60 - 55 + ((i * 17) % 70));
+  return {
+    _withings_userId: 1,
+    _io_userId,
+    id: i,
+    hash_deviceid: "device",
+    startedAt,
+    endedAt,
+    data: {
+      sleep_latency: (10 + ((i * 3) % 11)) * 60,
+      total_sleep_time: differenceInSeconds(endedAt, startedAt) - 25 * 60,
+    },
+  };
+});
 const measureGroups = Array.from({ length: 30 }, (_, i) => ({
   _withings_userId: 1,
   _io_userId,
@@ -470,7 +541,13 @@ export async function seed({ isForEntries }: { isForEntries: boolean }) {
           schedule(2, "Barbell Squat", 7, 60),
           schedule(181, "Arnold Dumbbell Press", 5, 10),
           schedule(3, "Barbell Deadlift", 7, 80),
+          ...todoGoals.map((goal) => goal.schedule),
         ],
+        sleepSchedule: {
+          bedtimes,
+          sleepMinutes: 8 * 60,
+          getReadyMinutes: 90,
+        },
         ...stamps(screenshotsTime),
       },
     ],
@@ -488,7 +565,8 @@ export async function seed({ isForEntries }: { isForEntries: boolean }) {
       ...workout,
       id: _id.toString(),
     })),
-    ical_events: icalEvents,
+    workout_exercises_view: exerciseCounts,
+    ical_events: [...icalEvents, ...todoGoals.flatMap(({ todos }) => todos)],
     withings_sleep_summary_series: sleeps,
     withings_measure_groups: measureGroups,
     tomorrow_intervals: weather,

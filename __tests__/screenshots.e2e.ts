@@ -15,6 +15,9 @@ import {
 const desktop = { width: 1440, height: 900 };
 const tablet = { width: 768, height: 1024 };
 const phone = { width: 414, height: 736 };
+// With room for every section of a page, or the bar at the top covers some of it
+const tallPhone = { ...phone, height: 2000 };
+const tallTablet = { ...tablet, height: 2000 };
 
 const workoutPath = `/diary/${todayString}/workout/${todaysWorkoutId}`;
 const waitForEntries = (page: Page) =>
@@ -50,12 +53,29 @@ const fillInEvent = async (page: Page) => {
     .fill("Everyone brings **something**:\n\n- bread\n- fruit");
   await unfocus(page);
 };
+/** The section with the heading, and a little of what's around it */
+const getSectionClip = async (page: Page, heading: string) => {
+  const box = await page
+    .locator(".gap-6 > *", {
+      has: page.getByRole("heading", { name: heading }),
+    })
+    .boundingBox();
+  const margin = 4;
+  return {
+    x: box!.x - margin,
+    y: box!.y - margin,
+    width: box!.width + 2 * margin,
+    height: box!.height + 2 * margin,
+  };
+};
 
 type Screenshot = [
   name: string,
   path: string,
   viewport: { width: number; height: number },
   prepare?: (page: Page) => Promise<void>,
+  /** The heading of the section to take it of, instead of all that's in view */
+  section?: string,
 ];
 const screenshots: Screenshot[] = [
   ["diary-desktop", "/diary", desktop, waitForEntries],
@@ -65,7 +85,9 @@ const screenshots: Screenshot[] = [
   ["location", `/diary/locations/${gymId}`, tablet],
   ["workout", workoutPath, phone],
   ["next-sets", workoutPath, phone, scrollToNextSets],
-  ["workout-schedules", "/user/goals", phone],
+  ["sleep-goal", "/user/goals", tallPhone, undefined, "Sleep Goal"],
+  ["todo-goals", "/user/goals", tallPhone, undefined, "Todo Goals"],
+  ["workout-schedules", "/user/goals", tallTablet, undefined, "Exercise Goals"],
   ["sources", "/user/sources", phone],
   ["source-token", "/user/sources", phone, edit("Kilter Board")],
   ["source-geohash", "/user/sources", phone, edit("Home")],
@@ -98,7 +120,7 @@ for (const isForEntries of [false, true]) {
       cookie = await seed({ isForEntries });
     });
 
-    for (const [name, path, viewport, prepare] of isForEntries
+    for (const [name, path, viewport, prepare, section] of isForEntries
       ? entryScreenshots
       : screenshots) {
       test(name, async ({ page, context, baseURL }) => {
@@ -119,7 +141,10 @@ for (const isForEntries of [false, true]) {
             page.locator(".animate-spin", { hasText: "⏳" }),
           ).toBeHidden();
           const previous = screenshot;
-          screenshot = await page.screenshot({ animations: "disabled" });
+          screenshot = await page.screenshot({
+            animations: "disabled",
+            clip: section ? await getSectionClip(page, section) : undefined,
+          });
           expect(previous?.equals(screenshot), "has stopped changing").toBe(
             true,
           );
