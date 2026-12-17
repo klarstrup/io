@@ -58,7 +58,7 @@ export async function deleteWorkout(workoutId: string) {
     { $set: { deletedAt: new Date() } },
   );
 
-  await arrayFromAsyncIterable(materializeIoWorkouts(user));
+  await arrayFromAsyncIterable(materializeIoWorkouts(user, workoutId));
 
   revalidatePath("/diary");
 

@@ -1508,7 +1508,10 @@ export const resolvers: GQResolvers<
         throw new Error("Failed to retrieve newly created workout");
       }
 
-      for await (const _ of materializeIoWorkouts(user)) {
+      for await (const _ of materializeIoWorkouts(
+        user,
+        String(insertResult.insertedId),
+      )) {
       }
 
       const createdWorkout = await MaterializedWorkoutsView.findOne({
@@ -1647,7 +1650,7 @@ export const resolvers: GQResolvers<
         throw new Error("Failed to update workout");
       }
 
-      for await (const _ of materializeIoWorkouts(user)) {
+      for await (const _ of materializeIoWorkouts(user, workoutId)) {
       }
 
       const updatedWorkout = await MaterializedWorkoutsView.findOne({
@@ -1749,7 +1752,7 @@ export const resolvers: GQResolvers<
         throw new Error("Failed to update workout");
       }
 
-      for await (const _ of materializeIoWorkouts(user)) {
+      for await (const _ of materializeIoWorkouts(user, workoutId)) {
       }
 
       const updatedWorkout = await MaterializedWorkoutsView.findOne({

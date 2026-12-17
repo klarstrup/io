@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 import { SendType, Unit } from "../../../models/exercises.types";
 import type { IUser } from "../../../models/user";
 import { WorkoutSource } from "../../../models/workout";
@@ -359,13 +360,18 @@ export async function* materializeToploggerWorkouts(
     "ms";
 }
 
-export async function* materializeIoWorkouts(user: IUser) {
+/** The user's own workouts, or just the one that changed */
+export async function* materializeIoWorkouts(user: IUser, workoutId?: string) {
   yield "materializeIoWorkouts: start";
   const t = new Date();
 
   await Workouts.createIndexes([{ key: { userId: 1 } }]);
   yield* Workouts.aggregate([
-    { $match: { userId: user.id } },
+    {
+      $match: workoutId
+        ? { _id: new ObjectId(workoutId), userId: user.id }
+        : { userId: user.id },
+    },
     { $addFields: { id: { $toString: "$_id" }, _id: "$$REMOVE" } },
     {
       $merge: {
