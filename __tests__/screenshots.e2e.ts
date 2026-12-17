@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { writeFile } from "fs/promises";
 import { screenshotsTime } from "../playwright.config";
 import {
   achievementId,
@@ -125,7 +124,7 @@ for (const isForEntries of [false, true]) {
             true,
           );
         }).toPass();
-        await writeFile(`screenshots/${name}.png`, screenshot!);
+        expect(screenshot).toMatchSnapshot(`${name}.png`);
       });
     }
   });

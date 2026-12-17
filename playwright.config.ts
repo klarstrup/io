@@ -27,6 +27,12 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: 1,
   reporter: "list",
+  // Only replaces the screenshots that look different. Chromium can round the
+  // same colors a little differently after a change that isn't visible, and
+  // Playwright's own threshold of 0.2 misses visible ones.
+  snapshotPathTemplate: "screenshots/{arg}{ext}",
+  updateSnapshots: "changed",
+  expect: { toMatchSnapshot: { threshold: 0.02 } },
   use: {
     ...devices["Desktop Chrome"],
     baseURL,
