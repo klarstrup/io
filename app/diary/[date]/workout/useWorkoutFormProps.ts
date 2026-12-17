@@ -57,7 +57,7 @@ gql`
 
 /** What a new workout's form and an existing one's both need */
 export function useWorkoutFormProps(date: `${number}-${number}-${number}`) {
-  const { data, loading } = useQuery(GetUserLocationsDocument, {
+  const { data, loading, error, refetch } = useQuery(GetUserLocationsDocument, {
     fetchPolicy: "cache-and-network",
     // The diary has the locations already, just not how often they're visited
     returnPartialData: true,
@@ -73,6 +73,8 @@ export function useWorkoutFormProps(date: `${number}-${number}-${number}`) {
 
   return {
     loading,
+    error,
+    refetch,
     dismissTo: (isToday ? "/diary" : `/diary/${date}`) as Route,
     user: user?.id ? { id: user.id, timeZone: user.timeZone } : undefined,
     locations: user?.locations as GQLocation[] | undefined,

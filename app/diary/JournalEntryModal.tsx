@@ -15,6 +15,7 @@ import {
 } from "date-fns";
 import Image from "next/image";
 import { Fragment, use, useRef, useState } from "react";
+import { CouldntLoad } from "../../components/CouldntLoad";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
 import {
@@ -452,14 +453,20 @@ export default function JournalEntryModal({
     use(params).entryId.join("/"),
   ).split(":");
 
-  const { data, loading } = useQuery(JournalEntryDocument, {
+  const { data, loading, error, refetch } = useQuery(JournalEntryDocument, {
     variables: { type: entityType!, id: entityId! },
     // An event can have been changed since it was last opened
     fetchPolicy: "cache-and-network",
   });
 
   if (entityType === "NewEvent") {
-    if (!data?.user) return <div>Loading...</div>;
+    if (!data?.user) {
+      return error && !loading ? (
+        <CouldntLoad onRetry={refetch} />
+      ) : (
+        <div>Loading...</div>
+      );
+    }
     return data.user.canEditCalendars ? (
       <NewEventPopup
         start={new Date(Number(entityId))}
@@ -622,6 +629,8 @@ export default function JournalEntryModal({
 
     return loading ? (
       <div>Loading...</div>
+    ) : error ? (
+      <CouldntLoad onRetry={refetch} />
     ) : (
       <div>This isn&apos;t in your diary anymore</div>
     );

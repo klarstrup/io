@@ -3,6 +3,7 @@
 import { useQuery } from "@apollo/client/react";
 import gql from "graphql-tag";
 import { use } from "react";
+import { CouldntLoad } from "../../../../../components/CouldntLoad";
 import { GetWorkoutDocument } from "../../../../../graphql.generated/graphql";
 import { WorkoutForm } from "../../../WorkoutForm";
 import { useWorkoutFormProps } from "../useWorkoutFormProps";
@@ -69,14 +70,26 @@ export default function DiaryWorkout({
   params: Promise<{ date: `${number}-${number}-${number}`; workoutId: string }>;
 }) {
   const { date, workoutId } = use(params);
-  const { data, loading: workoutLoading } = useQuery(GetWorkoutDocument, {
+  const {
+    data,
+    loading: workoutLoading,
+    error: workoutError,
+    refetch: refetchWorkout,
+  } = useQuery(GetWorkoutDocument, {
     variables: { id: workoutId },
     // It can have been changed elsewhere since the diary got it
     fetchPolicy: "cache-and-network",
   });
   const workout = data?.user?.workout;
-  const { loading, dismissTo, user, locations, exercisesStats } =
-    useWorkoutFormProps(date);
+  const {
+    loading,
+    error,
+    refetch,
+    dismissTo,
+    user,
+    locations,
+    exercisesStats,
+  } = useWorkoutFormProps(date);
 
   return (
     <WorkoutModal dismissTo={dismissTo}>
@@ -92,6 +105,10 @@ export default function DiaryWorkout({
         />
       ) : loading || workoutLoading ? (
         "Loading..."
+      ) : error || workoutError ? (
+        <CouldntLoad
+          onRetry={() => Promise.all([refetch(), refetchWorkout()])}
+        />
       ) : null}
     </WorkoutModal>
   );

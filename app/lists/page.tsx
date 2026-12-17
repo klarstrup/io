@@ -2,6 +2,7 @@
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
 import { addSeconds } from "date-fns";
+import { CouldntLoad } from "../../components/CouldntLoad";
 import { FieldSetY } from "../../components/FieldSet";
 import { ListPageUserDocument } from "../../graphql.generated/graphql";
 import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
@@ -30,7 +31,10 @@ gql`
 
 export default function ListPage() {
   const pollInterval = useVisibilityAwarePollInterval(300000);
-  const { data, dataState } = useQuery(ListPageUserDocument, { pollInterval });
+  const { data, dataState, loading, error, refetch } = useQuery(
+    ListPageUserDocument,
+    { pollInterval },
+  );
   const now = useNow(60 * 1000);
 
   const calendarTodos = data?.user?.todos || [];
@@ -80,9 +84,11 @@ export default function ListPage() {
             showLocation
           />
         ))}
-        {dataState !== "complete" ? (
+        {dataState === "complete" ? null : error && !loading ? (
+          <CouldntLoad onRetry={refetch} />
+        ) : (
           <div className="min-h-8">Loading...</div>
-        ) : null}
+        )}
       </FieldSetY>
       {backlogTodos.length > 0 && (
         <FieldSetY

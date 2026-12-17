@@ -27,6 +27,7 @@ import {
   useState,
 } from "react";
 import { noop } from "../../actions";
+import { CouldntLoad } from "../../components/CouldntLoad";
 import { FieldSetY } from "../../components/FieldSet";
 import { graphql } from "../../graphql.generated/gql";
 import type {
@@ -957,11 +958,14 @@ export function DiaryAgendaDay({
 
   const { data: userLocationsData } = useQuery(UserLocationsDocument);
 
-  const { data, loading } = useQuery(UserJournalEntriesDocument, {
-    variables,
-    fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
-    errorPolicy: journalEntriesErrorPolicy,
-  });
+  const { data, loading, error, refetch } = useQuery(
+    UserJournalEntriesDocument,
+    {
+      variables,
+      fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
+      errorPolicy: journalEntriesErrorPolicy,
+    },
+  );
   // The days loaded during this visit. The cached connection also holds the days
   // loaded in earlier visits (it's persisted to localStorage), so its cursors
   // would make us render all of those on open.
@@ -1661,6 +1665,14 @@ export function DiaryAgendaDay({
               Learn more and read the source code on GitHub
             </a>
           </FieldSetY>
+        </div>
+      ) : null}
+      {sessionUser && error && !data && !loading ? (
+        // Until it's tried again or refreshed, as it is regularly
+        <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
+          <div className="pointer-events-auto rounded-xl bg-white p-4 shadow-lg shadow-black/50">
+            <CouldntLoad onRetry={refetch} />
+          </div>
         </div>
       ) : null}
       <div

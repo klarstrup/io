@@ -1,6 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { use } from "react";
+import { CouldntLoad } from "../../../../components/CouldntLoad";
 import { WorkoutForm } from "../../WorkoutForm";
 import { useWorkoutFormProps } from "./useWorkoutFormProps";
 import { WorkoutModal } from "./WorkoutModal";
@@ -13,8 +14,15 @@ export default function DiaryNewWorkout({
   const { date } = use(params);
   // Where the goal set it's for is done, from "Do now"
   const locationId = useSearchParams().get("locationId");
-  const { loading, dismissTo, user, locations, exercisesStats } =
-    useWorkoutFormProps(date);
+  const {
+    loading,
+    error,
+    refetch,
+    dismissTo,
+    user,
+    locations,
+    exercisesStats,
+  } = useWorkoutFormProps(date);
 
   return (
     <WorkoutModal dismissTo={dismissTo}>
@@ -31,6 +39,8 @@ export default function DiaryNewWorkout({
         />
       ) : loading ? (
         "Loading..."
+      ) : error ? (
+        <CouldntLoad onRetry={refetch} />
       ) : null}
     </WorkoutModal>
   );
