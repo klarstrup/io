@@ -65,7 +65,12 @@ function UserStuffLocationForm({
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [lookup, setLookup] = useState<
-    "looking" | "failed" | "not found" | { label: string } | null
+    | "looking"
+    | "failed"
+    | "not found"
+    | "no position"
+    | { label: string }
+    | null
   >(null);
 
   const isDisabled = isSubmitting;
@@ -201,13 +206,17 @@ function UserStuffLocationForm({
               title="Use where you are now"
               className="cursor-pointer"
               onClick={() =>
-                navigator.geolocation.getCurrentPosition(({ coords }) => {
-                  setValue("coordinates", formatCoordinates(coords), {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  });
-                  setLookup(null);
-                })
+                navigator.geolocation.getCurrentPosition(
+                  ({ coords }) => {
+                    setValue("coordinates", formatCoordinates(coords), {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    });
+                    setLookup(null);
+                  },
+                  () => setLookup("no position"),
+                  { timeout: 15 * 1000 },
+                )
               }
             >
               🌍
@@ -235,7 +244,9 @@ function UserStuffLocationForm({
                   ? "The lookup failed, try again"
                   : lookup === "not found"
                     ? "Not found on OpenStreetMap"
-                    : `Found ${lookup.label}`}
+                    : lookup === "no position"
+                      ? "Couldn’t find where you are"
+                      : `Found ${lookup.label}`}
             </div>
           ) : null}
         </label>

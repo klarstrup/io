@@ -9,6 +9,7 @@ export function UserStuffGeohashInput(props: {
   const [geohash, setGeohash] = useState(props.geohash ?? null);
   const [isGettingCurrentPosition, setIsGettingCurrentPosition] =
     useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
 
   return (
     <>
@@ -22,25 +23,39 @@ export function UserStuffGeohashInput(props: {
         className="w-full flex-1 border-b-2 border-gray-200 focus:border-gray-500"
       />
       <button
+        type="button"
+        title="Use where you are now"
         disabled={isGettingCurrentPosition}
         onClick={() => {
           setIsGettingCurrentPosition(true);
-          try {
-            navigator.geolocation.getCurrentPosition(({ coords }) => {
-              setIsGettingCurrentPosition(false);
-              setGeohash(encodeGeohash(coords.latitude, coords.longitude, 6));
-              props.onGeohashChange(
-                encodeGeohash(coords.latitude, coords.longitude, 6),
+          setHasFailed(false);
+          navigator.geolocation.getCurrentPosition(
+            ({ coords }) => {
+              const geohash = encodeGeohash(
+                coords.latitude,
+                coords.longitude,
+                6,
               );
-            });
-          } catch (err) {
-            setIsGettingCurrentPosition(false);
-            console.error(err);
-          }
+              setIsGettingCurrentPosition(false);
+              setGeohash(geohash);
+              props.onGeohashChange(geohash);
+            },
+            (error) => {
+              console.error("Failed to get position:", error.message);
+              setIsGettingCurrentPosition(false);
+              setHasFailed(true);
+            },
+            { timeout: 15 * 1000 },
+          );
         }}
       >
         🌍
       </button>
+      {hasFailed ? (
+        <span role="alert" className="text-xs text-red-600">
+          Couldn’t find where you are
+        </span>
+      ) : null}
     </>
   );
 }
