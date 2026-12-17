@@ -81,6 +81,14 @@ export default async function BoulderingGraph({
     if (attemptGrade) top10attemptGradeData.push({ x, y: attemptGrade });
   }
 
+  if (
+    !top10sendGradeData.length &&
+    !top10flashGradeData.length &&
+    !top10attemptGradeData.length
+  ) {
+    return null;
+  }
+
   const top10sendGradeTrend = getTrendLine(top10sendGradeData);
   const top10flashGradeTrend = getTrendLine(top10flashGradeData);
   const top10attemptGradeTrend = getTrendLine(top10attemptGradeData);

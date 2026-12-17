@@ -118,43 +118,46 @@ export default function DiaryExerciseGraph({
         )}
       </ul>
       <div className="aspect-video w-full" ref={chartRef}>
-        <ResponsiveLine
-          data={data}
-          margin={margin}
-          xScale={{ type: "time", max: now }}
-          axisBottom={{
-            tickValues: tickInterval.tickValues,
-            format: tickInterval.format,
-          }}
-          yScale={{ type: "linear", min: minY }}
-          gridYValues={yValues}
-          colors={colors}
-          axisLeft={null}
-          axisRight={{
-            legend: "Grade",
-            legendOffset: 40,
-            tickSize: 0,
-            format: (v) => new Grade(Number(v)).name,
-            tickValues: yValues,
-          }}
-          enableGridY
-          animate
-          enableArea
-          areaBlendMode="normal"
-          areaBaselineValue={minY}
-          areaOpacity={0.6}
-          curve="catmullRom"
-          layers={[
-            "grid",
-            "markers",
-            "areas",
-            "slices",
-            "points",
-            "axes",
-            DashedSolidLine,
-          ]}
-          pointSize={4}
-        />
+        {/* Nivo crashes on a time scale without any times */}
+        {data.some((serie) => serie.data.length) ? (
+          <ResponsiveLine
+            data={data}
+            margin={margin}
+            xScale={{ type: "time", max: now }}
+            axisBottom={{
+              tickValues: tickInterval.tickValues,
+              format: tickInterval.format,
+            }}
+            yScale={{ type: "linear", min: minY }}
+            gridYValues={yValues}
+            colors={colors}
+            axisLeft={null}
+            axisRight={{
+              legend: "Grade",
+              legendOffset: 40,
+              tickSize: 0,
+              format: (v) => new Grade(Number(v)).name,
+              tickValues: yValues,
+            }}
+            enableGridY
+            animate
+            enableArea
+            areaBlendMode="normal"
+            areaBaselineValue={minY}
+            areaOpacity={0.6}
+            curve="catmullRom"
+            layers={[
+              "grid",
+              "markers",
+              "areas",
+              "slices",
+              "points",
+              "axes",
+              DashedSolidLine,
+            ]}
+            pointSize={4}
+          />
+        ) : null}
       </div>
     </div>
   );
