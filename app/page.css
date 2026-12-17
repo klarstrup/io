@@ -242,6 +242,12 @@ textarea:disabled {
   opacity: 0.5;
 }
 
+/* Safari scrolls the page behind a dialog that has nothing to scroll itself,
+   whatever its overscroll-behavior. Important as the diary sets its own. */
+html:has(dialog[open]) {
+  overflow: hidden !important;
+}
+
 .modal-backdrop {
   overscroll-behavior: contain;
   position: fixed;

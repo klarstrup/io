@@ -1558,11 +1558,11 @@ export function DiaryAgendaDay({
     if (selectedDayStart) return;
 
     const transformScroll = (event: Event) => {
-      const closestDayEntry =
-        event.target instanceof HTMLElement
-          ? event.target.closest(".diary-agenda-day-entry")
-          : null;
+      // Also icons, which aren't HTMLElements
+      const target = event.target instanceof Element ? event.target : null;
+      const closestDayEntry = target?.closest(".diary-agenda-day-entry");
       if (
+        target?.closest("dialog") ||
         !isPointerFine ||
         !isXL ||
         !(event instanceof WheelEvent) ||
