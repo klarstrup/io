@@ -48,6 +48,7 @@ function UserStuffLocationForm({
     watch,
     reset,
     control,
+    setError,
     setValue,
     getValues,
     formState: { isDirty, isSubmitting, errors },
@@ -78,8 +79,6 @@ function UserStuffLocationForm({
           return;
         }
 
-        console.log({ data });
-
         const coordinates = parseCoordinates(data.coordinates);
         const newLocation = await updateLocation(user.id, location.id, {
           ...omit(data, "coordinates"),
@@ -88,10 +87,14 @@ function UserStuffLocationForm({
             .map((s) => s.trim())
             .filter((s) => s.length > 0),
           point: coordinates ? toPoint(coordinates) : null,
-        });
+        }).catch(console.error);
+        if (!newLocation) {
+          setError("root", { message: "Couldn’t save, try again" });
+          return;
+        }
         router.refresh();
         await client.refetchQueries({ include: "all" });
-        reset(newLocation ? toFormValues(newLocation) : defaultValues);
+        reset(toFormValues(newLocation));
         onDismiss();
       })}
       className="flex min-w-[50%] flex-1 flex-col gap-1"
@@ -417,6 +420,11 @@ function UserStuffLocationForm({
             </tbody>
           </table>
         </FieldSetX>
+        {errors.root ? (
+          <div role="alert" className="text-xs text-red-600">
+            {errors.root.message}
+          </div>
+        ) : null}
         <div className="flex items-center justify-center gap-2">
           <button
             type="button"

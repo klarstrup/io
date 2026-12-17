@@ -150,9 +150,10 @@ function UserStuffSourceForm({
     handleSubmit,
     register,
     reset,
+    setError,
     setValue,
     watch,
-    formState: { dirtyFields, isDirty, isSubmitting },
+    formState: { dirtyFields, errors, isDirty, isSubmitting },
   } = useForm<UserDataSource>({ defaultValues });
 
   // The session is fetched again when the window regains focus and every hour,
@@ -363,7 +364,11 @@ function UserStuffSourceForm({
               ]),
             ),
           },
-        );
+        ).catch(console.error);
+        if (!updatedSource) {
+          setError("root", { message: "Couldn’t save, try again" });
+          return;
+        }
 
         reset(updatedSource);
         setIsEditing(false);
@@ -408,6 +413,11 @@ function UserStuffSourceForm({
           watch,
           setValue,
         })}
+        {errors.root ? (
+          <div role="alert" className="text-xs text-red-600">
+            {errors.root.message}
+          </div>
+        ) : null}
         <button
           type="submit"
           disabled={isSubmitting}

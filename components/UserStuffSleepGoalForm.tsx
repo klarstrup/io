@@ -51,6 +51,7 @@ export default function UserStuffSleepGoalForm({
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, startSaving] = useTransition();
+  const [hasFailed, setHasFailed] = useState(false);
   const nightMinutes =
     sleepSchedule.sleepMinutes +
     toGoalFallAsleepSeconds(stats.fallAsleepSeconds) / 60;
@@ -64,9 +65,15 @@ export default function UserStuffSleepGoalForm({
             e.preventDefault();
             const formData = new FormData(e.currentTarget);
             startSaving(async () => {
-              await updateUserSleepSchedule(formData);
-              router.refresh();
-              setIsEditing(false);
+              try {
+                await updateUserSleepSchedule(formData);
+                setHasFailed(false);
+                router.refresh();
+                setIsEditing(false);
+              } catch (error) {
+                console.error("Failed to save sleep goal:", error);
+                setHasFailed(true);
+              }
             });
           }}
         >
@@ -75,7 +82,10 @@ export default function UserStuffSleepGoalForm({
               <div className="-ml-2 flex flex-1 gap-1 text-sm font-semibold">
                 <button
                   type="button"
-                  onClick={() => setIsEditing(false)}
+                  onClick={() => {
+                    setIsEditing(false);
+                    setHasFailed(false);
+                  }}
                   disabled={isSaving}
                   className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -138,6 +148,11 @@ export default function UserStuffSleepGoalForm({
               minutes it usually takes to fall asleep, going by the latest
               nights from Withings
             </small>
+            {hasFailed ? (
+              <div role="alert" className="text-xs text-red-600">
+                Couldn’t save, try again
+              </div>
+            ) : null}
             <button
               type="submit"
               disabled={isSaving}

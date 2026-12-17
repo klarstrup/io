@@ -16,7 +16,7 @@ import gql from "graphql-tag";
 import { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useId, useMemo, useRef } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import Select, { components, OnChangeValue } from "react-select";
 import Creatable from "react-select/creatable";
@@ -535,15 +535,24 @@ export function WorkoutForm<R extends string>({
     });
   });
 
+  // Of something other than saving the workout
+  const [failure, setFailure] = useState<string | null>(null);
   const handleSnoozeGoalSet = useEvent(
     async (goalSet: GQGoalSet, snoozedUntil: Date) => {
       if (!user) return;
 
-      await snoozeUserExerciseSchedule(
-        user.id,
-        goalSet.exerciseSchedule.id,
-        snoozedUntil.toISOString(),
-      );
+      try {
+        await snoozeUserExerciseSchedule(
+          user.id,
+          goalSet.exerciseSchedule.id,
+          snoozedUntil.toISOString(),
+        );
+        setFailure(null);
+      } catch (error) {
+        console.error("Failed to snooze:", error);
+        setFailure("Couldn’t snooze it, try again");
+        return;
+      }
 
       router.refresh();
       void client.refetchObservableQueries();
@@ -565,6 +574,7 @@ export function WorkoutForm<R extends string>({
       <form
         onSubmit={handleSubmit(async (data) => {
           if (!user) return;
+          setFailure(null);
 
           const newWorkout = {
             // Shit that will change
@@ -679,7 +689,13 @@ export function WorkoutForm<R extends string>({
               type="button"
               onClick={async () => {
                 if (window.confirm("Are you sure you want to delete this?")) {
-                  await deleteWorkout(workout.id);
+                  try {
+                    await deleteWorkout(workout.id);
+                  } catch (error) {
+                    console.error("Failed to delete workout:", error);
+                    setFailure("Couldn’t delete it, try again");
+                    return;
+                  }
                   client.cache.evict({ id: client.cache.identify(workout) });
                   dismiss();
                   return;
@@ -691,12 +707,12 @@ export function WorkoutForm<R extends string>({
           ) : (
             <div />
           )}
-          {saveError ? (
+          {saveError || failure ? (
             <div
               role="alert"
               className="absolute inset-x-0 top-full bg-red-600 px-2 py-1 text-center text-sm font-semibold text-white"
             >
-              Couldn’t save: {saveError.message}
+              {failure ?? <>Couldn’t save: {saveError?.message}</>}
             </div>
           ) : null}
         </div>

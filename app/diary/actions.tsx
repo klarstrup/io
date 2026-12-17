@@ -2,7 +2,7 @@
 
 import { waitUntil } from "@vercel/functions";
 import { ObjectId } from "mongodb";
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { v4 as uuid } from "uuid";
 import { authUser, ensureGoogleAuth } from "../../auth";
 import { exercisesById } from "../../models/exercises";
@@ -290,6 +290,20 @@ export async function updateUserTodoSchedule(
     /** When it's next due, unless it's turned off */
     dueOn: goalTodo?.dueOn ?? null,
   };
+}
+
+/** The default one when empty */
+export async function updateUserTimeZone(name: string) {
+  const user = await authUser();
+  if (!user) throw new Error("Unauthorized");
+
+  const timeZone = name.trim() || null;
+  // Throws if there's no such time zone
+  if (timeZone) new Date().toLocaleString("da-DK", { timeZone });
+
+  await Users.updateOne({ _id: new ObjectId(user.id) }, { $set: { timeZone } });
+
+  refresh();
 }
 
 /** Throws if the form has something its inputs don't allow */

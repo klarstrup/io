@@ -1,36 +1,6 @@
-import { ObjectId } from "mongodb";
-import { refresh } from "next/cache";
 import { authUser } from "../auth";
-import { Users } from "../models/user.server";
-import { FieldSetX, FieldSetY } from "./FieldSet";
 import { SignOutButton } from "./SignOutButton";
-
-async function updateUser(formData: FormData) {
-  "use server";
-
-  const user = await authUser();
-
-  if (!user) throw new Error("No user found");
-
-  const newUser = { ...user };
-
-  const timeZone = formData.get("timeZone");
-  if (typeof timeZone === "string") {
-    try {
-      if (timeZone.trim()) {
-        // Crash out if the timezone is invalid
-        new Date().toLocaleString("da-DK", { timeZone: timeZone.trim() });
-      }
-      newUser.timeZone = timeZone.trim() || null;
-    } catch (e) {
-      console.error(e);
-    }
-  }
-
-  await Users.updateOne({ _id: new ObjectId(user.id) }, { $set: newUser });
-
-  refresh();
-}
+import { UserStuffTimeZoneForm } from "./UserStuffTimeZoneForm";
 
 export default async function UserStuffSettings() {
   const user = await authUser();
@@ -49,25 +19,7 @@ export default async function UserStuffSettings() {
       <p>
         <SignOutButton />
       </p>
-      <FieldSetX legend="Settings">
-        <form action={updateUser}>
-          <input
-            type="submit"
-            value="Update"
-            className="rounded-sm bg-blue-500 px-4 py-2 font-bold text-white hover:bg-blue-700"
-          />
-          <div className="grid grid-cols-2 gap-1.5">
-            <FieldSetY legend="Time Zone">
-              <input
-                type="text"
-                name="timeZone"
-                defaultValue={user.timeZone || ""}
-                className="flex-1 border-b-2 border-gray-200 focus:border-gray-500"
-              />
-            </FieldSetY>
-          </div>
-        </form>
-      </FieldSetX>
+      <UserStuffTimeZoneForm timeZone={user.timeZone} />
     </div>
   ) : (
     <div>

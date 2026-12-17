@@ -25,6 +25,12 @@ import {
   startOfDayOrNull,
 } from "./ScheduleTable";
 
+/** Like what the actions return, for when they can't be reached at all */
+const toSaveError = (error: unknown, message = "Couldn’t save, try again") => {
+  console.error(error);
+  return { error: message };
+};
+
 function UserStuffTodoGoalForm({
   userId,
   todoSchedule,
@@ -68,7 +74,7 @@ function UserStuffTodoGoalForm({
               ? data.snoozedUntil
               : todoSchedule.snoozedUntil
             )?.toISOString() ?? null,
-        });
+        }).catch(toSaveError);
         if (result.error !== undefined) {
           setError("root", { message: result.error });
           return;
@@ -181,7 +187,15 @@ function UserStuffTodoGoalForm({
               ) {
                 return;
               }
-              await deleteUserTodoSchedule(userId, id);
+              try {
+                await deleteUserTodoSchedule(userId, id);
+              } catch (error) {
+                setError("root", {
+                  message: toSaveError(error, "Couldn’t delete, try again")
+                    .error,
+                });
+                return;
+              }
               client.cache.evict({ id: `GoalTodo:goal-${id}` });
               router.refresh();
               onDismiss();
@@ -230,7 +244,7 @@ export default function UserStuffTodoGoalsForm({
         const result = await createUserTodoSchedule(userId, {
           name,
           frequencyDays,
-        });
+        }).catch(toSaveError);
         if (result.error !== undefined) {
           setError(result.error);
           break;

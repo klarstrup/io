@@ -65,7 +65,8 @@ function UserStuffWorkoutScheduleForm({
     handleSubmit,
     register,
     reset,
-    formState: { dirtyFields, isDirty, isSubmitting },
+    setError,
+    formState: { dirtyFields, errors, isDirty, isSubmitting },
   } = useForm<ITodoScheduleWithExerciseProgram>({
     defaultValues: exerciseScheduleForForm(exerciseSchedule),
   });
@@ -93,12 +94,11 @@ function UserStuffWorkoutScheduleForm({
                 : exerciseSchedule.snoozedUntil
               )?.toISOString() ?? null,
           },
-        );
-        console.log({
-          exerciseSchedule,
-          data,
-          newSchedule,
-        });
+        ).catch(console.error);
+        if (!newSchedule) {
+          setError("root", { message: "Couldn’t save, try again" });
+          return;
+        }
 
         reset(
           exerciseScheduleForForm(
@@ -244,6 +244,11 @@ function UserStuffWorkoutScheduleForm({
             </>
           ) : null}
         </div>
+        {errors.root ? (
+          <div role="alert" className="text-xs text-red-600">
+            {errors.root.message}
+          </div>
+        ) : null}
         <button
           type="submit"
           disabled={!isDirty || isSubmitting}
@@ -297,6 +302,7 @@ export default function UserStuffWorkoutSchedulesForm({
   );
 
   const selectId = useId();
+  const [hasAddingFailed, setHasAddingFailed] = useState(false);
 
   return (
     <div
@@ -501,12 +507,19 @@ export default function UserStuffWorkoutSchedulesForm({
               const schedule = await createUserExerciseSchedule(
                 user.id,
                 selected.value,
-              );
+              ).catch(console.error);
+              setHasAddingFailed(!schedule);
+              if (!schedule) return;
 
               setExerciseScheduleBeingEditedId(schedule.id);
               router.refresh();
             }}
           />
+        ) : null}
+        {hasAddingFailed ? (
+          <div role="alert" className="text-xs text-red-600">
+            Couldn’t add it, try again
+          </div>
         ) : null}
       </div>
     </div>
