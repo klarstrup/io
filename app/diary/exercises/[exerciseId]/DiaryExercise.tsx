@@ -44,8 +44,10 @@ export default async function DiaryExercise({
   /** The schedule to start out editing */
   scheduleId?: string;
 }) {
-  const exercise = exercisesById.get(exerciseId)!;
   const user = await authUser();
+  const exercise = exercisesById.get(exerciseId);
+
+  if (!exercise) return <p>There’s no such exercise</p>;
 
   return (
     <>

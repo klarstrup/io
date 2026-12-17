@@ -105,11 +105,13 @@ export default function DiaryWorkout({
         />
       ) : loading || workoutLoading ? (
         "Loading..."
-      ) : error || workoutError ? (
+      ) : error || workoutError || !user ? (
         <CouldntLoad
           onRetry={() => Promise.all([refetch(), refetchWorkout()])}
         />
-      ) : null}
+      ) : (
+        "This isn’t in your diary anymore"
+      )}
     </WorkoutModal>
   );
 }

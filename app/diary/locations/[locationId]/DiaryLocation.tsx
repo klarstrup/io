@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
+import { SignIn } from "../../../../components/SignIn";
 import UserStuffLocations from "../../../../components/UserStuffLocations";
 import type { GQWorkout } from "../../../../graphql.generated/graphql";
 import { Locations } from "../../../../models/location.server";
@@ -15,19 +16,21 @@ export default async function DiaryExercise({
 }) {
   const user = await authUser();
 
-  const location = await Locations.findOne({
-    _id: new ObjectId(locationId),
-    userId: user?.id,
-  });
+  if (!user) return <SignIn />;
 
-  if (!location) return null;
+  const location = ObjectId.isValid(locationId)
+    ? await Locations.findOne({
+        _id: new ObjectId(locationId),
+        userId: user.id,
+      })
+    : null;
 
-  const allWorkoutsOfLocation = user
-    ? await MaterializedWorkoutsView.find(
-        { userId: user.id, locationId, deletedAt: { $exists: false } },
-        { sort: { workedOutAt: -1 } },
-      ).toArray()
-    : [];
+  if (!location) return <p>You don’t have this location</p>;
+
+  const allWorkoutsOfLocation = await MaterializedWorkoutsView.find(
+    { userId: user.id, locationId, deletedAt: { $exists: false } },
+    { sort: { workedOutAt: -1 } },
+  ).toArray();
 
   return (
     <>
