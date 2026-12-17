@@ -60,6 +60,7 @@ export default async function DiaryExercise({
             />
           </li>
         ))}
+        {allWorkoutsOfLocation.length ? null : <li>No workouts yet</li>}
       </ul>
     </>
   );

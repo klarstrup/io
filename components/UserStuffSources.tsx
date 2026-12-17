@@ -2,12 +2,13 @@ import { authUser } from "../auth";
 import { getDataSourceSchedule } from "../sources/scrapeSchedule";
 import { getRecentScrapesByDataSourceId } from "../sources/scrapeSchedule.server";
 import { dataSources } from "../sources/utils";
+import { SignIn } from "./SignIn";
 import UserStuffSourcesForm from "./UserStuffSourcesForm";
 
 export default async function UserStuffSources() {
   const user = await authUser();
 
-  if (!user) return null;
+  if (!user) return <SignIn />;
 
   const scrapesByDataSourceId = await getRecentScrapesByDataSourceId(
     user.id,

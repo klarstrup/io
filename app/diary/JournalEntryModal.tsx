@@ -461,10 +461,10 @@ export default function JournalEntryModal({
 
   if (entityType === "NewEvent") {
     if (!data?.user) {
-      return error && !loading ? (
-        <CouldntLoad onRetry={refetch} />
-      ) : (
+      return loading ? (
         <div>Loading...</div>
+      ) : (
+        <CouldntLoad onRetry={refetch} />
       );
     }
     return data.user.canEditCalendars ? (
@@ -629,7 +629,7 @@ export default function JournalEntryModal({
 
     return loading ? (
       <div>Loading...</div>
-    ) : error ? (
+    ) : error || !data?.user ? (
       <CouldntLoad onRetry={refetch} />
     ) : (
       <div>This isn&apos;t in your diary anymore</div>

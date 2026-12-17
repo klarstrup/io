@@ -569,6 +569,7 @@ export default function UserStuffLocationsForm({
               </div>
             </div>
           ))}
+          {locations?.length ? null : <div>No locations yet</div>}
         </div>
       )}
     </div>

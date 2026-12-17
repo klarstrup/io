@@ -31,10 +31,9 @@ gql`
 
 export default function ListPage() {
   const pollInterval = useVisibilityAwarePollInterval(300000);
-  const { data, dataState, loading, error, refetch } = useQuery(
-    ListPageUserDocument,
-    { pollInterval },
-  );
+  const { data, loading, refetch } = useQuery(ListPageUserDocument, {
+    pollInterval,
+  });
   const now = useNow(60 * 1000);
 
   const calendarTodos = data?.user?.todos || [];
@@ -84,13 +83,19 @@ export default function ListPage() {
             showLocation
           />
         ))}
-        {dataState === "complete" ? null : error && !loading ? (
-          <CouldntLoad onRetry={refetch} />
-        ) : (
+        {data?.user ? (
+          todos.length ? null : (
+            <div className="pl-2 text-gray-400 italic">Nothing to do</div>
+          )
+        ) : loading ? (
           <div className="min-h-8">Loading...</div>
+        ) : (
+          <div className="px-2">
+            <CouldntLoad onRetry={refetch} />
+          </div>
         )}
       </FieldSetY>
-      {backlogTodos.length > 0 && (
+      {data?.user?.todos && (
         <FieldSetY
           className="mb-2 flex flex-col gap-2 bg-white pl-0"
           legend={
@@ -102,6 +107,11 @@ export default function ListPage() {
             </div>
           }
         >
+          {backlogTodos.length ? null : (
+            <div className="pl-2 text-gray-400 italic">
+              Nothing without a date
+            </div>
+          )}
           {backlogTodos.map((todo) => (
             <DiaryAgendaDayTodo
               todo={todo}
