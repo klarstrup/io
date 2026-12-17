@@ -55,6 +55,7 @@ import {
   doEntriesOverlapExactly,
   getDateTimeFormat,
   getJournalEntryPrincipalDate,
+  getLocationFromJournalEntry,
   isEntryThatCanHaveSeparatedEnd,
   isEventEntireDay,
   isSeparatedEnd,
@@ -231,6 +232,12 @@ export function DiaryAgendaDayDayContents({
               null
             }
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
+            // The innermost comes first
+            surroundingLocationId={
+              entriesThatSurroundsEntry
+                .map((je) => getLocationFromJournalEntry(dayLocations, je))
+                .find(Boolean)?.id
+            }
           />,
         );
       } else if (journalEntry.__typename === "Sleep") {

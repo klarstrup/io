@@ -21,6 +21,7 @@ export function DiaryAgendaDayNow({
   cotemporalityOfSurroundingEvent,
   now,
   nextEntryDate,
+  surroundingLocationId,
   timeZone,
   className,
 }: {
@@ -28,10 +29,13 @@ export function DiaryAgendaDayNow({
   cotemporalityOfSurroundingEvent: ReturnType<typeof cotemporality> | null;
   now: Date;
   nextEntryDate: Date | null;
+  /** Where what's going on is, which is already said above it */
+  surroundingLocationId?: string;
   timeZone: string;
   className?: string;
 }) {
   const here = useLocationHere();
+  const isHereNamedAbove = here?.id === surroundingLocationId;
   const iconTxt = useMemo(
     () => <span className="text-[10px] font-bold text-[#EDAB00]">NOW</span>,
     [],
@@ -92,21 +96,28 @@ export function DiaryAgendaDayNow({
       {here ? (
         // Looks like a LocationChange. Beside the buttons if there's room, also
         // for the weather to come, otherwise below them. A long name is cut short
-        // instead of widening the whole day.
-        <span className="flex grow basis-36 items-center gap-1 self-center text-xs leading-none font-medium text-stone-600 contain-inline-size [font-variant:small-caps] *:[span]:shrink-0">
+        // instead of widening the whole day. Just the pin if it's named above.
+        <span
+          className={twMerge(
+            "flex items-center gap-1 self-center text-xs leading-none font-medium text-stone-600 [font-variant:small-caps] *:[span]:shrink-0",
+            !isHereNamedAbove && "grow basis-36 contain-inline-size",
+          )}
+        >
           <Link
             prefetch={false}
             href={`/diary/locations/${here.id}`}
             title={`You're at ${here.name}`}
             className="truncate py-0.5"
           >
-            📍 {here.name}
+            📍{isHereNamedAbove ? null : ` ${here.name}`}
           </Link>
-          <DiaryAgendaDayLocationChangeWeather
-            date={now}
-            geohash={encodeGeohash(here.latitude!, here.longitude!, 6)}
-            now={now}
-          />
+          {isHereNamedAbove ? null : (
+            <DiaryAgendaDayLocationChangeWeather
+              date={now}
+              geohash={encodeGeohash(here.latitude!, here.longitude!, 6)}
+              now={now}
+            />
+          )}
         </span>
       ) : null}
     </DiaryAgendaDayEntry>
