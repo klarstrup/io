@@ -12,6 +12,7 @@ import {
   endOfDayButItRespectsDayStartHour,
   startOfDayButItRespectsDayStartHour,
 } from "../../../../utils";
+import { DiaryAgendaDayCreateTodo } from "../../DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayGoalSet } from "../../DiaryAgendaDayGoalSet";
 import { DiaryAgendaDayGoalTodo } from "../../DiaryAgendaDayGoalTodo";
 import { DiaryAgendaDayTodo } from "../../DiaryAgendaDayTodo";
@@ -57,11 +58,13 @@ export function LocationTodos({ locationId }: { locationId: string }) {
         entry.dueOn <= dayRange.end,
     ),
   ];
-  if (!entries.length) return null;
 
   return (
     <NowContext value={now}>
-      <h2 className="mt-4 text-xl font-semibold">To do here</h2>
+      <div className="mt-4 flex items-center gap-2">
+        <h2 className="text-xl font-semibold">To do here</h2>
+        <DiaryAgendaDayCreateTodo locationId={locationId} />
+      </div>
       {entries.map((entry) =>
         entry.__typename === "Todo" ? (
           <DiaryAgendaDayTodo key={entry.id} todo={entry} timeZone={timeZone} />

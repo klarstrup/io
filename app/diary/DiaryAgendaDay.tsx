@@ -126,6 +126,7 @@ export const UserLocationsDocument = graphql(`
         knownAddresses
         latitude
         longitude
+        mostRecentVisit
         nightCount
         boulderCircuits {
           id

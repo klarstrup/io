@@ -18,6 +18,8 @@ import {
   UnsnoozeExerciseScheduleDocument,
 } from "../../graphql.generated/graphql";
 import { useCurrentTime, useClickOutside } from "../../hooks";
+import { useUserPosition } from "../../hooks/useUserPosition";
+import { sortNearbyFirst } from "../../models/nearby";
 import { addDurationToDate, isClimbingExercise } from "../../models/workout";
 import { exerciseIdToDataSourceMapping } from "../../sources/dataSource";
 import {
@@ -280,6 +282,7 @@ export function DiaryAgendaDayGoalSet({
   useClickOutside(ref, onClickOutside);
   const router = useRouter();
   const now = useCurrentTime();
+  const { position } = useUserPosition();
 
   const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument);
 
@@ -546,7 +549,7 @@ export function DiaryAgendaDayGoalSet({
                   ) ? null : (
                     <option value="">Anywhere</option>
                   )}
-                  {[...locations]
+                  {sortNearbyFirst(locations, position)
                     .sort((a, b) => locationRank(a.id) - locationRank(b.id))
                     .map(({ id, name }) => {
                       const marks = [

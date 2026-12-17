@@ -14,6 +14,7 @@ import {
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useEvent } from "../../hooks";
 import { ObjectId } from "../../vendor/objectid";
+import { TodoLocationHereButton } from "./TodoLocation";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -129,7 +130,14 @@ export function useCreateTodo() {
   });
 }
 
-export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
+export function DiaryAgendaDayCreateTodo({
+  date,
+  locationId,
+}: {
+  date?: Date;
+  /** Where it's done, instead of offering where the user is */
+  locationId?: string;
+}) {
   const [isActive, setIsActive] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -160,6 +168,8 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
             .join("\n"),
           due,
           completed: due && isPast(due) ? due : undefined,
+          locationId:
+            locationId ?? (formData.get("locationId") as string | null),
         };
         createTodo(data, (error) => {
           console.error("Failed to create todo:", error);
@@ -216,7 +226,8 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
         <span className="text-xs">➕</span> Todo
       </button>
       {isActive && (
-        <div className="absolute top-full right-0 left-0 z-10 flex flex-wrap items-center justify-center gap-1">
+        // In the middle of it, it'd go off the screen beside NOW
+        <div className="absolute top-full right-0 left-0 z-10 flex flex-wrap items-center justify-center gap-1 in-[.now-divider]:justify-start">
           <form
             ref={formRef}
             onSubmit={(e) => {
@@ -247,6 +258,7 @@ export function DiaryAgendaDayCreateTodo({ date }: { date?: Date }) {
                   }
                 }}
               />
+              {locationId ? null : <TodoLocationHereButton />}
               <button type="submit" className="hidden" />
             </div>
           </form>
