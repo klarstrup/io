@@ -37,14 +37,12 @@ export async function jsonStreamResponse(generator: () => AsyncGenerator) {
   const gen = generator();
   let r: IteratorResult<unknown, unknown>;
   try {
-    while ((r = await gen.next())) {
-      if (r.done) break;
-      if (r.value instanceof Response) return r.value;
-      break;
-    }
+    r = await gen.next();
   } catch (error) {
     return NextResponse.json(hError(error));
   }
+  // Like a 401, which is returned rather than yielded
+  if (r.value instanceof Response) return r.value;
 
   const responseStream = new TransformStream<Uint8Array, string>();
   const writer = responseStream.writable.getWriter();
