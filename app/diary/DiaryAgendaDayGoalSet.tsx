@@ -22,6 +22,7 @@ import {
 import { useCurrentTime, useClickOutside } from "../../hooks";
 import { useUserPosition } from "../../hooks/useUserPosition";
 import { sortNearbyFirst } from "../../models/nearby";
+import { formatFrequencyDays } from "../../models/todoSchedules";
 import { addDurationToDate, isClimbingExercise } from "../../models/workout";
 import { exerciseIdToDataSourceMapping } from "../../sources/dataSource";
 import {
@@ -197,11 +198,9 @@ function GoalSetProgram({ goalSet }: { goalSet: GQGoalSet }) {
     !frequency.hours &&
     !frequency.minutes &&
     !frequency.seconds;
-  // A whole number of times in a week or two reads better than a fraction of days
-  const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 0.01;
-  const timesAWeek = days ? Math.round(7 / days) : 0;
-  const how = !isOnlyDays
-    ? `Every ${formatDuration({
+  const frequencyText = isOnlyDays
+    ? formatFrequencyDays(days)
+    : `every ${formatDuration({
         years: frequency.years ?? undefined,
         months: frequency.months ?? undefined,
         weeks: frequency.weeks ?? undefined,
@@ -209,20 +208,8 @@ function GoalSetProgram({ goalSet }: { goalSet: GQGoalSet }) {
         hours: frequency.hours ?? undefined,
         minutes: frequency.minutes ?? undefined,
         seconds: frequency.seconds ?? undefined,
-      })}`
-    : days === 7
-      ? "Once a week"
-      : Number.isInteger(days)
-        ? days === 1
-          ? "Every day"
-          : `Every ${days} days`
-        : isWhole(7 / days)
-          ? timesAWeek === 2
-            ? "Twice a week"
-            : `${timesAWeek} times a week`
-          : isWhole(14 / days)
-            ? `${Math.round(14 / days)} times every 2 weeks`
-            : `Every ${+days.toFixed(1)} days`;
+      })}`;
+  const how = frequencyText[0]!.toUpperCase() + frequencyText.slice(1);
 
   const isClimbing = isClimbingExercise(goalSet.exerciseId);
   const goal = isClimbing

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  formatFrequencyDays,
   getAdherencePercent,
   getTodoMatchKey,
   getTodoScheduleSuggestions,
@@ -100,4 +101,30 @@ test("adherence is how often it's been done of how often it should be", () => {
       7,
     ),
   ).toBeCloseTo(93.33, 2);
+});
+
+describe("frequencies read", () => {
+  test.each([
+    [1, "every day"],
+    [4, "every 4 days"],
+    [7, "once a week"],
+    [3.5, "twice a week"],
+    [7 / 3, "3 times a week"],
+    [14 / 3, "3 times every 2 weeks"],
+    [4.667, "3 times every 2 weeks"],
+    [5.3, "every 5.3 days"],
+    [7 / 14, "14 times a week"],
+    [7 / 1.25, "every 5.6 days"],
+    [2, "every 2 days"],
+    [14, "every 2 weeks"],
+    [28, "every 4 weeks"],
+    [365 / 4, "4 times a year"],
+    [365 / 2, "twice a year"],
+    [365, "once a year"],
+    [700, "every 100 weeks"],
+    [701, "every 701 days"],
+    [800.5, "every 800.5 days"],
+  ])("%j days as %j", (days, text) => {
+    expect(formatFrequencyDays(days)).toBe(text);
+  });
 });

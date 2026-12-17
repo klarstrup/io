@@ -2,7 +2,10 @@ import { addHours, isFuture, isValid, subMonths, subQuarters } from "date-fns";
 import type { ComponentProps, ReactNode } from "react";
 import { components } from "react-select";
 import { useCurrentTime } from "../hooks";
-import { getAdherencePercent } from "../models/todoSchedules";
+import {
+  formatFrequencyDays,
+  getAdherencePercent,
+} from "../models/todoSchedules";
 import { dayStartHour, stringToDate } from "../utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
 
@@ -68,7 +71,7 @@ export function FrequencySelect({
       ) : null}
       {frequencies.map(([days, name]) => (
         <option key={days} value={days}>
-          {name}
+          {name} ({formatFrequencyDays(days)})
         </option>
       ))}
     </select>
@@ -226,7 +229,7 @@ export function ScheduleCells({
         monthly={getAdherence(stats?.monthlyCount, subMonths(now, 1))}
         quarterly={getAdherence(stats?.quarterlyCount, subQuarters(now, 1))}
       >
-        every {days ? `${days.toLocaleString("en-DK")} days` : "N/A"}
+        {days ? formatFrequencyDays(days) : "every N/A"}
       </GoalAdherenceCell>
     </>
   );

@@ -1,5 +1,4 @@
 import { startOfYear, subMonths, subYears } from "date-fns";
-import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
@@ -7,7 +6,11 @@ import { ModalNote } from "../../../../components/Modal";
 import { SignIn } from "../../../../components/SignIn";
 import UserStuffWorkoutSchedulesForm from "../../../../components/UserStuffWorkoutScheduleForm";
 import type { GQWorkout } from "../../../../graphql.generated/graphql";
-import { ExerciseHistoryTimeframe, PRType } from "../../../../lib";
+import {
+  ExerciseHistoryTimeframe,
+  PRType,
+  timeframeNames,
+} from "../../../../lib";
 import { exercisesById } from "../../../../models/exercises";
 import { exerciseInstructions } from "../../../../models/exercises.instructions";
 import { Locations } from "../../../../models/location.server";
@@ -21,16 +24,8 @@ import {
 import { linkClassName } from "../../EventDescription";
 import WorkoutEntry from "../../WorkoutEntry";
 import BoulderingGraph from "./BoulderingGraph";
+import { DiaryExerciseFilters } from "./DiaryExerciseFilters";
 import DiaryExerciseGraph from "./DiaryExerciseGraph";
-
-const timeframeNames: Record<ExerciseHistoryTimeframe, string> = {
-  [ExerciseHistoryTimeframe.AllTime]: "All time",
-  [ExerciseHistoryTimeframe.ThisYear]: "This year",
-  [ExerciseHistoryTimeframe.PastYear]: "Past year",
-  [ExerciseHistoryTimeframe.Past6Months]: "Past 6 months",
-  [ExerciseHistoryTimeframe.Past3Months]: "Past 3 months",
-  [ExerciseHistoryTimeframe.PastMonth]: "Past month",
-};
 
 export default async function DiaryExercise({
   exerciseId,
@@ -67,50 +62,13 @@ export default async function DiaryExercise({
           />
         </Suspense>
       ) : null}
-      <div className="mt-4 flex items-center gap-2">
-        <h2 className="text-xl font-semibold">Workouts</h2>
-        <Form
-          action={`/diary/exercises/${exerciseId}`}
-          replace
-          className="flex flex-wrap gap-2"
-        >
-          <select
-            className="rounded-md bg-gray-100 p-1"
-            name="prType"
-            defaultValue={prType || ""}
-          >
-            <option value="">All workouts</option>
-            <option value={PRType.AllTime}>All Time PR workouts</option>
-            <option value={PRType.OneYear}>Year PR workouts</option>
-            <option value={PRType.ThreeMonths}>3 Month PR workouts</option>
-          </select>
-          <select
-            // For it to follow the link to all of them
-            key={timeframe}
-            className="rounded-md bg-gray-100 p-1"
-            name="timeframe"
-            defaultValue={timeframe}
-          >
-            {Object.entries(timeframeNames).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <label>
-            <input
-              type="checkbox"
-              name="mergeWorkouts"
-              value="true"
-              defaultChecked={mergeWorkouts}
-            />{" "}
-            Merge workouts
-          </label>
-          <button type="submit" className="rounded-md bg-gray-100 px-2">
-            Filter
-          </button>
-        </Form>
-      </div>
+      <h2 className="mt-4 text-xl font-semibold">Workouts</h2>
+      <DiaryExerciseFilters
+        exerciseId={exerciseId}
+        prType={prType}
+        timeframe={timeframe}
+        mergeWorkouts={mergeWorkouts}
+      />
       {user ? (
         <Suspense>
           <DiaryExerciseList

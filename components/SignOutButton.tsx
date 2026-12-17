@@ -3,6 +3,7 @@
 import { useApolloClient } from "@apollo/client/react";
 import { useMutation } from "@tanstack/react-query";
 import { authClient } from "../lib/auth-client";
+import { Button } from "./FormButtons";
 
 export function SignOutButton() {
   const client = useApolloClient();
@@ -18,14 +19,9 @@ export function SignOutButton() {
 
   return (
     <>
-      <button
-        type="button"
-        disabled={isPending}
-        className="cursor-pointer disabled:opacity-50"
-        onClick={() => mutate()}
-      >
+      <Button disabled={isPending} onClick={() => mutate()} className="my-1.5">
         Sign out
-      </button>
+      </Button>
       {isError ? (
         <span role="alert" className="block text-xs text-red-600">
           Couldn’t sign out, try again

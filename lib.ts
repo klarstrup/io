@@ -228,6 +228,15 @@ export enum ExerciseHistoryTimeframe {
   Past3Months = "past-3-months",
   PastMonth = "past-month",
 }
+
+export const timeframeNames: Record<ExerciseHistoryTimeframe, string> = {
+  [ExerciseHistoryTimeframe.AllTime]: "All time",
+  [ExerciseHistoryTimeframe.ThisYear]: "This year",
+  [ExerciseHistoryTimeframe.PastYear]: "Past year",
+  [ExerciseHistoryTimeframe.Past6Months]: "Past 6 months",
+  [ExerciseHistoryTimeframe.Past3Months]: "Past 3 months",
+  [ExerciseHistoryTimeframe.PastMonth]: "Past month",
+};
 export const isExerciseHistoryTimeframe = (
   value: unknown,
 ): value is ExerciseHistoryTimeframe =>

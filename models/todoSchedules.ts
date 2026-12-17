@@ -29,6 +29,29 @@ export const getTodoMatchKey = (name: string) => {
   );
 };
 
+/** Like "twice a week", as a whole number of times in a week, two weeks or a year reads better than a fraction of days */
+export const formatFrequencyDays = (days: number) => {
+  const isWhole = (n: number) => Math.abs(n - Math.round(n)) < 0.01;
+  const times = (n: number, per: string) =>
+    n === 1
+      ? `once a ${per}`
+      : n === 2
+        ? `twice a ${per}`
+        : `${n} times a ${per}`;
+  if (days === 1) return "every day";
+  if (days <= 7 && isWhole(7 / days))
+    return times(Math.round(7 / days), "week");
+  if (days % 7 === 0) return `every ${days / 7} weeks`;
+  if (days > 28 && isWhole(365 / days)) {
+    return times(Math.round(365 / days), "year");
+  }
+  if (Number.isInteger(days)) return `every ${days} days`;
+  if (days < 14 && isWhole(14 / days)) {
+    return `${Math.round(14 / days)} times every 2 weeks`;
+  }
+  return `every ${+days.toFixed(1)} days`;
+};
+
 export interface TodoScheduleSuggestion {
   /** Its most common spelling */
   name: string;
