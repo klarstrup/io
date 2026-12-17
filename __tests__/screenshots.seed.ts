@@ -51,15 +51,24 @@ const circuits = (
 }));
 const locations = (
   [
-    ["Boulder Barn", "Boulder Barn, Climbing Street 1", circuits],
-    ["Beta Cave", "Beta Cave, Crux Lane 7", circuits],
-    ["Iron Temple", "Iron Temple, Barbell Road 45", undefined],
+    [
+      "Boulder Barn",
+      ["Boulder Barn, Climbing Street 1", "Climbing Street 1, Sampleville"],
+      [12.625, 55.66],
+      circuits,
+    ],
+    ["Beta Cave", ["Beta Cave, Crux Lane 7"], [12.51, 55.7], circuits],
+    ["Iron Temple", ["Iron Temple, Barbell Road 45"], [12.54, 55.69]],
+    ["Example HQ", ["Example HQ, Office Square 2"], [12.59, 55.69]],
+    ["Old Quarry 🧗", [], [12.35, 55.72]],
+    ["The Basement", ["The Basement"]],
   ] as const
-).map(([name, address, boulderCircuits]) => ({
+).map(([name, knownAddresses, coordinates, boulderCircuits]) => ({
   _id: new ObjectId(),
   userId: _io_userId,
   name,
-  knownAddresses: [address],
+  knownAddresses,
+  point: coordinates && { type: "Point", coordinates },
   boulderCircuits,
   ...stamps(at(-90, 12)),
 }));

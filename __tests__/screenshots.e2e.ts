@@ -91,6 +91,7 @@ const screenshots: Screenshot[] = [
   ["sources", "/user/sources", phone],
   ["source-token", "/user/sources", phone, edit("Kilter Board")],
   ["source-geohash", "/user/sources", phone, edit("Home")],
+  ["locations", "/user/locations", phone],
 ];
 
 const entryPath = (type: string, id: string | number) =>
