@@ -26,11 +26,6 @@ export const notifyUserDataChanged = (userId: string, source: string) =>
 
 // TODO: Allow this to run in parallel for certain data sources, for example iCal feeds, wh
 /**
- * Scrapes the user's data sources of a type, or the one the scrape request's
- * `userDataSourceId` names, and logs each scrape in Scrapes. `force=true` marks
- * a scrape someone asked for in the app, rather than a scheduled one.
- */
-/**
  * The error with its causes, as fetch throws a bare "fetch failed" with the
  * actual reason, such as a timeout or a DNS failure, in its cause
  */
@@ -39,6 +34,13 @@ const errorMessage = (e: unknown): string =>
     ? `${String(e)} (cause: ${errorMessage(e.cause)})`
     : String(e);
 
+/**
+ * Scrapes the user's data sources of a type, or the one the scrape request's
+ * `userDataSourceId` names, and logs each scrape in Scrapes. `force=true` marks
+ * a scrape someone asked for in the app, rather than a scheduled one. Opening a
+ * scrape route by hand, without either, scrapes all of the type, and shows
+ * which of them failed.
+ */
 export async function* wrapSources<S extends DataSource, T>(
   user: IUser,
   source: S,
@@ -183,7 +185,9 @@ export async function* wrapSources<S extends DataSource, T>(
           },
         },
       );
-      throw e;
+      // Rather than throwing, for the others to have their turn
+      console.error(`Failed to scrape ${dataSource.name}:`, e);
+      yield { source: dataSource.name, error: errorMessage(e) };
     } finally {
       if (updatedDatabase !== false) {
         const materializer =
