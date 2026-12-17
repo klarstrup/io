@@ -287,7 +287,11 @@ export default function DashBar() {
       ) : null}
       {data?.user?.sleepDebtFractionTimeSeries ? (
         <a
-          href="https://healthmate.withings.com/9537172/sleep"
+          href={
+            userWithingsId
+              ? `https://healthmate.withings.com/${userWithingsId}/sleep`
+              : undefined
+          }
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center"
