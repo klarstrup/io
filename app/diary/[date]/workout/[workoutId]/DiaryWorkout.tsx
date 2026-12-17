@@ -4,6 +4,7 @@ import { useQuery } from "@apollo/client/react";
 import gql from "graphql-tag";
 import { use } from "react";
 import { CouldntLoad } from "../../../../../components/CouldntLoad";
+import { ModalNote } from "../../../../../components/Modal";
 import { GetWorkoutDocument } from "../../../../../graphql.generated/graphql";
 import { WorkoutForm } from "../../../WorkoutForm";
 import { useWorkoutFormProps } from "../useWorkoutFormProps";
@@ -110,7 +111,7 @@ export default function DiaryWorkout({
           onRetry={() => Promise.all([refetch(), refetchWorkout()])}
         />
       ) : (
-        "This isn’t in your diary anymore"
+        <ModalNote>This isn’t in your diary anymore</ModalNote>
       )}
     </WorkoutModal>
   );

@@ -1,4 +1,5 @@
 import type { Route } from "next";
+import { twMerge } from "tailwind-merge";
 import { BackButton } from "./BackButton";
 import { buttonClassName } from "./FormButtons";
 
@@ -12,6 +13,43 @@ export const closeButtonProps = {
     </>
   ),
 } as const;
+
+/**
+ * As big as it gets from the start, for what's loading to not move it around,
+ * unless it turns out to be just a ModalNote
+ */
+export function ModalSheet({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={twMerge(
+        "group/sheet h-screen w-full max-w-3xl overflow-auto overscroll-contain rounded-xl bg-white p-2 shadow-xl shadow-black/50 has-data-modal-note:h-auto has-data-modal-note:min-w-[min(20rem,90vw)] has-data-modal-note:p-5",
+        className,
+      )}
+    >
+      {children}
+      {/* What makes it wide */}
+      <div
+        aria-hidden
+        className="opacity-0 select-none group-has-data-modal-note/sheet:hidden"
+      >
+        {"x ".repeat(80)}
+      </div>
+    </div>
+  );
+}
+
+/** Why there's nothing in a ModalSheet */
+export const ModalNote = ({ children }: { children: React.ReactNode }) => (
+  <p data-modal-note className="font-medium">
+    {children}
+  </p>
+);
 
 export function Modal<R extends string>({
   className,

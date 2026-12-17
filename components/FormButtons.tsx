@@ -51,7 +51,7 @@ export function DeleteButton({
  * it there is positioned.
  */
 export const belowPopupClassName =
-  "absolute inset-x-0 top-full mt-1.5 gap-x-1 text-white";
+  "absolute inset-x-0 top-full mt-1.5 gap-x-1 text-white [&>[title=Delete]]:brightness-200";
 
 /** The row at the bottom of a form: what saves it, Cancel and Delete */
 export function FormButtons({

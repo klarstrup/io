@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
+import { ModalNote } from "../../../../components/Modal";
 import { SignIn } from "../../../../components/SignIn";
 import UserStuffWorkoutSchedulesForm from "../../../../components/UserStuffWorkoutScheduleForm";
 import type { GQWorkout } from "../../../../graphql.generated/graphql";
@@ -48,7 +49,7 @@ export default async function DiaryExercise({
   const user = await authUser();
   const exercise = exercisesById.get(exerciseId);
 
-  if (!exercise) return <p>There’s no such exercise</p>;
+  if (!exercise) return <ModalNote>There’s no such exercise</ModalNote>;
 
   return (
     <>

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Modal } from "../../../../components/Modal";
+import { Modal, ModalSheet } from "../../../../components/Modal";
 import { isExerciseHistoryTimeframe, isPRType } from "../../../../lib";
 import DiaryExercise from "./DiaryExercise";
 
@@ -8,16 +8,11 @@ type Props = PageProps<"/diary/exercises/[exerciseId]">;
 export default function DiaryExerciseModal(props: Props) {
   return (
     <Modal>
-      <div className="h-screen w-full max-w-3xl overflow-auto overscroll-contain rounded-xl bg-white p-2 shadow-xl shadow-black/50">
+      <ModalSheet>
         <Suspense fallback="Loading...">
           <DiaryExerciseFromParams {...props} />
         </Suspense>
-        <span className="opacity-0">
-          x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x
-          x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x
-          x x
-        </span>
-      </div>
+      </ModalSheet>
     </Modal>
   );
 }

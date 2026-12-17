@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
+import { ModalNote } from "../../../../components/Modal";
 import { SignIn } from "../../../../components/SignIn";
 import UserStuffLocations from "../../../../components/UserStuffLocations";
 import type { GQWorkout } from "../../../../graphql.generated/graphql";
@@ -25,7 +26,7 @@ export default async function DiaryExercise({
       })
     : null;
 
-  if (!location) return <p>You don’t have this location</p>;
+  if (!location) return <ModalNote>You don’t have this location</ModalNote>;
 
   const allWorkoutsOfLocation = await MaterializedWorkoutsView.find(
     { userId: user.id, locationId, deletedAt: { $exists: false } },

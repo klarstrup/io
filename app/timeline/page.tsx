@@ -397,10 +397,10 @@ export default function TimelinePage({
             "0 0 48px rgba(0, 0, 0, 0.5), 0 0 24px #edab00, 0 0 24px #edab00, 0 0 6px rgba(0, 0, 0, 1), 0 0 1px rgba(0, 0, 0, 1)",
         }}
       >
-        <button onClick={scrollToNow}>Scroll to Now</button>
-        <button onClick={() => window.scrollTo(0, 0)}>Scroll to Top</button>
+        <button onClick={scrollToNow}>Now</button>
+        <button onClick={() => window.scrollTo(0, 0)}>Top</button>
         <button onClick={() => window.scrollTo(0, document.body.scrollHeight)}>
-          Scroll to Bottom
+          Bottom
         </button>
         <select
           onChange={(e) =>

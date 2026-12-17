@@ -627,5 +627,5 @@ export default function JournalEntryModal({
     );
   }
 
-  return "Unknown Entry Type";
+  return <div>There’s nothing like this in your diary</div>;
 }
