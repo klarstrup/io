@@ -26,6 +26,8 @@ gql`
         name
         userId
         knownAddresses
+        latitude
+        longitude
         visitCount
         mostRecentVisit
         boulderCircuits {

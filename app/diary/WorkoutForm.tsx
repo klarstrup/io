@@ -38,6 +38,10 @@ import {
 } from "../../graphql.generated/graphql";
 import { useEvent, useNow } from "../../hooks";
 import { useDismiss } from "../../hooks/useDismiss";
+import {
+  requestUserPosition,
+  useUserPosition,
+} from "../../hooks/useUserPosition";
 import { exercises, exercisesById } from "../../models/exercises";
 import {
   AssistType,
@@ -47,6 +51,7 @@ import {
   type ExerciseData,
 } from "../../models/exercises.types";
 import type { LocationData } from "../../models/location";
+import { findLocationHere, sortNearbyFirst } from "../../models/nearby";
 import {
   addDurationToDate,
   getCircuitByLocationAndSetColor,
@@ -408,6 +413,39 @@ export function WorkoutForm<R extends string>({
   });
   useEffect(() => startNewWorkoutNow(), [startNewWorkoutNow]);
 
+  // A new workout starts at the gym the user's at, if there's one, until it's
+  // picked or cleared, or there are exercises that were done there
+  const isNewToday =
+    !workout &&
+    !defaultLocationId &&
+    isSameDayButItRespectsDayStartHour(tzDate, now);
+  const { position } = useUserPosition();
+  const locationHereId = findLocationHere(
+    // Not home, where those done elsewhere are written down
+    locations?.filter(
+      ({ name, visitCount }) => visitCount && name.toLowerCase() !== "home",
+    ) ?? [],
+    position,
+  )?.id;
+  const filledInLocationIdRef = useRef<string>(undefined);
+  const fillInLocation = useEvent(() => {
+    const filledInLocationId = filledInLocationIdRef.current;
+    if (
+      !isNewToday ||
+      locationHereId === filledInLocationId ||
+      (getValues("locationId") ?? undefined) !== filledInLocationId ||
+      (filledInLocationId && getValues("exercises")?.length)
+    ) {
+      return;
+    }
+    filledInLocationIdRef.current = locationHereId;
+    setValue("locationId", locationHereId ?? null, { shouldDirty: true });
+  });
+  useEffect(() => fillInLocation(), [fillInLocation, locationHereId]);
+  useEffect(() => {
+    if (isNewToday) requestUserPosition();
+  }, [isNewToday]);
+
   const { fields, append, update, remove } = useFieldArray({
     control,
     name: "exercises",
@@ -616,6 +654,7 @@ export function WorkoutForm<R extends string>({
             }
 
             reset();
+            filledInLocationIdRef.current = undefined;
             return;
           }
         })}
@@ -684,20 +723,21 @@ export function WorkoutForm<R extends string>({
                 }}
                 options={
                   locations &&
-                  [...locations]
-                    ?.sort((a, b) =>
+                  sortNearbyFirst(
+                    [...locations].sort((a, b) =>
                       compareDesc(
                         a.mostRecentVisit ?? 0,
                         b.mostRecentVisit ?? 0,
                       ),
-                    )
-                    .map(({ id, name, visitCount }) => ({
-                      label:
-                        visitCount === undefined
-                          ? name
-                          : `${name} (${visitCount || 0})`,
-                      value: id,
-                    }))
+                    ),
+                    position,
+                  ).map(({ id, name, visitCount }) => ({
+                    label:
+                      visitCount === undefined
+                        ? name
+                        : `${name} (${visitCount || 0})`,
+                    value: id,
+                  }))
                 }
                 {...field}
                 value={
