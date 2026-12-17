@@ -1,5 +1,6 @@
 import { startOfYear, subMonths, subYears } from "date-fns";
 import Form from "next/form";
+import Link from "next/link";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
 import UserStuffWorkoutSchedulesForm from "../../../../components/UserStuffWorkoutScheduleForm";
@@ -15,9 +16,19 @@ import {
   MaterializedWorkoutsView,
   mergeWorkoutsOfExercise,
 } from "../../../../models/workout.server";
+import { linkClassName } from "../../EventDescription";
 import WorkoutEntry from "../../WorkoutEntry";
 import BoulderingGraph from "./BoulderingGraph";
 import DiaryExerciseGraph from "./DiaryExerciseGraph";
+
+const timeframeNames: Record<ExerciseHistoryTimeframe, string> = {
+  [ExerciseHistoryTimeframe.AllTime]: "All time",
+  [ExerciseHistoryTimeframe.ThisYear]: "This year",
+  [ExerciseHistoryTimeframe.PastYear]: "Past year",
+  [ExerciseHistoryTimeframe.Past6Months]: "Past 6 months",
+  [ExerciseHistoryTimeframe.Past3Months]: "Past 3 months",
+  [ExerciseHistoryTimeframe.PastMonth]: "Past month",
+};
 
 export default async function DiaryExercise({
   exerciseId,
@@ -70,16 +81,17 @@ export default async function DiaryExercise({
             <option value={PRType.ThreeMonths}>3 Month PR workouts</option>
           </select>
           <select
+            // For it to follow the link to all of them
+            key={timeframe}
             className="rounded-md bg-gray-100 p-1"
             name="timeframe"
-            defaultValue={timeframe || ""}
+            defaultValue={timeframe}
           >
-            <option value="all-time">All time</option>
-            <option value="this-year">This year</option>
-            <option value="past-year">Past year</option>
-            <option value="past-6-months">Past 6 months</option>
-            <option value="past-3-months">Past 3 months</option>
-            <option value="past-month">Past month</option>
+            {Object.entries(timeframeNames).map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
           </select>
           <label>
             <input
@@ -189,7 +201,7 @@ async function DiaryExerciseList({
   }
 
   const unmergedWorkoutsOfExercise = allWorkoutsOfExercise;
-  if (userId && mergeWorkouts) {
+  if (userId && mergeWorkouts && allWorkoutsOfExercise.length) {
     const mergedWorkout = mergeWorkoutsOfExercise(
       allWorkoutsOfExercise,
       userId,
@@ -214,6 +226,19 @@ async function DiaryExerciseList({
 
     return PRs.some((sets) => sets.some((set) => set[prType]));
   });
+
+  // Otherwise it looks like the exercise has never been done
+  const hasWorkoutsOutsideTimeframe =
+    workedOutAtFilter &&
+    !filteredWorkoutsOfExercise.length &&
+    (await MaterializedWorkoutsView.findOne(
+      {
+        userId,
+        "exercises.exerciseId": exerciseId,
+        deletedAt: { $exists: false },
+      },
+      { projection: { _id: 1 } },
+    ));
 
   return (
     <>
@@ -248,7 +273,36 @@ async function DiaryExerciseList({
             </li>
           ))
         ) : (
-          <li>No workouts yet</li>
+          <li>
+            {hasWorkoutsOutsideTimeframe ? (
+              <>
+                No {prType ? "PRs" : "workouts"}{" "}
+                {timeframe === ExerciseHistoryTimeframe.ThisYear
+                  ? ""
+                  : "in the "}
+                {timeframeNames[timeframe!].toLowerCase()}.{" "}
+                <Link
+                  prefetch={false}
+                  replace
+                  href={{
+                    pathname: `/diary/exercises/${exerciseId}`,
+                    query: {
+                      timeframe: ExerciseHistoryTimeframe.AllTime,
+                      ...(prType && { prType }),
+                      ...(mergeWorkouts && { mergeWorkouts }),
+                    },
+                  }}
+                  className={linkClassName}
+                >
+                  See all time
+                </Link>
+              </>
+            ) : prType ? (
+              "No PRs yet"
+            ) : (
+              "No workouts yet"
+            )}
+          </li>
         )}
       </ul>
     </>
