@@ -936,7 +936,11 @@ export function DiaryAgendaDay({
   }, [router]);
 
   const client = useApolloClient();
-  const { data: sessionData, isPending: sessionPending } = useSession();
+  const {
+    data: sessionData,
+    isPending: sessionPending,
+    error: sessionError,
+  } = useSession();
   const sessionDataLoading = sessionPending;
   const sessionUser = sessionData?.user;
 
@@ -1614,7 +1618,8 @@ export function DiaryAgendaDay({
           while this is drawn once. Side by side the days run along the top.
           It goes just above the backdrop, which comes later in the page. */}
       <div className="pointer-events-none fixed inset-0 -z-9 bg-black/3 lg:bg-transparent lg:bg-linear-to-b lg:from-black/6 lg:via-black/4.5 lg:via-55% lg:to-transparent lg:to-85%" />
-      {!sessionUser && !sessionDataLoading ? (
+      {/* Not when that can't be told, as it's only checked again an hour later */}
+      {!sessionUser && !sessionDataLoading && !sessionError ? (
         <div
           className={
             "fixed inset-0 z-10 flex items-center justify-center p-4 backdrop-blur-sm"
@@ -1667,7 +1672,7 @@ export function DiaryAgendaDay({
           </FieldSetY>
         </div>
       ) : null}
-      {sessionUser && error && !data && !loading ? (
+      {(sessionUser || sessionError) && error && !data && !loading ? (
         // Until it's tried again or refreshed, as it is regularly
         <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
           <div className="pointer-events-auto rounded-xl bg-white p-4 shadow-lg shadow-black/50">

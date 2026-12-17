@@ -73,7 +73,11 @@ export default function TimelinePage({
 }) {
   const pollInterval = useVisibilityAwarePollInterval(300000);
 
-  const { data: sessionData, isPending: sessionPending } = useSession();
+  const {
+    data: sessionData,
+    isPending: sessionPending,
+    error: sessionError,
+  } = useSession();
   const sessionDataLoading = sessionPending;
   const sessionUser = sessionData?.user;
 
@@ -411,7 +415,8 @@ export default function TimelinePage({
           ))}
         </select>
       </div>
-      {!sessionUser && !sessionDataLoading ? (
+      {/* Not when that can't be told, as it's only checked again an hour later */}
+      {!sessionUser && !sessionDataLoading && !sessionError ? (
         <div
           className={
             "fixed inset-0 z-10 flex items-center justify-center p-4 backdrop-blur-sm"
@@ -464,7 +469,7 @@ export default function TimelinePage({
           </FieldSetY>
         </div>
       ) : null}
-      {sessionUser && error && !data && !loading ? (
+      {(sessionUser || sessionError) && error && !data && !loading ? (
         // Until it's tried again or refreshed, as it is regularly
         <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
           <div className="pointer-events-auto rounded-xl bg-white p-4 shadow-lg shadow-black/50">

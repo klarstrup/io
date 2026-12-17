@@ -159,7 +159,7 @@ function UserStuffLocationForm({
             </>
           )
         }
-        className="flex flex-col items-stretch gap-1"
+        className="flex min-w-0 flex-col items-stretch gap-1"
       >
         <label>
           Favorite: <input type="checkbox" {...register("isFavorite")} />
@@ -261,7 +261,7 @@ function UserStuffLocationForm({
         </label>
         <FieldSetX
           legend="Bouldering Circuits"
-          className="flex flex-col items-stretch gap-1"
+          className="flex min-w-0 flex-col items-stretch gap-1 overflow-x-auto"
         >
           <table className="border-separate border-spacing-1">
             <thead>

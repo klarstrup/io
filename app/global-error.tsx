@@ -35,7 +35,9 @@ export default function GlobalError({ error }: { error: unknown }) {
         }}
       >
         <p>💥 This page crashed, it’ll reload in a moment.</p>
-        <pre style={{ whiteSpace: "pre-wrap" }}>{String(error)}</pre>
+        <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {String(error)}
+        </pre>
       </body>
     </html>
   );

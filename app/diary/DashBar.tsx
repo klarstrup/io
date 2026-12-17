@@ -188,7 +188,11 @@ function BarIcon({ children }: { children: React.ReactNode }) {
 export default function DashBar() {
   const isSSR = useIsSSR();
   const { position } = useUserPosition();
-  const { data: sessionData, isPending: sessionPending } = useSession();
+  const {
+    data: sessionData,
+    isPending: sessionPending,
+    error: sessionError,
+  } = useSession();
   const { data } = useQuery(GetLatestWeightEntryDocument, {
     errorPolicy: "all",
   });
@@ -218,7 +222,7 @@ export default function DashBar() {
   // Which sunrise and sunset are next changes with the time
   const now = useNow(60 * 1000, timeZone);
 
-  const unauthenticated = !sessionData && !sessionPending;
+  const unauthenticated = !sessionData && !sessionPending && !sessionError;
 
   if (unauthenticated) {
     return <div className="min-h-12.5 min-w-xs" />;
