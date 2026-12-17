@@ -6,6 +6,7 @@ import DashBar from "../app/diary/DashBar";
 import { REFRESH_DIARY_EVENT } from "../app/diary/diaryUtils";
 import { UserLayoutLinks } from "../app/user/UserLayoutLinks";
 import { BrokenSourcesBadge } from "./BrokenSourcesBadge";
+import { CouldntSave } from "./CouldntSave";
 import { GraphQLListener } from "./GraphQLListener";
 import UserStuffLink from "./UserStuffLink";
 
@@ -91,11 +92,10 @@ export default function UserStuff() {
           <DashBar />
         </Suspense>
       </div>
-      {isSettingsBarOpen && (
-        <div className="absolute left-1/2 z-100 w-[95%] -translate-x-1/2 transform pointer-coarse:bottom-full pointer-fine:top-full">
-          <UserLayoutLinks className="m-0" />
-        </div>
-      )}
+      <div className="absolute left-1/2 z-100 w-[95%] -translate-x-1/2 transform pointer-coarse:bottom-full pointer-fine:top-full">
+        {isSettingsBarOpen && <UserLayoutLinks className="m-0" />}
+        <CouldntSave />
+      </div>
     </div>
   );
 }

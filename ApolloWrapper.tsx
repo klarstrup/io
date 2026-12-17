@@ -11,6 +11,7 @@ import { SchemaLink } from "@apollo/client/link/schema";
 import { type PropsWithChildren } from "react";
 import { createNetworkStatusNotifier } from "react-apollo-network-status";
 import ApolloFucker from "./ApolloFucker";
+import { hideCouldntSaveLink } from "./components/CouldntSave";
 import { UserJournalEntriesDocument } from "./graphql.generated/graphql";
 import {
   defaultOptions,
@@ -73,6 +74,7 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
                 .schema,
             })
           : ApolloLink.from([
+              hideCouldntSaveLink,
               createInOrderLink(),
               link,
               ApolloLink.split(

@@ -22,6 +22,7 @@ import {
 import { addMinutes, isDate, isFuture, isPast, max, min } from "date-fns";
 import gql from "graphql-tag";
 import { type ReactNode, useId } from "react";
+import { showCouldntSave } from "../../components/CouldntSave";
 import { graphql } from "../../graphql.generated/gql";
 import {
   type GQGoalTodo,
@@ -136,12 +137,19 @@ const customCollisionDetectionAlgorithm: CollisionDetection = ({
 
 export function TodoDragDropContainer(props: { children: ReactNode }) {
   const client = useApolloClient();
-  const [updateTodo] = useMutation(UpdateTodoDocument);
-  const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument);
+  const [updateTodo] = useMutation(UpdateTodoDocument, {
+    onError: showCouldntSave,
+  });
+  const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument, {
+    onError: showCouldntSave,
+  });
   const [completeGoalTodo] = useCompleteGoalTodo();
-  const [snoozeTodoSchedule] = useMutation(SnoozeTodoScheduleDocument);
+  const [snoozeTodoSchedule] = useMutation(SnoozeTodoScheduleDocument, {
+    onError: showCouldntSave,
+  });
   const [updateWorkoutWorkedOutAt] = useMutation(
     UpdateWorkoutWorkedOutAtDocument,
+    { onError: showCouldntSave },
   );
 
   const handleDragEnd = useEvent((event: DragEndEvent) => {

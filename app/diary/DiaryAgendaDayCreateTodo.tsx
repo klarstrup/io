@@ -4,6 +4,7 @@ import { useMutation } from "@apollo/client/react";
 import { addSeconds, isPast, max } from "date-fns";
 import gql from "graphql-tag";
 import { useRef, useState } from "react";
+import { showCouldntSave } from "../../components/CouldntSave";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import { graphql } from "../../graphql.generated/gql";
 import {
@@ -106,7 +107,7 @@ export function useCreateTodo() {
     },
   });
 
-  return useEvent((data: GQTodoInput, onError?: (error: Error) => void) => {
+  return useEvent((data: GQTodoInput, onError?: () => void) => {
     const id = new ObjectId().toString();
     void createTodo({
       variables: { input: { id, data } },
@@ -125,7 +126,10 @@ export function useCreateTodo() {
           },
         },
       },
-      onError,
+      onError: (error) => {
+        showCouldntSave(error);
+        onError?.();
+      },
     });
   });
 }
@@ -171,8 +175,7 @@ export function DiaryAgendaDayCreateTodo({
           locationId:
             locationId ?? (formData.get("locationId") as string | null),
         };
-        createTodo(data, (error) => {
-          console.error("Failed to create todo:", error);
+        createTodo(data, () => {
           // Along with what's been typed since
           const typed =
             formRef.current && new FormData(formRef.current).get("summary");

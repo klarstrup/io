@@ -5,6 +5,7 @@ import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import { max, subSeconds } from "date-fns";
 import gql from "graphql-tag";
 import { useCallback, useRef, useState } from "react";
+import { showCouldntSave } from "../../components/CouldntSave";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
   DeleteTodoMutation,
@@ -82,6 +83,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         if (updatedTodo) addTodoToCache(cache, updatedTodo);
         else removeTodoFromCache(cache, todo.id);
       },
+      onError: showCouldntSave,
     },
   );
   const [deleteTodo] = useMutation(
@@ -90,6 +92,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         deleteTodo(id: $id)
       }
     ` as unknown as TypedDocumentNode<DeleteTodoMutation>,
+    { onError: showCouldntSave },
   );
   const createTodo = useCreateTodo();
 
@@ -135,7 +138,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         },
       },
       onError: (error) => {
-        console.error("Failed to update todo:", error);
+        showCouldntSave(error);
         if (summary) setUnsavedSummary(summary);
       },
     });
@@ -156,7 +159,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
           },
         },
         onError: (error) => {
-          console.error("Failed to update todo summary:", error);
+          showCouldntSave(error);
           setUnsavedSummary(summary);
         },
       });

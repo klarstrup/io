@@ -10,6 +10,7 @@ import {
   SetTodoScheduleLocationDocument,
   SnoozeTodoScheduleDocument,
 } from "../../graphql.generated/graphql";
+import { showCouldntSave } from "../../components/CouldntSave";
 import { useClickOutside, useCurrentTime, useEvent } from "../../hooks";
 import { ObjectId } from "../../vendor/objectid";
 import { addTodoToCache } from "./DiaryAgendaDayCreateTodo";
@@ -110,6 +111,7 @@ export function useCompleteGoalTodo() {
         const todo = data?.completeTodoSchedule?.todo;
         if (todo) addTodoToCache(cache, todo);
       },
+      onError: showCouldntSave,
     },
   );
 
@@ -166,9 +168,12 @@ export function DiaryAgendaDayGoalTodo({
   const now = useCurrentTime();
 
   const [completeGoalTodo, isCompleting] = useCompleteGoalTodo();
-  const [snoozeTodoSchedule] = useMutation(SnoozeTodoScheduleDocument);
+  const [snoozeTodoSchedule] = useMutation(SnoozeTodoScheduleDocument, {
+    onError: showCouldntSave,
+  });
   const [setTodoScheduleLocation] = useMutation(
     SetTodoScheduleLocationDocument,
+    { onError: showCouldntSave },
   );
 
   const complete = () => completeGoalTodo(goalTodo, subSeconds(new Date(), 1));

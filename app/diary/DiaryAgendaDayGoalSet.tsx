@@ -6,6 +6,7 @@ import { gql } from "graphql-tag";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
+import { showCouldntSave } from "../../components/CouldntSave";
 import { ExerciseName } from "../../components/ExerciseName";
 import SourceWidget from "../../components/SourceWidget";
 import {
@@ -284,13 +285,17 @@ export function DiaryAgendaDayGoalSet({
   const now = useCurrentTime();
   const { position } = useUserPosition();
 
-  const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument);
+  const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument, {
+    onError: showCouldntSave,
+  });
 
   const [unsnoozeExerciseSchedule] = useMutation(
     UnsnoozeExerciseScheduleDocument,
+    { onError: showCouldntSave },
   );
   const [setNextSetLocation, { loading: isMoving }] = useMutation(
     SetNextSetLocationDocument,
+    { onError: showCouldntSave },
   );
   // Where it's done unless it's moved
   const defaultLocationId =
