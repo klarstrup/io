@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import { noop } from "../../actions";
+import { CouldntLoad } from "../../components/CouldntLoad";
 import { FieldSetY } from "../../components/FieldSet";
 import { ShyGuy } from "../../components/ShyGuy";
 import {
@@ -100,7 +101,7 @@ export default function TimelinePage({
 
   const { data: locationsData } = useQuery(UserLocationsDocument);
   const client = useApolloClient();
-  const { data, loading, fetchMore, refetch } = useQuery(
+  const { data, loading, error, fetchMore, refetch } = useQuery(
     UserJournalEntriesDocument,
     {
       variables,
@@ -461,6 +462,14 @@ export default function TimelinePage({
               Learn more and read the source code on GitHub
             </a>
           </FieldSetY>
+        </div>
+      ) : null}
+      {sessionUser && error && !data && !loading ? (
+        // Until it's tried again or refreshed, as it is regularly
+        <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
+          <div className="pointer-events-auto rounded-xl bg-white p-4 shadow-lg shadow-black/50">
+            <CouldntLoad onRetry={refetch} />
+          </div>
         </div>
       ) : null}
       <TodoDragDropContainer>
