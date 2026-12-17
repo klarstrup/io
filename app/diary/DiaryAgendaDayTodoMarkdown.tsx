@@ -10,6 +10,18 @@ export function DiaryAgendaDayTodoMarkdown({
   todo: GQTodo;
   onUpdateTodo?: (updatedTodo: TodoInput) => Promise<unknown>;
 }) {
+  const addItem = async (input: HTMLInputElement) => {
+    const item = input.value.trim();
+    if (!item || !onUpdateTodo) return;
+    input.value = "";
+    try {
+      await onUpdateTodo({ summary: `${todo.summary || ""}\n- [ ] ${item}` });
+    } catch {
+      // Along with what's been typed since
+      input.value = `${item} ${input.value}`.trim();
+    }
+  };
+
   return (
     <div
       data-markdown-wrapper
@@ -30,76 +42,6 @@ export function DiaryAgendaDayTodoMarkdown({
                 }}
               />
             );
-          },
-          ul({ node: _node, ...props }) {
-            if (props.className?.includes("contains-task-list")) {
-              return (
-                <ul {...props} className={`${props.className} pb-1!`}>
-                  {props.children}
-                  {/* magic input to add more tasks */}
-                  {!todo.completed ? (
-                    <li
-                      key="new-todo-task-list-item"
-                      className="task-list-item"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={false}
-                        readOnly
-                        className="opacity-50"
-                      />
-                      <span className="task-list-item-contents">
-                        <input
-                          type="text"
-                          name="new-todo-task-list-item"
-                          placeholder="Add item..."
-                          className="w-full border-0! focus:outline-0!"
-                          onBlur={(e) => {
-                            e.preventDefault();
-                            const newTaskSummary = e.currentTarget.value.trim();
-                            if (newTaskSummary) {
-                              void onUpdateTodo?.({
-                                summary: `${todo.summary || ""}\n- [ ] ${newTaskSummary}`,
-                              });
-                              e.currentTarget.value = "";
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              const newTaskSummary =
-                                e.currentTarget.value.trim();
-                              if (newTaskSummary) {
-                                // The input itself is replaced by the update
-                                const markdownContainer =
-                                  e.currentTarget.closest(
-                                    "div[data-markdown-wrapper]",
-                                  );
-                                void onUpdateTodo?.({
-                                  summary: `${todo.summary || ""}\n- [ ] ${newTaskSummary}`,
-                                }).then(async () => {
-                                  await new Promise(
-                                    (resolve) => setTimeout(resolve, 250), // lol
-                                  );
-                                  markdownContainer
-                                    ?.querySelector<HTMLInputElement>(
-                                      "[name=new-todo-task-list-item]",
-                                    )
-                                    ?.focus();
-                                });
-                                e.currentTarget.value = "";
-                              }
-                            }
-                          }}
-                        />
-                      </span>
-                    </li>
-                  ) : null}
-                </ul>
-              );
-            }
-            return <ul {...props} />;
           },
           li({ node: _node, ...props }) {
             const isTaskItem = props.className?.includes("task-list-item");
@@ -198,6 +140,35 @@ export function DiaryAgendaDayTodoMarkdown({
           )
           ?.join("\n\n")}
       </Markdown>
+      {/* Outside of the Markdown, which is made anew when the todo changes, so
+          that it keeps its focus */}
+      {!todo.completed && /^\s*[-*+] \[.\]/m.test(todo.summary ?? "") ? (
+        <ul className="contains-task-list pt-1! pb-1!">
+          <li className="task-list-item" onClick={(e) => e.stopPropagation()}>
+            <input
+              type="checkbox"
+              checked={false}
+              readOnly
+              className="opacity-50"
+            />
+            <span className="task-list-item-contents">
+              <input
+                type="text"
+                name="new-todo-task-list-item"
+                placeholder="Add item..."
+                className="w-full border-0! focus:outline-0!"
+                onBlur={(e) => void addItem(e.currentTarget)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void addItem(e.currentTarget);
+                  }
+                }}
+              />
+            </span>
+          </li>
+        </ul>
+      ) : null}
     </div>
   );
 }

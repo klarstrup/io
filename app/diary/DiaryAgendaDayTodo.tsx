@@ -1,6 +1,6 @@
 "use client";
-import type { TypedDocumentNode } from "@apollo/client";
-import { useMutation } from "@apollo/client/react";
+import { makeVar, type TypedDocumentNode } from "@apollo/client";
+import { useMutation, useReactiveVar } from "@apollo/client/react";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import { max, subSeconds } from "date-fns";
 import gql from "graphql-tag";
@@ -38,6 +38,10 @@ gql`
     locationId
   }
 `;
+
+// By todo id. What couldn't be saved, put back to try again. Not in the component's
+// state, as a todo that failed to move is mounted again where it was
+const unsavedSummariesVar = makeVar<Record<string, string | undefined>>({});
 
 export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   todo,
@@ -89,9 +93,16 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   );
   const createTodo = useCreateTodo();
 
-  const [isActive, setIsActive] = useState(false);
+  const unsavedSummary = useReactiveVar(unsavedSummariesVar)[todo.id];
+  const setUnsavedSummary = (summary: string | undefined) =>
+    unsavedSummariesVar({ ...unsavedSummariesVar(), [todo.id]: summary });
+  const [isOpen, setIsOpen] = useState(false);
+  const isActive = isOpen || unsavedSummary !== undefined;
+  const close = () => {
+    setIsOpen(false);
+    if (unsavedSummary !== undefined) setUnsavedSummary(undefined);
+  };
   const now = useCurrentTime();
-  const [unsavedSummary, setUnsavedSummary] = useState<string | null>(null);
   const innerWrapperRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -109,6 +120,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   const saveTodo = useEvent((data: Omit<GQTodoInput, "summary">) => {
     const summary = getEditedSummary();
     const changes = { ...data, ...(summary ? { summary } : undefined) };
+    if (unsavedSummary !== undefined) setUnsavedSummary(undefined);
 
     void updateTodo({
       variables: { input: { id: todo.id, data: changes } },
@@ -122,13 +134,16 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
               : { ...omitUndefined(todo), ...changes },
         },
       },
+      onError: (error) => {
+        console.error("Failed to update todo:", error);
+        if (summary) setUnsavedSummary(summary);
+      },
     });
   });
 
   const handleFormSubmit = useEvent(() => {
     const summary = getEditedSummary();
-    setIsActive(false);
-    setUnsavedSummary(null);
+    close();
     if (summary) {
       void updateTodo({
         variables: {
@@ -143,11 +158,9 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         onError: (error) => {
           console.error("Failed to update todo summary:", error);
           setUnsavedSummary(summary);
-          setIsActive(true);
         },
       });
     }
-    setIsActive(false);
   });
 
   const onClickOutside = () => {
@@ -156,7 +169,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
     if (summary && typeof summary === "string" && summary.trim().length > 0) {
       handleFormSubmit();
     } else {
-      setIsActive(false);
+      close();
     }
   };
   useClickOutside(innerWrapperRef, onClickOutside);
@@ -186,7 +199,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
           " group relative break-inside-avoid flex-col items-stretch justify-center rounded-md border border-black/20 bg-white transition-shadow " +
           (backlog ? " bg-white/50" : " bg-white")
         }
-        onClick={() => setIsActive(true)}
+        onClick={() => setIsOpen(true)}
       >
         <div
           className={
