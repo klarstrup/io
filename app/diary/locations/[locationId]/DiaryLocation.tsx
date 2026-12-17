@@ -6,6 +6,7 @@ import type { GQWorkout } from "../../../../graphql.generated/graphql";
 import { Locations } from "../../../../models/location.server";
 import { MaterializedWorkoutsView } from "../../../../models/workout.server";
 import WorkoutEntry from "../../WorkoutEntry";
+import { LocationTodos } from "./LocationTodos";
 
 export default async function DiaryExercise({
   locationId,
@@ -35,6 +36,9 @@ export default async function DiaryExercise({
       </h1>
       <Suspense>
         <UserStuffLocations locationId={locationId} />
+      </Suspense>
+      <Suspense>
+        <LocationTodos locationId={locationId} />
       </Suspense>
       <div className="mt-4 flex items-center gap-2">
         <h2 className="text-xl font-semibold">Workouts</h2>

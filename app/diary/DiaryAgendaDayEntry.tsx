@@ -48,7 +48,7 @@ export function DiaryAgendaDayEntry({
   onIconClick?: (
     e: React.MouseEvent<HTMLButtonElement | HTMLDivElement>,
   ) => void;
-  cotemporality?: "past" | "current" | "future" | "backlog";
+  cotemporality?: "past" | "current" | "future";
   cotemporalityOfSurroundingEvent?: "past" | "current" | "future" | null;
   isEntryWithSeparatedEnd?: boolean;
   entry: JournalEntry;
@@ -190,7 +190,7 @@ const DiaryAgendaDayEntryBody = memo(function DiaryAgendaDayEntryBody({
   onIconClick?: (
     e: React.MouseEvent<HTMLButtonElement | HTMLDivElement>,
   ) => void;
-  cotemporality?: "past" | "current" | "future" | "backlog";
+  cotemporality?: "past" | "current" | "future";
   isEntryWithSeparatedEnd?: boolean;
 }) {
   const IconContainer = onIconClick ? "button" : "div";
@@ -245,9 +245,7 @@ const DiaryAgendaDayEntryBody = memo(function DiaryAgendaDayEntryBody({
                 ? "text-green-400"
                 : cotemporality === "current"
                   ? "text-[#EDAB00]"
-                  : cotemporality === "backlog"
-                    ? "text-white"
-                    : "text-gray-500"
+                  : "text-gray-500"
               : "text-gray-500",
             onIconClick ? "cursor-pointer" : "",
             iconClassName ?? "",

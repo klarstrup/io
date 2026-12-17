@@ -174,13 +174,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       icon={backlog ? undefined : faCircleCheck}
       onIconClick={handleIconClick}
       // this should cope with todos with deadlines when that is implemented
-      cotemporality={
-        !todo.completed && !todo.due
-          ? "backlog"
-          : todo.completed
-            ? "past"
-            : "future"
-      }
+      cotemporality={todo.completed ? "past" : "future"}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       className={className}
       contentClassName={showLocation ? "items-center gap-1" : undefined}
