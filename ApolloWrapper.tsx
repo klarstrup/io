@@ -12,6 +12,7 @@ import { type PropsWithChildren } from "react";
 import { createNetworkStatusNotifier } from "react-apollo-network-status";
 import ApolloFucker from "./ApolloFucker";
 import { hideCouldntSaveLink } from "./components/CouldntSave";
+import { QueryProvider } from "./components/QueryProvider";
 import { UserJournalEntriesDocument } from "./graphql.generated/graphql";
 import {
   defaultOptions,
@@ -99,7 +100,7 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
 
   return (
     <ApolloNextAppProvider makeClient={makeApolloClient}>
-      {children}
+      <QueryProvider>{children}</QueryProvider>
       <ApolloFucker />
     </ApolloNextAppProvider>
   );

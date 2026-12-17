@@ -1,9 +1,8 @@
 "use client";
-import { useApolloClient, useQuery } from "@apollo/client/react";
-import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useQuery } from "@apollo/client/react";
 import { SourceWidgetDocument } from "../graphql.generated/graphql";
 import { useNow } from "../hooks";
+import { useRefreshSource } from "../hooks/useRefreshSource";
 import { useSession } from "../lib/auth-client";
 import { DataSource } from "../sources/dataSource";
 import type { UserDataSource } from "../sources/utils";
@@ -19,36 +18,15 @@ export default function SourceWidget({
   /** Just these of the user's sources of the kind, paused or not */
   userDataSourceIds?: string[] | null;
 }) {
-  const [isScraping, setIsScraping] = useState(false);
-  const client = useApolloClient();
-  const router = useRouter();
+  const { refreshSource, refreshingIds, failedId } = useRefreshSource();
   const now = useNow();
   // Has the sources' settings, which the icons' links are made from
   const { data: sessionData } = useSession();
 
-  const { data, refetch } = useQuery(SourceWidgetDocument, {
+  const { data } = useQuery(SourceWidgetDocument, {
     // Poll every second while scraping, poll less frequently otherwise - this widget is never permanently anyway
-    pollInterval: isScraping ? 1000 : 5000,
+    pollInterval: refreshingIds.length ? 1000 : 5000,
   });
-
-  const refreshDataSource = useCallback(
-    (source: string, userDataSourceId: string) => {
-      setIsScraping(true);
-      // The response streams until the scrape is done, while fetch resolves
-      // as soon as it starts
-      return fetch(
-        `/api/${source}_scrape?userDataSourceId=${userDataSourceId}&force=true`,
-      )
-        .then((response) => response.text())
-        .finally(async () => {
-          await client.refetchQueries({ include: "all" });
-          router.refresh();
-          setIsScraping(false);
-          await refetch();
-        });
-    },
-    [client, router, refetch],
-  );
 
   if (!data || !data?.user?.dataSources) {
     return <div>Loading...</div>;
@@ -91,10 +69,10 @@ export default function SourceWidget({
                 ) ||
                 source.paused === true ||
                 source.source === DataSource.Fitocracy ||
-                isScraping
+                refreshingIds.includes(source.id)
               }
               className="cursor-pointer text-2xl disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => refreshDataSource(source.source, source.id)}
+              onClick={() => refreshSource(source)}
             >
               🔄
             </button>
@@ -130,7 +108,7 @@ export default function SourceWidget({
                   (!source.lastFailedAt ||
                     new Date(source.lastAttemptedAt) >
                       new Date(source.lastFailedAt))) ||
-                isScraping ? (
+                refreshingIds.includes(source.id) ? (
                 <>
                   {source.lastAttemptedAt ? (
                     <small>
@@ -166,6 +144,11 @@ export default function SourceWidget({
                 "☑️"
               )}
             </div>
+            {failedId === source.id ? (
+              <div role="alert" className="text-xs text-red-600">
+                Couldn’t refresh it, try again
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

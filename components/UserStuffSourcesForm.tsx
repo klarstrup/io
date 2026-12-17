@@ -1,5 +1,6 @@
 "use client";
 import { useApolloClient } from "@apollo/client/react";
+import { useMutation } from "@tanstack/react-query";
 import { faTimes } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "./FontAwesomeIcon";
 import { useRouter } from "next/navigation";
@@ -17,6 +18,7 @@ import {
   updateUserDataSource,
 } from "../app/diary/actions";
 import { useNow } from "../hooks";
+import { useRefreshSource } from "../hooks/useRefreshSource";
 import { useSession } from "../lib/auth-client";
 import {
   type DataSourceSchedule,
@@ -25,12 +27,7 @@ import {
   SCRAPE_HISTORY_MS,
   SCRAPES_PER_CHANGE,
 } from "../sources/scrapeSchedule";
-import {
-  DataSource,
-  dataSources,
-  UserDataSourceMeta,
-  type UserDataSource,
-} from "../sources/utils";
+import { DataSource, dataSources, type UserDataSource } from "../sources/utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
 import { FieldSetY } from "./FieldSet";
 import { SourceIcon } from "./SourceIcon";
@@ -144,6 +141,8 @@ function UserStuffSourceForm({
   const router = useRouter();
   const client = useApolloClient();
   const now = useNow();
+  const { refreshSource, refreshingIds, failedId } = useRefreshSource();
+  const isRefreshing = refreshingIds.includes(userDataSource.id);
 
   const defaultValues = useMemo(() => userDataSource, [userDataSource]);
   const {
@@ -210,29 +209,13 @@ function UserStuffSourceForm({
                       new Date(userDataSource.lastAttemptedAt) >
                         new Date(userDataSource.lastFailedAt)),
                   ) ||
+                  isRefreshing ||
                   wasFetchedRecently ||
                   userDataSource.paused === true ||
                   userDataSource.source === DataSource.Fitocracy
                 }
                 className="cursor-pointer text-2xl disabled:cursor-not-allowed disabled:opacity-50"
-                onClick={async () => {
-                  // The response streams until the scrape is done, while
-                  // fetch resolves as soon as it starts
-                  const scrape = fetch(
-                    `/api/${userDataSource.source}_scrape?userDataSourceId=${userDataSource.id}&force=true`,
-                  )
-                    .then((response) => response.text())
-                    .catch(() => {});
-                  // The sources' statuses come from the session, which
-                  // refreshing the page doesn't fetch again
-                  await new Promise((resolve) => setTimeout(resolve, 1000));
-                  router.refresh();
-                  void refetch();
-                  await scrape;
-                  router.refresh();
-                  void client.refetchQueries({ include: "all" });
-                  void refetch();
-                }}
+                onClick={() => refreshSource(userDataSource)}
               >
                 🔄
               </button>
@@ -255,19 +238,22 @@ function UserStuffSourceForm({
                       ⏸️
                     </span>
                   </>
-                ) : userDataSource.lastAttemptedAt &&
-                  (!userDataSource.lastSuccessfulAt ||
-                    new Date(userDataSource.lastAttemptedAt) >
-                      new Date(userDataSource.lastSuccessfulAt)) &&
-                  (!userDataSource.lastFailedAt ||
-                    new Date(userDataSource.lastAttemptedAt) >
-                      new Date(userDataSource.lastFailedAt)) ? (
+                ) : isRefreshing ||
+                  (userDataSource.lastAttemptedAt &&
+                    (!userDataSource.lastSuccessfulAt ||
+                      new Date(userDataSource.lastAttemptedAt) >
+                        new Date(userDataSource.lastSuccessfulAt)) &&
+                    (!userDataSource.lastFailedAt ||
+                      new Date(userDataSource.lastAttemptedAt) >
+                        new Date(userDataSource.lastFailedAt))) ? (
                   <>
-                    <small>
-                      <DistanceToNowStrict
-                        date={new Date(userDataSource.lastAttemptedAt)}
-                      />
-                    </small>{" "}
+                    {userDataSource.lastAttemptedAt ? (
+                      <small>
+                        <DistanceToNowStrict
+                          date={new Date(userDataSource.lastAttemptedAt)}
+                        />
+                      </small>
+                    ) : null}{" "}
                     <div className="inline-block animate-spin text-lg leading-0">
                       ↻
                     </div>
@@ -298,6 +284,11 @@ function UserStuffSourceForm({
                 ) : (
                   "☑️"
                 )}
+                {failedId === userDataSource.id ? (
+                  <div role="alert" className="text-xs text-red-600">
+                    Couldn’t refresh it, try again
+                  </div>
+                ) : null}
                 {isDataSourceBroken(userDataSource) ? (
                   <small
                     title={userDataSource.lastError || "Unknown error"}
@@ -514,74 +505,52 @@ function UserStuffSourceCreateForm({
   const instanceId = useId();
   const { data: sessionData } = useSession();
   const user = sessionData?.user;
-  const router = useRouter();
-  const client = useApolloClient();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [value, setValue] = useState<null | {
-    label: DataSource;
-    value: DataSource;
-  }>(null);
+  const { mutate, isPending, isError } = useMutation({
+    mutationFn: async (source: DataSource) => {
+      if (!user) return;
+      await createUserDataSource(user.id, source, {
+        name: source,
+        source,
+        config: getDefaultsForSchema(dataSources[source].configSchema),
+      });
+      location.reload();
+    },
+  });
 
   return (
-    <Select
-      value={value}
-      components={{
-        Input: DataSourceInput,
-      }}
-      instanceId={instanceId}
-      isDisabled={isSubmitting}
-      placeholder="Add data source..."
-      options={sourceOptions.map((source) => ({
-        label: source,
-        value: source,
-      }))}
-      formatOptionLabel={({ label, value }) => (
-        <div className="flex items-center gap-2">
-          <SourceIcon source={value} size={24} />
-          {label}
+    <div>
+      <Select
+        value={null}
+        components={{
+          Input: DataSourceInput,
+        }}
+        instanceId={instanceId}
+        isDisabled={isPending}
+        placeholder="Add data source..."
+        options={sourceOptions.map((source) => ({
+          label: source,
+          value: source,
+        }))}
+        formatOptionLabel={({ label, value }) => (
+          <div className="flex items-center gap-2">
+            <SourceIcon source={value} size={24} />
+            {label}
+          </div>
+        )}
+        onChange={(
+          selected: OnChangeValue<
+            { label: DataSource; value: DataSource },
+            false
+          >,
+        ) => {
+          if (selected) mutate(selected.value);
+        }}
+      />
+      {isError ? (
+        <div role="alert" className="text-xs text-red-600">
+          Couldn’t add it, try again
         </div>
-      )}
-      onChange={(
-        selected: OnChangeValue<
-          { label: DataSource; value: DataSource },
-          false
-        >,
-      ) => {
-        if (!selected) return;
-
-        const source = selected.value;
-        const initialSourceMeta: Pick<UserDataSourceMeta, "name"> = {
-          name: source,
-        };
-
-        if (!user) return;
-        setIsSubmitting(true);
-        createUserDataSource(user.id, source, {
-          ...initialSourceMeta,
-          source,
-          config: getDefaultsForSchema(dataSources[source].configSchema),
-        })
-          .then(() => {
-            setValue(null);
-            setIsSubmitting(false);
-            router.refresh();
-            void client.refetchQueries({ include: "all" });
-            location.reload();
-          })
-          .catch((err: unknown) => {
-            setValue(null);
-            setIsSubmitting(false);
-            location.reload();
-
-            alert(
-              String(
-                typeof err === "object" && err !== null && "message" in err
-                  ? err.message
-                  : err,
-              ),
-            );
-          });
-      }}
-    />
+      ) : null}
+    </div>
   );
 }
