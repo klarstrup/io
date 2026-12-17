@@ -50,6 +50,7 @@ const nextConfig = {
       { protocol: "https", hostname: "shared.akamai.steamstatic.com" },
     ],
   },
+  agentRules: false,
 };
 
 export default nextConfig;
