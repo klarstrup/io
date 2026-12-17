@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import DashBar from "../app/diary/DashBar";
 import { REFRESH_DIARY_EVENT } from "../app/diary/diaryUtils";
 import { UserLayoutLinks } from "../app/user/UserLayoutLinks";
+import { BrokenSourcesBadge } from "./BrokenSourcesBadge";
 import { GraphQLListener } from "./GraphQLListener";
 import UserStuffLink from "./UserStuffLink";
 
@@ -75,6 +76,8 @@ export default function UserStuff() {
       </UserStuffLink>
       <UserStuffLink
         href="/user/settings"
+        // The sources are in the bar it opens
+        badge={isSettingsBarOpen ? null : <BrokenSourcesBadge />}
 
         onClick={(e) => {
           e.preventDefault();

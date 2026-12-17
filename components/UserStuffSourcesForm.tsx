@@ -20,6 +20,7 @@ import { useNow } from "../hooks";
 import { useSession } from "../lib/auth-client";
 import {
   type DataSourceSchedule,
+  isDataSourceBroken,
   MIN_SCRAPE_INTERVAL_MS,
   SCRAPE_HISTORY_MS,
   SCRAPES_PER_CHANGE,
@@ -296,6 +297,27 @@ function UserStuffSourceForm({
                 ) : (
                   "☑️"
                 )}
+                {isDataSourceBroken(userDataSource) ? (
+                  <small
+                    title={userDataSource.lastError || "Unknown error"}
+                    className="block leading-tight text-red-700"
+                  >
+                    {userDataSource.lastSuccessfulAt ? (
+                      <>
+                        Last worked{" "}
+                        <DistanceToNowStrict
+                          date={new Date(userDataSource.lastSuccessfulAt)}
+                        />
+                      </>
+                    ) : (
+                      "Has never worked"
+                    )}
+                    <span className="line-clamp-3 wrap-anywhere">
+                      {userDataSource.lastError?.split("\n", 1)[0] ||
+                        "Unknown error"}
+                    </span>
+                  </small>
+                ) : null}
                 {userDataSource.lastMaterializedAt ? (
                   <>
                     <br />
@@ -427,7 +449,11 @@ export default function UserStuffSourcesForm({
                   sourceOptions.includes(source.source) &&
                   source.paused !== true,
               )
-              .sort((a, b) => a.source.localeCompare(b.source))
+              .sort(
+                (a, b) =>
+                  +isDataSourceBroken(b) - +isDataSourceBroken(a) ||
+                  a.source.localeCompare(b.source),
+              )
               .map((userDataSource) => (
                 <UserStuffSourceForm
                   key={userDataSource.id}

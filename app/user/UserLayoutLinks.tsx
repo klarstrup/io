@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
+import { BrokenSourcesBadge } from "../../components/BrokenSourcesBadge";
 import UserStuffLink from "../../components/UserStuffLink";
 import { useSession } from "../../lib/auth-client";
 
@@ -30,7 +31,9 @@ export function UserLayoutLinks({ className }: { className?: string }) {
         )}
       </UserStuffLink>
       <UserStuffLink href="/user/goals">⚙️</UserStuffLink>
-      <UserStuffLink href="/user/sources">📡</UserStuffLink>
+      <UserStuffLink href="/user/sources" badge={<BrokenSourcesBadge />}>
+        📡
+      </UserStuffLink>
       <UserStuffLink href="/user/locations">📍</UserStuffLink>
       <div className="h-7 w-[0.5px] rounded-full bg-[yellow]/50" />
       <UserStuffLink href="/lists">✅</UserStuffLink>

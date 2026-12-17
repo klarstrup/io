@@ -86,6 +86,23 @@ export function getDataSourceSchedule(
   };
 }
 
+/** Whether a data source has done nothing but fail for over a day, so it won't fix itself */
+export const isDataSourceBroken = ({
+  paused,
+  createdAt,
+  lastSuccessfulAt,
+  lastFailedAt,
+}: Pick<
+  UserDataSource,
+  "paused" | "createdAt" | "lastSuccessfulAt" | "lastFailedAt"
+>) =>
+  !paused &&
+  lastFailedAt !== null &&
+  // They're strings in the session
+  new Date(lastFailedAt).getTime() -
+    new Date(lastSuccessfulAt ?? createdAt).getTime() >
+    24 * HOUR_MS;
+
 export type DataSourceSchedule = ReturnType<typeof getDataSourceSchedule>;
 
 /**

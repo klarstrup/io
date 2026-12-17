@@ -3,6 +3,7 @@ import { DataSource } from "../sources/dataSource";
 import {
   getDataSourceSchedule,
   getScrapeStats,
+  isDataSourceBroken,
   MIN_SCRAPE_INTERVAL_MS,
   pickDataSourceToScrape,
   type ScrapeRecord,
@@ -134,5 +135,90 @@ describe("pickDataSourceToScrape", () => {
     );
     expect(picked).toBeNull();
     expect(nextDueAt).toEqual(new Date(now.getTime() + HOUR_MS));
+  });
+});
+
+describe("isDataSourceBroken", () => {
+  const hoursAgo = (hours: number) => new Date(now.getTime() - hours * HOUR_MS);
+  const createdAt = hoursAgo(1000);
+
+  test("one that's been failing for over a day is", () => {
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: hoursAgo(30),
+        lastFailedAt: hoursAgo(5),
+      }),
+    ).toBe(true);
+    // The session has its dates as strings
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: hoursAgo(30).toISOString() as unknown as Date,
+        lastFailedAt: hoursAgo(5).toISOString() as unknown as Date,
+      }),
+    ).toBe(true);
+  });
+
+  test("one that failed, but worked within the day before that, isn't", () => {
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: hoursAgo(20),
+        lastFailedAt: hoursAgo(1),
+      }),
+    ).toBe(false);
+  });
+
+  test("one that's worked since it failed isn't", () => {
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: hoursAgo(1),
+        lastFailedAt: hoursAgo(30),
+      }),
+    ).toBe(false);
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: now,
+        lastFailedAt: null,
+      }),
+    ).toBe(false);
+  });
+
+  test("one that's never worked is, a day after it was added", () => {
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: null,
+        lastFailedAt: now,
+      }),
+    ).toBe(true);
+    expect(
+      isDataSourceBroken({
+        createdAt: hoursAgo(2),
+        lastSuccessfulAt: null,
+        lastFailedAt: now,
+      }),
+    ).toBe(false);
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: null,
+        lastFailedAt: null,
+      }),
+    ).toBe(false);
+  });
+
+  test("a paused one isn't", () => {
+    expect(
+      isDataSourceBroken({
+        createdAt,
+        lastSuccessfulAt: null,
+        lastFailedAt: now,
+        paused: true,
+      }),
+    ).toBe(false);
   });
 });
