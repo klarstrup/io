@@ -40,7 +40,11 @@ export default async function Home(props: {
   const to = undefined;
   const events = await getData(disciplines, { from, to });
 
-  const initialCursor = JSON.stringify({ disciplines, to: from });
+  const initialCursor = JSON.stringify({
+    disciplines,
+    to: from,
+    isEmpty: !events.length,
+  });
 
   return (
     <div>
@@ -64,9 +68,15 @@ export default async function Home(props: {
 async function loadMoreData(cursor: string) {
   "use server";
 
-  const { disciplines, to: toString } = JSON.parse(cursor) as {
+  const {
+    disciplines,
+    to: toString,
+    isEmpty,
+  } = JSON.parse(cursor) as {
     disciplines?: string[];
     to: string;
+    /** Nothing has been shown so far */
+    isEmpty?: boolean;
   };
   let to = new Date(toString);
 
@@ -92,7 +102,16 @@ async function loadMoreData(cursor: string) {
     to = from;
   }
 
-  return [null, null] as const;
+  return [
+    isEmpty ? (
+      <article key={cursor} className="now">
+        <div className="content">
+          There are <b>no events</b>
+        </div>
+      </article>
+    ) : null,
+    null,
+  ] as const;
 }
 
 const getData = async (
