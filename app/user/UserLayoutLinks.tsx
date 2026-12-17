@@ -9,10 +9,11 @@ export function UserLayoutLinks({ className }: { className?: string }) {
   const image = useSession().data?.user.image;
   const [failedImage, setFailedImage] = useState<string | null>(null);
 
+  // The icons shrink to fit on a phone, where Android's emoji are the widest
   return (
     <div
       className={twMerge(
-        `mx-2 mb-4 flex items-center justify-evenly gap-x-1 overflow-hidden border border-black/25 bg-[#edab00] px-1 py-2 pointer-coarse:rounded-t-2xl pointer-coarse:border-b-0 pointer-fine:rounded-b-2xl pointer-fine:border-t-0`,
+        `mx-2 mb-4 flex items-center justify-evenly gap-x-1 overflow-hidden border border-black/25 bg-[#edab00] px-1 py-2 *:text-[min(2.25rem,8.25vw)] pointer-coarse:rounded-t-2xl pointer-coarse:border-b-0 pointer-fine:rounded-b-2xl pointer-fine:border-t-0`,
         className,
       )}
     >
@@ -24,7 +25,7 @@ export function UserLayoutLinks({ className }: { className?: string }) {
             alt="Settings"
             referrerPolicy="no-referrer"
             onError={() => setFailedImage(image)}
-            className="inline-block size-9 rounded-full align-middle"
+            className="inline-block size-[1em] max-w-none rounded-full object-cover align-middle"
           />
         ) : (
           "👤"
