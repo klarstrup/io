@@ -12,7 +12,7 @@ import {
   subSeconds,
 } from "date-fns";
 import type { GQSleepPlan, GQSleep } from "../graphql.generated/graphql";
-import { dateToString } from "../utils";
+import { dateToString, stringToDate } from "../utils";
 
 export interface SleepSchedule {
   /**
@@ -258,7 +258,7 @@ function getGoalNight(
   const getReadySeconds = getReadyMinutes * 60;
   const usualBedtime = timeAfterEvening(
     evening,
-    bedtimes[new Date(evening).getUTCDay()]!,
+    bedtimes[stringToDate(evening).getDay()]!,
     timeZone,
   );
   const bedtimeToWakeUpBy = (wakeUpBy?: Date) =>
@@ -337,7 +337,7 @@ export function getSleepAdherence(
       typicalFallAsleepSeconds,
     );
     return {
-      weekday: new Date(evening).getUTCDay(),
+      weekday: stringToDate(evening).getDay(),
       endedAt,
       totalSleepTime,
       bedtimeMinutes: differenceInMinutes(startedAt, goal.startedAt),

@@ -697,6 +697,39 @@ describe("moved on the client, as it'll be once it's saved", () => {
       }),
     ).toEqual(times(saved()));
   });
+
+  test("by the same evening's bedtime as the server, which is in another time zone", () => {
+    const serverTimeZone = process.env.TZ;
+    // Friday 5 June, whose bedtime is later than Thursday's
+    const friday = () =>
+      getGoalSleepsBetween(
+        {
+          start: new Date("2026-06-05T05:00+02:00"),
+          end: new Date("2026-06-06T05:00+02:00"),
+        },
+        timeZone,
+        new Date("2026-06-05T12:00+02:00"),
+      )[0]!;
+    try {
+      process.env.TZ = "Etc/UTC";
+      const sleep = friday();
+      expect(sleep.startedAt).toEqual(new Date("2026-06-06T02:00+02:00"));
+
+      process.env.TZ = timeZone;
+      expect(friday()).toEqual(sleep);
+      expect(
+        moveGoalSleep(
+          sleep,
+          { startedAt: new Date("2026-06-05T23:30+02:00") },
+          timeZone,
+          defaultSleepSchedule,
+        ).idealStartedAt,
+      ).toEqual(sleep.startedAt);
+    } finally {
+      if (serverTimeZone === undefined) delete process.env.TZ;
+      else process.env.TZ = serverTimeZone;
+    }
+  });
 });
 
 describe("getSleepAdherence", () => {
