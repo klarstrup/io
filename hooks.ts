@@ -383,17 +383,50 @@ export function useInView({
 export const useClickOutside = (
   ref: RefObject<HTMLElement | null>,
   callback: () => void,
+  /** Whether there's something to dismiss, as the click is spent on that */
+  isActive: boolean,
 ) => {
+  // A press that began in it, like selecting text and letting go outside it,
+  // ends in a click outside it
+  const pressedInsideRef = useRef(false);
+  const handlePointerDown = useEvent((event: PointerEvent) => {
+    pressedInsideRef.current =
+      !!ref.current && event.composedPath().includes(ref.current);
+  });
   const handleClick = useEvent((event: MouseEvent) => {
+    const wasPressedInside = pressedInsideRef.current;
+    pressedInsideRef.current = false;
     // Unlike event.target's current ancestors, the path still holds if the click
     // itself already caused the target to be removed from the DOM
-    if (ref.current && !event.composedPath().includes(ref.current)) callback();
+    if (!ref.current || event.composedPath().includes(ref.current)) return;
+    if (wasPressedInside) return;
+
+    // What it landed on must not act on it too
+    event.preventDefault();
+    event.stopPropagation();
+    callback();
+  });
+  const handleKeyDown = useEvent((event: KeyboardEvent) => {
+    // Escape does the same, unless what it was pressed in used it, like a menu
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+
+    // A popup around it stays open
+    event.preventDefault();
+    callback();
   });
 
   useEffect(() => {
-    document.addEventListener("click", handleClick);
+    if (!isActive) return;
+    // Capturing, to get the click before what it landed on does
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("click", handleClick, true);
+    document.addEventListener("keydown", handleKeyDown);
 
-    return () => document.removeEventListener("click", handleClick);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("click", handleClick, true);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   });
 };
 

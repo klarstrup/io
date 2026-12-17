@@ -164,7 +164,7 @@ export default function DiaryAgendaDaySleep({
 
   const [isActive, setIsActive] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useClickOutside(ref, () => setIsActive(false));
+  useClickOutside(ref, () => setIsActive(false), isActive);
   const [status, setStatus] = useState<"saving" | "failed" | null>(null);
   const schedule = useQuery(UserSleepSchedule, evening ? {} : skipToken).data
     ?.user?.sleepSchedule;

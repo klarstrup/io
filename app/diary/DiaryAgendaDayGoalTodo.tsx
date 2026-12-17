@@ -165,7 +165,7 @@ export function DiaryAgendaDayGoalTodo({
   const { todoSchedule } = goalTodo;
   const [isActive, setIsActive] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useClickOutside(ref, () => setIsActive(false));
+  useClickOutside(ref, () => setIsActive(false), isActive);
   const now = useCurrentTime();
 
   const [completeGoalTodo, isCompleting] = useCompleteGoalTodo();

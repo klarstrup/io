@@ -202,7 +202,7 @@ export function DiaryAgendaDayCreateTodo({
       setIsActive(false);
     }
   };
-  useClickOutside(ref, onClickOutside);
+  useClickOutside(ref, onClickOutside, isActive);
 
   return (
     <div

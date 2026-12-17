@@ -23,7 +23,7 @@ function AddLocationForm({
   const [status, setStatus] = useState<"saving" | "failed" | null>(null);
   const ref = useRef<HTMLFormElement>(null);
   const datalistId = useId();
-  useClickOutside(ref, () => status !== "saving" && onDismiss());
+  useClickOutside(ref, onDismiss, status !== "saving");
 
   return (
     <form
@@ -44,9 +44,6 @@ function AddLocationForm({
           console.error("Failed to add location:", error);
           setStatus("failed");
         }
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onDismiss();
       }}
     >
       <input

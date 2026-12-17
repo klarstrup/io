@@ -176,7 +176,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       close();
     }
   };
-  useClickOutside(innerWrapperRef, onClickOutside);
+  useClickOutside(innerWrapperRef, onClickOutside, isActive);
 
   const handleIconClick = useCallback(() => {
     saveTodo({ completed: todo.completed ? null : subSeconds(new Date(), 1) });

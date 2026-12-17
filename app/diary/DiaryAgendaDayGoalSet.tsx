@@ -268,7 +268,7 @@ export function DiaryAgendaDayGoalSet({
   const [isActive, setIsActive] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const onClickOutside = () => setIsActive(false);
-  useClickOutside(ref, onClickOutside);
+  useClickOutside(ref, onClickOutside, isActive);
   const router = useRouter();
   const now = useCurrentTime();
   const { position } = useUserPosition();
