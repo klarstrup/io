@@ -7,6 +7,7 @@ import { useNow } from "../hooks";
 import { DataSource } from "../sources/dataSource";
 import type { UserDataSource } from "../sources/utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
+import { SourceIcon } from "./SourceIcon";
 
 /** This is for compactly presenting status, timestamp and a refresh button for a data source inside of a popover    */
 export default function SourceWidget({
@@ -96,10 +97,15 @@ export default function SourceWidget({
             </button>
           </div>
           <div className="flex flex-1 flex-col justify-between leading-snug">
-            {source.name !== source.source ? (
-              <small>{source.source}</small>
-            ) : null}
-            <div className="text-sm font-semibold">{source.name}</div>
+            <div className="flex items-center gap-1">
+              <SourceIcon source={source.source as DataSource} />
+              <div className="min-w-0 wrap-anywhere">
+                {source.name !== source.source ? (
+                  <small className="block">{source.source}</small>
+                ) : null}
+                <div className="text-sm font-semibold">{source.name}</div>
+              </div>
+            </div>
             <div className="whitespace-nowrap">
               {source.paused === true ||
               source.source === DataSource.Fitocracy ? (

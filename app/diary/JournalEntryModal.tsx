@@ -222,7 +222,7 @@ function EntryPopup({
       <div
         className="mt-2 grid max-w-full gap-2 border-t border-black/10 pt-3"
         style={{
-          gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
         }}
       >
         {sources}

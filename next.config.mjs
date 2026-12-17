@@ -39,8 +39,9 @@ const nextConfig = {
   turbopack: {
     rules: {
       // Imported as just their URLs. As images they'd each come with a blurred
-      // placeholder, which there's no use for, in the diary's JavaScript
+      // placeholder, which there's no use for, in the pages' JavaScript
       "**/components/weather-icons/*.png": { type: "asset" },
+      "**/components/source-icons/*.webp": { type: "asset" },
     },
   },
   images: {

@@ -32,6 +32,7 @@ import {
 } from "../sources/utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
 import { FieldSetY } from "./FieldSet";
+import { SourceIcon } from "./SourceIcon";
 
 const DataSourceInput: ComponentType<
   InputProps<
@@ -184,6 +185,7 @@ function UserStuffSourceForm({
                 "flex h-full flex-col items-center justify-between gap-0.5 rounded-md text-sm"
               }
             >
+              <SourceIcon source={userDataSource.source} />
               <button
                 type="button"
                 className="cursor-pointer text-2xl leading-none"
@@ -231,10 +233,14 @@ function UserStuffSourceForm({
               </button>
             </div>
             <div className="flex flex-1 flex-col justify-between leading-snug">
-              {userDataSource.name !== userDataSource.source ? (
-                <small>{userDataSource.source}</small>
-              ) : null}
-              <div className="text-sm font-semibold">{userDataSource.name}</div>
+              <div className="wrap-anywhere">
+                {userDataSource.name !== userDataSource.source ? (
+                  <small className="block">{userDataSource.source}</small>
+                ) : null}
+                <div className="text-sm font-semibold">
+                  {userDataSource.name}
+                </div>
+              </div>
               <div>
                 {userDataSource.paused === true ||
                 userDataSource.source === DataSource.Fitocracy ? (
@@ -344,7 +350,7 @@ function UserStuffSourceForm({
     >
       <FieldSetY
         legend={
-          <div className="flex gap-1 text-sm">
+          <div className="flex items-center gap-1 text-sm">
             <button
               type="button"
               className="cursor-pointer text-sm"
@@ -355,6 +361,7 @@ function UserStuffSourceForm({
             >
               <FontAwesomeIcon icon={faTimes} />
             </button>
+            <SourceIcon source={userDataSource.source} size={20} />
             {userDataSource.source}
           </div>
         }
@@ -489,6 +496,12 @@ function UserStuffSourceCreateForm({
         label: source,
         value: source,
       }))}
+      formatOptionLabel={({ label, value }) => (
+        <div className="flex items-center gap-2">
+          <SourceIcon source={value} size={24} />
+          {label}
+        </div>
+      )}
       onChange={(
         selected: OnChangeValue<
           { label: DataSource; value: DataSource },
