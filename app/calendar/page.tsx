@@ -3,6 +3,7 @@ import { eachWeekOfInterval, endOfISOWeek, isAfter, subWeeks } from "date-fns";
 import { Suspense } from "react";
 import { authUser } from "../../auth";
 import LoadMore from "../../components/LoadMore";
+import { SignIn } from "../../components/SignIn";
 import { DEFAULT_TIMEZONE } from "../../utils";
 import { DiaryPoller } from "../diary/DiaryPoller";
 import { DiaryEntryWeek } from "./DiaryEntryWeek";
@@ -53,8 +54,14 @@ async function loadMoreData(cursor: { start: Date; end: Date }) {
 export default async function CalendarLayout(_props: PageProps<"/calendar">) {
   await connection();
   const user = await authUser();
+  if (!user)
+    return (
+      <div className="mt-4 self-center rounded-xl bg-white px-4 py-2">
+        <SignIn />
+      </div>
+    );
 
-  const timeZone = user?.timeZone || DEFAULT_TIMEZONE;
+  const timeZone = user.timeZone || DEFAULT_TIMEZONE;
   const now = TZDate.tz(timeZone);
 
   const start = endOfISOWeek(now);
@@ -91,7 +98,7 @@ export default async function CalendarLayout(_props: PageProps<"/calendar">) {
           </Suspense>
         </LoadMore>
       </div>
-      {user ? <DiaryPoller userId={user.id} /> : null}
+      <DiaryPoller userId={user.id} />
     </div>
   );
 }

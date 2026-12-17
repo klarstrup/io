@@ -3,6 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
+import { SignIn } from "../../../../components/SignIn";
 import UserStuffWorkoutSchedulesForm from "../../../../components/UserStuffWorkoutScheduleForm";
 import type { GQWorkout } from "../../../../graphql.generated/graphql";
 import { ExerciseHistoryTimeframe, PRType } from "../../../../lib";
@@ -119,7 +120,9 @@ export default async function DiaryExercise({
             mergeWorkouts={mergeWorkouts}
           />
         </Suspense>
-      ) : null}
+      ) : (
+        <SignIn />
+      )}
     </>
   );
 }
