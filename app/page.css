@@ -45,8 +45,11 @@ body {
     margin-bottom: 80px;
   }
 }
-[title] {
-  cursor: help;
+/* For cursor classes to win over it */
+@layer base {
+  [title] {
+    cursor: help;
+  }
 }
 
 #timeline {

@@ -33,6 +33,7 @@ import { EventDescription, linkClassName } from "./EventDescription";
 import {
   AllowCalendarEditing,
   EventForm,
+  type FormEvent,
   getEventTimeZone,
   type PopupEvent,
   removeEventFromCache,
@@ -166,6 +167,7 @@ function EntryPopup({
   isAllDay,
   timeZone,
   timeNote,
+  wrapTime = (time) => time,
   children,
   sources,
 }: {
@@ -177,8 +179,9 @@ function EntryPopup({
   isAllDay?: boolean;
   timeZone: string;
   timeNote?: React.ReactNode;
+  wrapTime?: (time: React.ReactNode) => React.ReactNode;
   children?: React.ReactNode;
-  sources: React.ReactNode;
+  sources?: React.ReactNode;
 }) {
   const formatDay = (date: Date) =>
     date.toLocaleDateString("en-DK", {
@@ -202,32 +205,38 @@ function EntryPopup({
         {title}
       </h2>
       <div className="text-sm text-stone-600 tabular-nums">
-        {isAllDay
-          ? `${isOneDay ? formatDay(start) : `${formatDay(start)} – ${formatDay(roundedEnd)}`} · all day`
-          : !end
-            ? `${formatDay(start)} · ${formatTime(start, timeZone)}`
-            : isOneDay
-              ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
-              : [start, roundedEnd].map((date, index) => (
-                  // To break between them, rather than within either
-                  <Fragment key={+date}>
-                    {index ? " – " : null}
-                    <span className="whitespace-nowrap">
-                      {formatDay(date)} {formatTime(date, timeZone)}
-                    </span>
-                  </Fragment>
-                ))}
-        {timeNote}
+        {wrapTime(
+          <>
+            {isAllDay
+              ? `${isOneDay ? formatDay(start) : `${formatDay(start)} – ${formatDay(roundedEnd)}`} · all day`
+              : !end
+                ? `${formatDay(start)} · ${formatTime(start, timeZone)}`
+                : isOneDay
+                  ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
+                  : [start, roundedEnd].map((date, index) => (
+                      // To break between them, rather than within either
+                      <Fragment key={+date}>
+                        {index ? " – " : null}
+                        <span className="whitespace-nowrap">
+                          {formatDay(date)} {formatTime(date, timeZone)}
+                        </span>
+                      </Fragment>
+                    ))}
+            {timeNote}
+          </>,
+        )}
       </div>
       {children}
-      <div
-        className="mt-2 grid max-w-full gap-2 border-t border-black/10 pt-3"
-        style={{
-          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-        }}
-      >
-        {sources}
-      </div>
+      {sources ? (
+        <div
+          className="mt-2 grid max-w-full gap-2 border-t border-black/10 pt-3"
+          style={{
+            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+          }}
+        >
+          {sources}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -313,133 +322,110 @@ function EventResponse({
   );
 }
 
-/** An event, to see and to change */
+/** An event, to see and to change, or to make without an id */
 function EventPopup({
   event,
   timeZone,
   canEditCalendars,
 }: {
-  event: PopupEvent;
+  event: FormEvent;
   timeZone: string | null | undefined;
   canEditCalendars: boolean;
 }) {
   const now = useCurrentTime();
   const ref = useRef<HTMLDivElement>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const close = () => ref.current?.closest("dialog")?.close();
-
-  if (isEditing && event.version) {
-    return (
-      <div ref={ref} className="w-xl max-w-full">
-        <EventForm
-          event={event}
-          timeZone={timeZone}
-          onDone={(result) => {
-            if (result === "changed") close();
-            setIsEditing(false);
-          }}
-        />
-      </div>
-    );
-  }
-
-  const isAllDay = event.datetype === "date";
-  return (
-    <div ref={ref}>
-      <EntryPopup
-        icon={getEventIcon(event, event.end < now)}
-        title={
-          <>
-            {event.summary}
-            {event.version && canEditCalendars ? (
-              <button
-                type="button"
-                title="Edit"
-                aria-label="Edit"
-                onClick={() => setIsEditing(true)}
-                className="cursor-pointer text-base"
-              >
-                ✏️
-              </button>
-            ) : null}
-          </>
-        }
-        start={event.start}
-        end={event.end}
-        isAllDay={isAllDay}
-        timeZone={getEventTimeZone(event, timeZone)}
-        timeNote={
-          event.transparency === "TRANSPARENT" ? (
-            <span className="text-stone-400"> · free</span>
-          ) : null
-        }
-        sources={
-          <SourceWidget
-            dataSource={DataSource.ICal}
-            // Every calendar, for an event from before it was stored
-            userDataSourceIds={event.dataSourceIds}
-          />
-        }
-      >
-        {event.response && canEditCalendars ? (
-          <EventResponse event={event} onDeclined={close} />
-        ) : null}
-        {event.location ? (
-          <div className="text-sm">📍 {event.location}</div>
-        ) : null}
-        {/* Unless it's the description's own, linked to there */}
-        {event.url && !event.description?.includes(event.url) ? (
-          <a
-            href={event.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`text-sm ${linkClassName}`}
-          >
-            <FontAwesomeIcon icon={faExternalLink} /> Open link
-          </a>
-        ) : null}
-        {event.guests?.some(({ isSelf }) => !isSelf) ? (
-          <ul className="flex flex-wrap gap-x-3 text-sm">
-            {event.guests.map(({ name, response, isSelf }) => (
-              <li key={name} className={isSelf ? "text-stone-400" : undefined}>
-                {guestResponses[response] ?? "❔"} {name}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {event.description?.trim() ? (
-          <EventDescription description={event.description.trim()} />
-        ) : null}
-        {(event.version || event.response) && !canEditCalendars ? (
-          <AllowCalendarEditing />
-        ) : null}
-      </EntryPopup>
-    </div>
-  );
-}
-
-/** An event to make */
-function NewEventPopup({
-  start,
-  timeZone,
-}: {
-  start: Date;
-  timeZone: string | null | undefined;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  // Next.js keeps it for when it's opened again, which is for another one
+  // Starts over once it's saved or cancelled. Next.js keeps it for when it's
+  // opened again as well, which is for another one if it's new.
   const [key, setKey] = useState(0);
+  const close = () => ref.current?.closest("dialog")?.close();
+  const canEdit = Boolean(event.version && canEditCalendars);
+
   return (
-    <div ref={ref} className="w-xl max-w-full">
+    // As wide as it gets, for nothing to move when a part is clicked on
+    <div
+      ref={ref}
+      className={canEdit || !event.id ? "w-xl max-w-full" : undefined}
+    >
       <EventForm
         key={key}
-        event={{ start, end: addHours(start, 1), datetype: "date-time" }}
+        event={event}
         timeZone={timeZone}
-        onDone={() => {
-          ref.current?.closest("dialog")?.close();
+        canEdit={canEdit}
+        onDone={(isStillThere) => {
+          if (!isStillThere) close();
           setKey(key + 1);
         }}
-      />
+      >
+        {(renderPart) => (
+          <EntryPopup
+            icon={getEventIcon(event, event.end < now)}
+            title={
+              <div className="min-w-0 flex-1">
+                {renderPart("summary", event.summary)}
+              </div>
+            }
+            start={event.start}
+            end={event.end}
+            isAllDay={event.datetype === "date"}
+            timeZone={getEventTimeZone(event, timeZone)}
+            timeNote={
+              event.transparency === "TRANSPARENT" ? (
+                <span className="text-stone-400"> · free</span>
+              ) : null
+            }
+            wrapTime={(time) => renderPart("times", time)}
+            sources={
+              event.id ? (
+                <SourceWidget
+                  dataSource={DataSource.ICal}
+                  // Every calendar, for an event from before it was stored
+                  userDataSourceIds={event.dataSourceIds}
+                />
+              ) : null
+            }
+          >
+            {event.response && canEditCalendars ? (
+              <EventResponse event={event as PopupEvent} onDeclined={close} />
+            ) : null}
+            {renderPart(
+              "location",
+              event.location ? `📍 ${event.location}` : null,
+            )}
+            {/* Unless it's the description's own, linked to there */}
+            {event.url && !event.description?.includes(event.url) ? (
+              <a
+                href={event.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={linkClassName}
+              >
+                <FontAwesomeIcon icon={faExternalLink} /> Open link
+              </a>
+            ) : null}
+            {event.guests?.some(({ isSelf }) => !isSelf) ? (
+              <ul className="flex flex-wrap gap-x-3">
+                {event.guests.map(({ name, response, isSelf }) => (
+                  <li
+                    key={name}
+                    className={isSelf ? "text-stone-400" : undefined}
+                  >
+                    {guestResponses[response] ?? "❔"} {name}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {renderPart(
+              "description",
+              event.description?.trim() ? (
+                <EventDescription description={event.description.trim()} />
+              ) : null,
+            )}
+            {(event.version || event.response) && !canEditCalendars ? (
+              <AllowCalendarEditing />
+            ) : null}
+          </EntryPopup>
+        )}
+      </EventForm>
     </div>
   );
 }
@@ -468,9 +454,14 @@ export default function JournalEntryModal({
       );
     }
     return data.user.canEditCalendars ? (
-      <NewEventPopup
-        start={new Date(Number(entityId))}
+      <EventPopup
+        event={{
+          start: new Date(Number(entityId)),
+          end: addHours(Number(entityId), 1),
+          datetype: "date-time",
+        }}
         timeZone={data.user.timeZone}
+        canEditCalendars
       />
     ) : (
       <AllowCalendarEditing />

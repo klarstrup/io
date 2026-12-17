@@ -5,7 +5,7 @@ import { CombinedGraphQLErrors } from "@apollo/client/errors";
 import { useApolloClient, useMutation, useQuery } from "@apollo/client/react";
 import { addMilliseconds, format } from "date-fns";
 import gql from "graphql-tag";
-import { type ChangeEvent, useId, useState } from "react";
+import { type ChangeEvent, type ReactNode, useId, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { TextAreaThatGrows } from "../../components/TextAreaThatGrows";
 import {
@@ -68,7 +68,7 @@ export type PopupEvent = Extract<
 >;
 
 /** Without an id for one to be made */
-type FormEvent = Pick<PopupEvent, "start" | "end" | "datetype"> &
+export type FormEvent = Pick<PopupEvent, "start" | "end" | "datetype"> &
   Partial<PopupEvent>;
 
 const inputClassName =
@@ -216,17 +216,36 @@ const toFormValues = (
   };
 };
 
-/** Makes an event or changes one, and asks which of them if it repeats */
+const partNames = {
+  summary: "title",
+  times: "time",
+  location: "place",
+  description: "notes",
+};
+type EventPart = keyof typeof partNames;
+
+/**
+ * An event's parts, each to change where it is by clicking on it, and all of
+ * them at once for a new one. Asks which of them to change if it repeats.
+ */
 export function EventForm({
   event,
   timeZone: userTimeZone,
+  canEdit,
   onDone,
+  children,
 }: {
   event: FormEvent;
   timeZone: string | null | undefined;
-  /** Saved or deleted, or cancelled */
-  onDone: (result: "changed" | "cancelled") => void;
+  canEdit: boolean;
+  /** Saved, cancelled or deleted, with whether there's still an event to show */
+  onDone: (isStillThere: boolean) => void;
+  /** Lays the parts out, given how each looks when it isn't being changed */
+  children: (
+    renderPart: (part: EventPart, shown: ReactNode) => ReactNode,
+  ) => ReactNode;
 }) {
+  const [openParts, setOpenParts] = useState<EventPart[]>([]);
   const client = useApolloClient();
   const locations = useQuery(UserLocationsDocumentDocument).data?.user
     ?.locations;
@@ -261,13 +280,13 @@ export function EventForm({
   const isAllDay = useWatch({ control, name: "isAllDay" });
   const hasGuests = event.guests?.some(({ isSelf }) => !isSelf);
 
-  const finish = (scope: EventScope) => {
+  const finish = (scope: EventScope, isStillThere: boolean) => {
     window.dispatchEvent(
       new CustomEvent(REFRESH_DIARY_EVENT, {
         detail: scope === "ONE" ? undefined : "all",
       }),
     );
-    onDone("changed");
+    onDone(isStillThere);
   };
 
   const save = handleSubmit(async (values, submitEvent) => {
@@ -304,7 +323,7 @@ export function EventForm({
         await createEvent({
           variables: { input: { dataSourceId, recurrence, data } },
         });
-        finish(recurrence ? "ALL" : "ONE");
+        finish(recurrence ? "ALL" : "ONE", false);
       } catch (error) {
         await showError(error);
       }
@@ -312,7 +331,7 @@ export function EventForm({
     }
 
     if (!Object.keys(data).length) {
-      finish("ONE");
+      onDone(true);
       return;
     }
     const { submitter } = (submitEvent as React.SyntheticEvent)
@@ -325,7 +344,7 @@ export function EventForm({
     if (!scope) return;
 
     try {
-      await updateEvent({
+      const { data: result } = await updateEvent({
         variables: {
           input: {
             id: event.id,
@@ -336,7 +355,8 @@ export function EventForm({
           },
         },
       });
-      finish(scope);
+      // Not if it's another one now, in a series of its own
+      finish(scope, Boolean(result?.updateEvent?.event));
     } catch (error) {
       await showError(error);
     }
@@ -364,7 +384,7 @@ export function EventForm({
           },
         },
       });
-      finish(scope);
+      finish(scope, false);
       removeEventFromCache(client.cache, event.id);
     } catch (error) {
       await showError(error);
@@ -390,22 +410,21 @@ export function EventForm({
     };
   };
 
-  return (
-    <form
-      onSubmit={save}
-      className="flex w-full max-w-xl flex-col gap-2 text-sm"
-    >
+  const inputs: Record<EventPart, ReactNode> = {
+    summary: (
       <input
         type="text"
         aria-label="Title"
         placeholder="Title"
         required
-        autoFocus={!event.id}
+        autoFocus
         autoComplete="off"
         {...register("summary")}
-        className={`${inputClassName} pr-8 text-xl font-semibold`}
+        className={`w-full ${inputClassName}`}
       />
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+    ),
+    times: (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="flex gap-1">
           <input
             type="date"
@@ -419,6 +438,7 @@ export function EventForm({
               type="time"
               aria-label="Start time"
               required
+              autoFocus={Boolean(event.id)}
               {...registerStart("startTime")}
               className={inputClassName}
             />
@@ -446,33 +466,75 @@ export function EventForm({
         <label className="flex gap-1">
           <input type="checkbox" {...register("isAllDay")} /> All day
         </label>
+        <label className="flex gap-1">
+          <input type="checkbox" {...register("isFree")} /> Leaves me free
+        </label>
       </div>
+    ),
+    location: (
       <label className="flex gap-1">
         📍
         <input
           type="text"
           aria-label="Place"
           placeholder="Place"
+          autoFocus={Boolean(event.id)}
           autoComplete="off"
           list={datalistId}
           {...register("location")}
           className={`flex-1 ${inputClassName}`}
         />
+        <datalist id={datalistId}>
+          {locations?.map(({ id, name, knownAddresses }) => (
+            <option key={id} value={knownAddresses?.[0] ?? name} label={name} />
+          ))}
+        </datalist>
       </label>
-      <datalist id={datalistId}>
-        {locations?.map(({ id, name, knownAddresses }) => (
-          <option key={id} value={knownAddresses?.[0] ?? name} label={name} />
-        ))}
-      </datalist>
+    ),
+    description: (
       <TextAreaThatGrows
         aria-label="Notes"
         placeholder="Notes, with **bold**, [links](https://…) and - lists"
+        autoFocus={Boolean(event.id)}
         {...register("description")}
-        className="max-h-60 w-full rounded border-2 border-gray-200 p-1 focus:border-gray-500"
+        className={`block min-h-12 w-full resize-none ${inputClassName}`}
       />
-      <label className="flex gap-1">
-        <input type="checkbox" {...register("isFree")} /> Leaves me free
-      </label>
+    ),
+  };
+  const isEditing = !event.id || openParts.length > 0;
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-2 text-sm">
+      {children((part, shown) =>
+        !event.id || openParts.includes(part) ? (
+          inputs[part]
+        ) : canEdit ? (
+          <div
+            role="button"
+            tabIndex={0}
+            title={`Edit the ${partNames[part]}`}
+            onClick={(e) => {
+              // Not for a link in it, or to copy some of it
+              if ((e.target as Element).closest("a")) return;
+              if (getSelection()?.toString()) return;
+              setOpenParts([...openParts, part]);
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.target !== e.currentTarget) return;
+              // Which would save it right away
+              e.preventDefault();
+              setOpenParts([...openParts, part]);
+            }}
+            className={`${part === "times" ? "cursor-pointer" : "cursor-text"} border-b-2 border-gray-200 hover:border-gray-500`}
+          >
+            {shown ?? (
+              <span className="text-stone-400">Add {partNames[part]}</span>
+            )}
+          </div>
+        ) : (
+          shown
+        ),
+      )}
       {event.id ? null : (
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           <label className="flex gap-1">
@@ -499,24 +561,32 @@ export function EventForm({
         </div>
       )}
       {errorElement}
-      <FormButtons
-        isSubmitting={isSubmitting}
-        onCancel={() => onDone("cancelled")}
-        onDelete={event.isOrganizer ? remove : undefined}
-      >
-        <SaveButton disabled={isSubmitting}>
-          {isSubmitting && !scopeDialog
-            ? "Saving…"
-            : hasGuests
-              ? "Save quietly"
-              : "Save"}
-        </SaveButton>
-        {hasGuests ? (
-          <SaveButton value="tell" disabled={isSubmitting}>
-            Save &amp; email guests
-          </SaveButton>
-        ) : null}
-      </FormButtons>
+      {isEditing || (canEdit && event.isOrganizer) ? (
+        <FormButtons
+          isSubmitting={isSubmitting}
+          onCancel={isEditing ? () => onDone(Boolean(event.id)) : undefined}
+          onDelete={canEdit && event.isOrganizer ? remove : undefined}
+          // In reach below long notes, over the popup's padding
+          className={
+            isEditing ? "sticky -bottom-5 -mx-1 -my-2 bg-white px-1 py-2" : ""
+          }
+        >
+          {isEditing ? (
+            <SaveButton disabled={isSubmitting}>
+              {isSubmitting && !scopeDialog
+                ? "Saving…"
+                : hasGuests
+                  ? "Save quietly"
+                  : "Save"}
+            </SaveButton>
+          ) : null}
+          {isEditing && hasGuests ? (
+            <SaveButton value="tell" disabled={isSubmitting}>
+              Save &amp; email guests
+            </SaveButton>
+          ) : null}
+        </FormButtons>
+      ) : null}
       {scopeDialog}
     </form>
   );
