@@ -3,11 +3,18 @@ import { addSeconds, max, roundToNearestMinutes } from "date-fns";
 import Link from "next/link";
 import { useMemo } from "react";
 import { twMerge } from "tailwind-merge";
-import { dateMidpoint, dateToString, type cotemporality } from "../../utils";
+import {
+  dateMidpoint,
+  dateToString,
+  encodeGeohash,
+  type cotemporality,
+} from "../../utils";
 import { DiaryAgendaDayCreateEvent } from "./DiaryAgendaDayCreateEvent";
 import { DiaryAgendaDayCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
+import { DiaryAgendaDayLocationChangeWeather } from "./DiaryAgendaDayLocationChangeWeather";
 import { NowDividerEntry } from "./diaryUtils";
+import { useLocationHere } from "./TodoLocation";
 
 export function DiaryAgendaDayNow({
   date,
@@ -24,6 +31,7 @@ export function DiaryAgendaDayNow({
   timeZone: string;
   className?: string;
 }) {
+  const here = useLocationHere();
   const iconTxt = useMemo(
     () => <span className="text-[10px] font-bold text-[#EDAB00]">NOW</span>,
     [],
@@ -56,7 +64,7 @@ export function DiaryAgendaDayNow({
       iconTxt={iconTxt}
       cotemporality="current"
       className={twMerge("now-divider pt-0.5 pb-1.5", className)}
-      contentClassName="gap-2"
+      contentClassName="flex-wrap gap-x-2 gap-y-1"
     >
       <DiaryAgendaDayCreateTodo date={newTodoDate} />
       <Link
@@ -81,6 +89,26 @@ export function DiaryAgendaDayNow({
           timeZone,
         })}
       </span>
+      {here ? (
+        // Looks like a LocationChange. Beside the buttons if there's room, also
+        // for the weather to come, otherwise below them. A long name is cut short
+        // instead of widening the whole day.
+        <span className="flex grow basis-36 items-center gap-1 self-center text-xs leading-none font-medium text-stone-600 contain-inline-size [font-variant:small-caps] *:[span]:shrink-0">
+          <Link
+            prefetch={false}
+            href={`/diary/locations/${here.id}`}
+            title={`You're at ${here.name}`}
+            className="truncate py-0.5"
+          >
+            📍 {here.name}
+          </Link>
+          <DiaryAgendaDayLocationChangeWeather
+            date={now}
+            geohash={encodeGeohash(here.latitude!, here.longitude!, 6)}
+            now={now}
+          />
+        </span>
+      ) : null}
     </DiaryAgendaDayEntry>
   );
 }
