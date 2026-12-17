@@ -1,5 +1,6 @@
 import { authUser } from "../auth";
 import { SignOutButton } from "./SignOutButton";
+import { UserStuffPosition } from "./UserStuffPosition";
 import { UserStuffTimeZoneForm } from "./UserStuffTimeZoneForm";
 
 export default async function UserStuffSettings() {
@@ -20,6 +21,7 @@ export default async function UserStuffSettings() {
         <SignOutButton />
       </p>
       <UserStuffTimeZoneForm timeZone={user.timeZone} />
+      <UserStuffPosition />
     </div>
   ) : (
     <div>
