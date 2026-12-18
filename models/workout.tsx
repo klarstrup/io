@@ -1,6 +1,5 @@
 import type { TZDate } from "@date-fns/tz";
 import { add, isAfter, max, type Duration as DateFnsDuration } from "date-fns";
-import type { WithId } from "mongodb";
 import Grade from "../grades";
 import type {
   GQDuration,
@@ -75,18 +74,6 @@ export interface WorkoutExerciseSetInput {
   value: number;
   assistType?: AssistType | null;
 }
-
-export type SetAndLocationAndWorkout = readonly [
-  WorkoutExerciseSet,
-  WithId<LocationData> | undefined,
-  WithId<WorkoutData>,
-];
-
-export type ExerciseSetWithExerciseDataAndLocationsAndWorkouts = readonly [
-  ExerciseData,
-  SetAndLocationAndWorkout[],
-  WithId<WorkoutData>[],
-];
 
 // This is a helper function to determine if an exercise is a climbing exercise,
 // meaning that its set inputs are a specific shape and can be presented in a

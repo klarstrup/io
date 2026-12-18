@@ -2735,5 +2735,3 @@ export const typeDefs = gql`
 `;
 
 export const schema = makeExecutableSchema({ typeDefs, resolvers });
-
-export const dynamic = "force-dynamic";

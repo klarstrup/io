@@ -9,7 +9,6 @@ import {
   TouchSensor,
   type UniqueIdentifier,
   useDndContext,
-  useDroppable,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
@@ -56,27 +55,6 @@ import {
   type JournalEntry,
   type NowDividerEntry,
 } from "./diaryUtils";
-
-export function TodoDroppable(props: { children: ReactNode; date: Date }) {
-  const { isOver, setNodeRef } = useDroppable({
-    id: "droppable-day-" + props.date.toISOString().split("T")[0]!,
-    data: { date: props.date },
-  });
-
-  return (
-    <div
-      ref={setNodeRef}
-      className={
-        "flex flex-col items-center lg:h-full lg:w-[30vw] lg:max-w-xl lg:items-stretch " +
-        (isOver
-          ? "rounded-lg outline-4 outline-offset-4 outline-purple-500"
-          : "")
-      }
-    >
-      {props.children}
-    </div>
-  );
-}
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`

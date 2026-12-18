@@ -16,7 +16,7 @@ import type { SnapCalorie } from "./snapcalorie";
 import type { Withings } from "./withings";
 
 // Kept apart from the form schemas here so client code can use them without zod
-export { DataSource, exerciseIdToDataSourceMapping } from "./dataSource";
+export { DataSource } from "./dataSource";
 
 type UserDataSourceConfig =
   | {
