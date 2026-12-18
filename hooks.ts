@@ -380,6 +380,9 @@ export function useInView({
   return result;
 }
 
+/** Of every useClickOutside that has something to dismiss */
+const clickOutsideRefs = new Set<RefObject<HTMLElement | null>>();
+
 export const useClickOutside = (
   ref: RefObject<HTMLElement | null>,
   callback: () => void,
@@ -389,6 +392,16 @@ export const useClickOutside = (
   // A press that began in it, like selecting text and letting go outside it,
   // ends in a click outside it
   const pressedInsideRef = useRef(false);
+  // One inside it gets to dismiss its own first, like a form saving what's typed
+  // in it, which this one closing would take away before it could
+  const hasOneInside = () =>
+    [...clickOutsideRefs].some(
+      (other) =>
+        other !== ref &&
+        other.current &&
+        other.current !== ref.current &&
+        ref.current?.contains(other.current),
+    );
   const handlePointerDown = useEvent((event: PointerEvent) => {
     pressedInsideRef.current =
       !!ref.current && event.composedPath().includes(ref.current);
@@ -399,7 +412,7 @@ export const useClickOutside = (
     // Unlike event.target's current ancestors, the path still holds if the click
     // itself already caused the target to be removed from the DOM
     if (!ref.current || event.composedPath().includes(ref.current)) return;
-    if (wasPressedInside) return;
+    if (wasPressedInside || hasOneInside()) return;
 
     // What it landed on must not act on it too
     event.preventDefault();
@@ -409,6 +422,7 @@ export const useClickOutside = (
   const handleKeyDown = useEvent((event: KeyboardEvent) => {
     // Escape does the same, unless what it was pressed in used it, like a menu
     if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (hasOneInside()) return;
 
     // A popup around it stays open
     event.preventDefault();
@@ -417,12 +431,14 @@ export const useClickOutside = (
 
   useEffect(() => {
     if (!isActive) return;
+    clickOutsideRefs.add(ref);
     // Capturing, to get the click before what it landed on does
     document.addEventListener("pointerdown", handlePointerDown, true);
     document.addEventListener("click", handleClick, true);
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
+      clickOutsideRefs.delete(ref);
       document.removeEventListener("pointerdown", handlePointerDown, true);
       document.removeEventListener("click", handleClick, true);
       document.removeEventListener("keydown", handleKeyDown);
