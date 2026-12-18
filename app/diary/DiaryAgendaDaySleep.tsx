@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState } from "react";
 import { twMerge } from "tailwind-merge";
+import { showCouldntSave } from "../../components/CouldntSave";
 import { Button } from "../../components/FormButtons";
 import {
   type GQSleep,
@@ -236,7 +237,8 @@ export default function DiaryAgendaDaySleep({
       setStatus(null);
       return true;
     } catch (error) {
-      console.error("Failed to edit sleep:", error);
+      // Also says so when it was dragged, with its panel closed
+      showCouldntSave(error);
       undo?.();
       setStatus("failed");
       return false;
