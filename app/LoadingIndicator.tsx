@@ -3,7 +3,8 @@
 import { useIsMutating } from "@tanstack/react-query";
 import { useApolloNetworkStatus } from "../ApolloWrapper";
 
-export default function LoadingIndicator() {
+/** The page has one, and so does a popup, as the page's is dimmed behind it */
+export default function LoadingIndicator({ inPopup }: { inPopup?: boolean }) {
   const networkStatus = useApolloNetworkStatus();
   const numPendingActions = useIsMutating();
   const isLoading =
@@ -18,7 +19,15 @@ export default function LoadingIndicator() {
   // every frame, and resumes from where it was.
 
   return (
-    <div className="pointer-events-none fixed top-4 right-4 z-200 flex items-center justify-center p-4">
+    <div
+      data-loading-indicator
+      className={
+        "pointer-events-none fixed top-4 right-4 z-200 flex items-center justify-center p-4" +
+        (inPopup
+          ? ""
+          : " [body:has(dialog[open]_[data-loading-indicator])_&]:invisible")
+      }
+    >
       <span
         className={
           "animate-spin text-4xl" +

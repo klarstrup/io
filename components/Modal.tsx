@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { twMerge } from "tailwind-merge";
+import LoadingIndicator from "../app/LoadingIndicator";
 import { useDismiss } from "../hooks/useDismiss";
 import { useIsSSR } from "../hooks/useIsSSR";
 import { buttonClassName } from "./FormButtons";
@@ -112,6 +113,7 @@ export function Modal<R extends string>({
       }}
       className="m-0 size-full max-h-none max-w-none items-center justify-center overscroll-contain bg-transparent backdrop:bg-black/50 backdrop:backdrop-blur-xs open:flex"
     >
+      <LoadingIndicator inPopup />
       <div
         onClick={(e) => e.stopPropagation()}
         className="relative flex max-h-[min(90dvh,100dvh-5.5rem)] max-w-[90vw] flex-col"
