@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useClickOutside } from "../../hooks";
 
 export function DiaryAgendaDayCreateExpander({
   children,
@@ -9,9 +10,12 @@ export function DiaryAgendaDayCreateExpander({
   inactiveButtonClassName?: string;
 }) {
   const [isActive, setIsActive] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, () => setIsActive(false), isActive);
 
   return (
     <div
+      ref={ref}
       className={
         "relative flex items-center gap-1 whitespace-nowrap " +
         (isActive ? "rounded-b-none" : "cursor-pointer")
@@ -33,7 +37,12 @@ export function DiaryAgendaDayCreateExpander({
           ➕
         </div>
       </button>
-      {isActive && children}
+      {/* Over what's next to it, and not pushing it aside */}
+      {isActive && (
+        <div className="absolute top-1/2 left-full z-10 ml-1 flex -translate-y-1/2 items-center gap-1">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
