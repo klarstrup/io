@@ -94,6 +94,14 @@ function UserStuffLocationForm({
 
   const isDisabled = isSubmitting;
   const coordinates = parseCoordinates(watch("coordinates"));
+  const addresses = watch("knownAddresses")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  // The coordinates are where the current address is
+  const isCurrentAddressNew =
+    addresses[0] !== location.knownAddresses?.[0] &&
+    watch("coordinates") === defaultValues.coordinates;
 
   return (
     <form
@@ -166,13 +174,36 @@ function UserStuffLocationForm({
           Favorite: <input type="checkbox" {...register("isFavorite")} />
         </label>
         <label>
-          Known Addresses (line separated):
+          Addresses, the current one first. Older ones still match:
           <TextAreaThatGrows
             {...register("knownAddresses")}
             placeholder={`123 Main St\n456 Elm St`}
             className="-mt-px -mb-px w-full bg-transparent p-0.5 font-mono text-sm"
           />
         </label>
+        {addresses.length > 1 ? (
+          <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-gray-500">
+            Make current:
+            {addresses.slice(1).map((address) => (
+              <button
+                key={address}
+                type="button"
+                className="cursor-pointer underline"
+                onClick={() =>
+                  setValue(
+                    "knownAddresses",
+                    [address, ...addresses.filter((a) => a !== address)].join(
+                      "\n",
+                    ),
+                    { shouldDirty: true },
+                  )
+                }
+              >
+                {address}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <label>
           Coordinates (latitude, longitude):
           <div className="flex items-center gap-1">
@@ -245,6 +276,10 @@ function UserStuffLocationForm({
           {errors.coordinates ? (
             <div className="text-xs text-red-600">
               {errors.coordinates.message}
+            </div>
+          ) : isCurrentAddressNew && lookup === null ? (
+            <div className="text-xs font-semibold text-[#b07d00]">
+              The current address changed, 🔎 looks up where it is
             </div>
           ) : lookup ? (
             <div className="text-xs text-gray-500">
