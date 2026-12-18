@@ -1001,25 +1001,67 @@ export function DiaryAgendaDay({
   // Once the date has changed, that's done right away, and from where the
   // loaded days end, as the page can have been hidden for days.
   //
-  // Changing a repeating event can change any of them though.
+  // Changing a repeating event can change any of them though. And the days on
+  // screen are refreshed too, when they're ones scrolled to.
   const isMissingDays =
     !selectedDayStart &&
     laterCursor(loadedRange.before, before) !== loadedRange.before;
   const refreshDays = (isEveryDay = false) => {
-    client
-      .query({
-        query: UserJournalEntriesDocument,
-        variables: selectedDayStart
-          ? variables
-          : isEveryDay
-            ? {
-                after: loadedRange.after,
-                before: laterCursor(loadedRange.before, before),
-              }
-            : { after: earlierCursor(after, loadedRange.before), before },
-        fetchPolicy: "network-only",
-        errorPolicy: journalEntriesErrorPolicy,
-      })
+    const ranges = [
+      selectedDayStart
+        ? variables
+        : isEveryDay
+          ? {
+              after: loadedRange.after,
+              before: laterCursor(loadedRange.before, before),
+            }
+          : { after: earlierCursor(after, loadedRange.before), before },
+    ];
+    if (!selectedDayStart && !isEveryDay) {
+      const daysOnScreen = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-day]"),
+      )
+        .filter((day) => {
+          const rect = day.getBoundingClientRect();
+          return (
+            rect.right > 0 &&
+            rect.bottom > 0 &&
+            rect.left < window.innerWidth &&
+            rect.top < window.innerHeight
+          );
+        })
+        .map((day) => stringToDate(day.dataset.day!));
+      if (daysOnScreen.length) {
+        const onScreen = {
+          after: dateToString(min(daysOnScreen)),
+          before: dateToString(
+            endOfDayButItRespectsDayStartHour(addDays(max(daysOnScreen), 1)),
+          ),
+        };
+        // As one with the days around today, if they're next to each other
+        if (
+          stringToDate(onScreen.after) > stringToDate(before) ||
+          stringToDate(onScreen.before) < stringToDate(after)
+        ) {
+          ranges.push(onScreen);
+        } else {
+          ranges[0] = {
+            after: earlierCursor(ranges[0]!.after, onScreen.after),
+            before: laterCursor(before, onScreen.before),
+          };
+        }
+      }
+    }
+    Promise.all(
+      ranges.map((variables) =>
+        client.query({
+          query: UserJournalEntriesDocument,
+          variables,
+          fetchPolicy: "network-only",
+          errorPolicy: journalEntriesErrorPolicy,
+        }),
+      ),
+    )
       .then(() => {
         setLoadedRange((loadedRange) => ({
           ...loadedRange,
