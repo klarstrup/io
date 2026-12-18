@@ -2,8 +2,8 @@
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
 import { getDayOfYear } from "date-fns";
+import Link from "next/link";
 import { useMemo, useState } from "react";
-import { FieldSetY } from "../../components/FieldSet";
 import { DiaryAgendaDayDayBacklogTodosDocument } from "../../graphql.generated/graphql";
 import { useVisibilityAwarePollInterval } from "../../hooks";
 import { useUserPosition } from "../../hooks/useUserPosition";
@@ -67,29 +67,42 @@ export default function DiaryAgendaDayDayBacklog({
 
   return (
     backlogTodos.length > 0 && (
-      <FieldSetY
-        className="mt-2 mb-4 flex w-full max-w-lg flex-wrap justify-evenly gap-1 bg-[#edab00]/10 p-0 pt-1 lg:max-w-none"
-        legend={null}
-      >
-        {todosToShow.map((todo) => (
-          <DiaryAgendaDayTodo
-            todo={todo}
-            key={todo.id}
-            className={"inline-flex"}
-            timeZone={timeZone}
-            backlog
-            showLocation
-          />
-        ))}
-        {backlogTodos.length > 4 ? (
-          <button
-            className="flex w-full max-w-md cursor-pointer items-center justify-center rounded-t-md bg-amber-800/20 p-1 text-xs font-bold text-[#edab00] hover:bg-amber-800/30"
-            onClick={() => setIsExpanded(!isExpanded)}
-          >
-            {isExpanded ? "Show fewer" : "Show more"}
-          </button>
-        ) : null}
-      </FieldSetY>
+      <>
+        {/* Like a day's heading, with how many there are for its date */}
+        <div className="mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 leading-normal text-shadow-md text-shadow-white xl:max-w-none">
+          <Link prefetch={false} href="/lists" className="font-bold">
+            Backlog
+          </Link>{" "}
+          <span className="w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums">
+            ({backlogTodos.length})
+          </span>
+        </div>
+        {/* Side by side, the wheel moves along the days, except in a day's box,
+            which this then scrolls like */}
+        <div className="diary-agenda-day-entry mx-auto mb-4 flex w-full max-w-lg flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-100/85 p-1.5 lg:min-h-0 lg:overflow-y-auto xl:max-w-none">
+          {todosToShow.map((todo) => (
+            <DiaryAgendaDayTodo
+              todo={todo}
+              key={todo.id}
+              // An open one gets the line to itself
+              className="max-w-full bg-transparent p-0 has-[textarea]:w-full"
+              timeZone={timeZone}
+              backlog
+              showLocation
+            />
+          ))}
+          {backlogTodos.length > 4 ? (
+            <button
+              className="cursor-pointer px-1 text-sm font-semibold text-black/60 underline"
+              onClick={() => setIsExpanded(!isExpanded)}
+            >
+              {isExpanded
+                ? "Show fewer"
+                : `${backlogTodos.length - todosToShow.length} more`}
+            </button>
+          ) : null}
+        </div>
+      </>
     )
   );
 }

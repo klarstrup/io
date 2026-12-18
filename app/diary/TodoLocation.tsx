@@ -51,7 +51,9 @@ export function TodoLocationSelect({
 export function TodoLocationName({ locationId }: { locationId: string }) {
   const name = useLocations()?.find(({ id }) => id === locationId)?.name;
   return name ? (
-    <span className="text-[0.666rem] opacity-75">📍 {name}</span>
+    <span className="shrink-0 text-[0.666rem] whitespace-nowrap opacity-75">
+      📍 {name}
+    </span>
   ) : null;
 }
 

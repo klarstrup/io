@@ -64,7 +64,9 @@ function DiaryAgendaDayDayImpl({
     <div
       data-day={date}
       className={
-        "flex flex-col items-center lg:h-full lg:w-[30vw] lg:max-w-xl lg:items-stretch"
+        "flex flex-col items-center lg:h-full lg:w-[30vw] lg:max-w-xl lg:items-stretch" +
+        // The backlog below today scrolls in what's left of the screen
+        (isToday ? " lg:max-h-[calc(100dvh-6.5rem)]" : "")
       }
     >
       <div
@@ -141,6 +143,10 @@ function DiaryAgendaDayDayImpl({
         className={
           "diary-agenda-day-entry z-4 w-full border-0 " +
           "mx-auto mb-1 flex max-w-lg flex-0! flex-col items-stretch p-0 transition-colors lg:max-h-[calc(80vh-80px)] lg:overflow-x-hidden lg:overflow-y-auto xl:max-w-none " +
+          // Leaves a few lines for the backlog
+          (isToday
+            ? "lg:max-h-[min(80vh-80px,100dvh-16rem)] lg:shrink-0! "
+            : "") +
           (isSelectedDay
             ? "bg-white/90"
             : (dayRange.start < now && allCompleted) || dayRange.end < now
