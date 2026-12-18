@@ -15,10 +15,13 @@ import { useDismiss } from "../hooks/useDismiss";
 import { useIsSSR } from "../hooks/useIsSSR";
 import { buttonClassName } from "./FormButtons";
 
-/** Above it, as what's in it scrolls */
+/**
+ * Below it, as what's in it scrolls, with a form's buttons right after it. A
+ * Save there takes its place, for there to be one thing to press.
+ */
 const closeButtonProps = {
   type: "button",
-  className: `absolute right-0 bottom-full mb-1.5 ${buttonClassName}`,
+  className: `absolute left-0 top-full mt-1.5 w-23 group-has-[.popup-buttons_[type=submit]]/popup:hidden ${buttonClassName}`,
   children: (
     <>
       <span className="rotate-45 text-sm">➕</span> Close
@@ -116,7 +119,7 @@ export function Modal<R extends string>({
       <LoadingIndicator inPopup />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative flex max-h-[min(90dvh,100dvh-5.5rem)] max-w-[90vw] flex-col"
+        className="group/popup relative flex max-h-[min(90dvh,100dvh-5.5rem)] max-w-[90vw] flex-col"
       >
         {children}
         <button

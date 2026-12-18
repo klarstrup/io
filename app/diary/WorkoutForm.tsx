@@ -960,9 +960,18 @@ export function WorkoutForm<R extends string>({
             </div>
           ) : null}
           {isDirty && !isEmpty ? (
-            <SaveButton disabled={isSubmitting}>
-              {workout ? "Update" : "Create"}
-            </SaveButton>
+            <>
+              <SaveButton disabled={isSubmitting}>
+                {workout ? "Update" : "Create"}
+              </SaveButton>
+              <button
+                type="button"
+                onClick={dismiss}
+                className="cursor-pointer px-1"
+              >
+                Close
+              </button>
+            </>
           ) : null}
         </FormButtons>
       </form>

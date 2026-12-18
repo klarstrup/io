@@ -14,7 +14,7 @@ import {
   roundToNearestMinutes,
 } from "date-fns";
 import Image from "next/image";
-import { Fragment, use, useRef, useState } from "react";
+import { Fragment, use, useEffect, useRef, useState } from "react";
 import { CouldntLoad } from "../../components/CouldntLoad";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
@@ -337,6 +337,9 @@ function EventPopup({
   // Starts over once it's saved or cancelled. Next.js keeps it for when it's
   // opened again as well, which is for another one if it's new.
   const [key, setKey] = useState(0);
+  // And when it's closed, as what was typed there but not saved would look
+  // saved the next time it's opened
+  useEffect(() => () => setKey((key) => key + 1), []);
   const close = () => ref.current?.closest("dialog")?.close();
   const canEdit = Boolean(event.version && canEditCalendars);
 

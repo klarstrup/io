@@ -573,11 +573,6 @@ export function EventForm({
       {isEditing || (canEdit && event.isOrganizer) ? (
         <FormButtons
           isSubmitting={isSubmitting}
-          onCancel={
-            isEditing && !isSubmitting
-              ? () => onDone(Boolean(event.id))
-              : undefined
-          }
           onDelete={canEdit && event.isOrganizer ? remove : undefined}
           className={belowPopupClassName}
         >
@@ -590,6 +585,16 @@ export function EventForm({
             <SaveButton value="tell" disabled={isSubmitting}>
               Save &amp; email
             </SaveButton>
+          ) : null}
+          {isEditing ? (
+            <button
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => onDone(false)}
+              className="cursor-pointer px-1 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Close
+            </button>
           ) : null}
         </FormButtons>
       ) : null}
