@@ -1312,7 +1312,8 @@ export function DiaryAgendaDay({
   }, [isSSR, scrollToNow]);
 
   useInterval(() => {
-    if (isIdle) scrollToNow();
+    // Not from under a popup that's being read
+    if (isIdle && !document.querySelector("dialog[open]")) scrollToNow();
   }, 5000);
 
   // Where the day in view was before earlier days were added in front of it,
