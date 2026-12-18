@@ -46,10 +46,10 @@ function RepeatingEventDialog({
                 key={scope}
                 type="button"
                 onClick={() => onAnswer(scope)}
-                className="flex w-full cursor-pointer items-center gap-4 p-3 text-left hover:bg-blue-50"
+                className="flex w-full cursor-pointer items-center gap-4 p-3 text-left hover:bg-[#ff0]"
               >
                 <span className="w-20 shrink-0 text-center font-semibold">
-                  <span aria-hidden className="block text-base text-blue-500">
+                  <span aria-hidden className="block text-base">
                     {dots}
                   </span>
                   {label}
