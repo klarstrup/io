@@ -156,6 +156,7 @@ export function DiaryAgendaDayTrip({
                       : null
                   }
                   location={trip.toLocation.name}
+                  date={lastLeg.end}
                 />
               </span>
             ) : (

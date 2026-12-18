@@ -13,9 +13,12 @@ import { getJournalEntryPrincipalDate } from "./diaryUtils";
 /** Names an address, as a new location or as another address of an existing one */
 function AddLocationForm({
   address,
+  date,
   onDismiss,
 }: {
   address: string;
+  /** When what's at the address is */
+  date: Date;
   onDismiss: () => void;
 }) {
   const client = useApolloClient();
@@ -35,7 +38,9 @@ function AddLocationForm({
         if (!user || typeof name !== "string") return;
         setStatus("saving");
         try {
-          await addAddressToLocation(user.id, name, address);
+          // What's coming up is at the location's current address
+          const isCurrent = +new Date(date) > Date.now() - 24 * 60 * 60 * 1000;
+          await addAddressToLocation(user.id, name, address, isCurrent);
           await client.refetchQueries({
             include: [UserLocationsDocumentDocument],
           });
@@ -82,9 +87,11 @@ function AddLocationForm({
 export function LocationChangePlace({
   locationId,
   location,
+  date,
 }: {
   locationId: string | null;
   location: string;
+  date: Date;
 }) {
   const [isAdding, setIsAdding] = useState(false);
 
@@ -116,6 +123,7 @@ export function LocationChangePlace({
       {isAdding ? (
         <AddLocationForm
           address={location}
+          date={date}
           onDismiss={() => setIsAdding(false)}
         />
       ) : (
@@ -160,6 +168,7 @@ export function DiaryAgendaDayLocationChange({
         <LocationChangePlace
           locationId={locationChange.locationId}
           location={locationChange.location}
+          date={locationChange.end}
         />
         <DiaryAgendaDayLocationChangeWeather
           date={locationChange.end}

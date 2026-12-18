@@ -484,6 +484,8 @@ export async function addAddressToLocation(
   userId: string,
   locationName: string,
   address: string,
+  /** Whether the location is there now, and not just was */
+  isCurrent: boolean,
 ) {
   const user = await authUser();
   if (!user || user.id !== userId) throw new Error("Unauthorized");
@@ -496,27 +498,37 @@ export async function addAddressToLocation(
   const now = new Date();
   // Ignores case, so that "home" doesn't become a second "Home"
   const collation = { locale: "en", strength: 2 };
+  const before = await Locations.findOne({ userId, name }, { collation });
+  // The first known address is the current one
+  const others = (before?.knownAddresses ?? []).filter(
+    (other) => other !== knownAddress,
+  );
+  const knownAddresses =
+    isCurrent || !others.length
+      ? [knownAddress, ...others]
+      : [...others, knownAddress];
   await Locations.updateOne(
     { userId, name },
     {
-      $addToSet: { knownAddresses: knownAddress },
-      $set: { updatedAt: now },
+      $set: { knownAddresses, updatedAt: now },
       $setOnInsert: { createdAt: now },
     },
     { upsert: true, collation },
   );
-  const location = await Locations.findOne({ userId, name }, { collation });
 
-  if (location && !location.point) {
+  if (!before?.point || knownAddresses[0] !== before.knownAddresses?.[0]) {
     // The location is saved whether or not it can be found on the map
-    const found = await geocodeLocation(location).catch((error: unknown) => {
-      console.error("Failed to look up location:", error);
-      return null;
-    });
+    const found = await geocodeLocation({ name, knownAddresses }).catch(
+      (error: unknown) => {
+        console.error("Failed to look up location:", error);
+        return null;
+      },
+    );
     if (found) {
       await Locations.updateOne(
-        { _id: location._id },
+        { userId, name },
         { $set: { point: toPoint(found) } },
+        { collation },
       );
     }
   }
