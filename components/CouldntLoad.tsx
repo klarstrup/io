@@ -10,7 +10,12 @@ export function CouldntLoad({ onRetry }: { onRetry: () => Promise<unknown> }) {
   if (!session && !isPending && !error) return <SignIn />;
 
   return (
-    <div role="alert" className="flex items-center gap-2 text-sm">
+    // A ModalSheet is no bigger than it, like with a ModalNote
+    <div
+      role="alert"
+      data-modal-note
+      className="flex items-center gap-2 text-sm"
+    >
       Couldn’t load it
       <button
         type="button"
