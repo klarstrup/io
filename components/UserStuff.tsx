@@ -1,10 +1,11 @@
 "use client";
 import { useApolloClient } from "@apollo/client/react";
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import DashBar from "../app/diary/DashBar";
 import { REFRESH_DIARY_EVENT } from "../app/diary/diaryUtils";
 import { UserLayoutLinks } from "../app/user/UserLayoutLinks";
+import { useClickOutside } from "../hooks";
 import { BrokenSourcesBadge } from "./BrokenSourcesBadge";
 import { CouldntSave } from "./CouldntSave";
 import { GraphQLListener } from "./GraphQLListener";
@@ -13,6 +14,8 @@ import UserStuffLink from "./UserStuffLink";
 export default function UserStuff() {
   const currentHref = usePathname();
   const [isSettingsBarOpen, setIsSettingsBarOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, () => setIsSettingsBarOpen(false), isSettingsBarOpen);
 
   useEffect(() => {
     if (currentHref !== "/user/settings") {
@@ -27,6 +30,7 @@ export default function UserStuff() {
   // the diary is redrawn on every frame of a scroll.
   return (
     <div
+      ref={ref}
       className="fixed left-1/2 z-50 flex max-w-[calc(100%-2.5rem)] -translate-x-1/2 transform items-center gap-x-2 rounded-2xl border border-[yellow]/25 bg-[#dea828]/90 py-0.5 pr-0 pl-2 sm:gap-2 lg:z-6 pointer-coarse:bottom-2 pointer-fine:top-4"
       style={{
         boxShadow:
