@@ -971,8 +971,8 @@ export function DiaryAgendaDay({
   // can the pages linked to from here, instead of nothing happening until then.
   //
   // Once the days have come though, which are asked for anew a moment after the
-  // diary opens from what's saved, and on a slow connection all of this would
-  // be in their way.
+  // diary opens from what's saved, and then the rest of what's on screen. On a
+  // slow connection all of this would be in their way.
   const router = useRouter();
   const [isPastOpening, setIsPastOpening] = useState(false);
   useEffect(() => {
@@ -982,17 +982,26 @@ export function DiaryAgendaDay({
   const hasPrefetchedRef = useRef(false);
   useEffect(() => {
     if (!isPastOpening || loading || hasPrefetchedRef.current) return;
-    hasPrefetchedRef.current = true;
-    router.prefetch("/diary/entries/Event:any");
-    router.prefetch("/diary/2026-01-01/workout");
-    router.prefetch("/diary/2026-01-01/workout/any");
-    router.prefetch("/diary/exercises/1");
-    router.prefetch("/diary/locations/any");
-    router.prefetch("/diary/2026-01-01");
-    router.prefetch("/lists");
-    router.prefetch("/calendar");
-    router.prefetch("/user/goals");
-  }, [router, isPastOpening, loading]);
+    const interval = setInterval(() => {
+      const isLoadingAnything = Array.from(
+        client.getObservableQueries("active"),
+      ).some((query) => query.getCurrentResult().loading);
+      if (isLoadingAnything) return;
+
+      clearInterval(interval);
+      hasPrefetchedRef.current = true;
+      router.prefetch("/diary/entries/Event:any");
+      router.prefetch("/diary/2026-01-01/workout");
+      router.prefetch("/diary/2026-01-01/workout/any");
+      router.prefetch("/diary/exercises/1");
+      router.prefetch("/diary/locations/any");
+      router.prefetch("/diary/2026-01-01");
+      router.prefetch("/lists");
+      router.prefetch("/calendar");
+      router.prefetch("/user/goals");
+    }, 250);
+    return () => clearInterval(interval);
+  }, [client, router, isPastOpening, loading]);
 
   // The days loaded during this visit. The cached connection also holds the days
   // loaded in earlier visits (it's persisted to localStorage), so its cursors
