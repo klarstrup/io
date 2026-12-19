@@ -16,7 +16,6 @@ import { useIsSSR } from "../../hooks/useIsSSR";
 import { useUserPosition } from "../../hooks/useUserPosition";
 import useTrendingNumber from "../../hooks/useTrendingNumber";
 import { useSession } from "../../lib/auth-client";
-import { DataSource } from "../../sources/dataSource";
 import {
   decodeGeohash,
   DEFAULT_TIMEZONE,
@@ -45,21 +44,10 @@ gql`
         value
       }
       availableBalance
-      dataSources {
+      # Just the two that are read here: all of them, with their statuses, are
+      # nine tenths of the answer
+      withingsSources: dataSources(source: "withings") {
         id
-        name
-        paused
-        createdAt
-        updatedAt
-        lastSyncedAt
-        lastSuccessfulAt
-        lastSuccessfulRuntime
-        lastResult
-        lastFailedAt
-        lastFailedRuntime
-        lastAttemptedAt
-        lastError
-        source
         url
       }
       weatherSources: dataSources(source: "tomorrow") {
@@ -263,9 +251,7 @@ export default function DashBar() {
     );
 
   // Their own page at Withings, which its other pages are beside
-  const withingsUrl = data?.user?.dataSources?.find(
-    (source) => source.source === DataSource.Withings,
-  )?.url;
+  const withingsUrl = data?.user?.withingsSources?.[0]?.url;
 
   return (
     <Masonry
