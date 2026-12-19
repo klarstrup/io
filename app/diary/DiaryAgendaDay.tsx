@@ -950,14 +950,20 @@ export function DiaryAgendaDay({
 
   const { data: userLocationsData } = useQuery(UserLocationsDocument);
 
-  const { data, loading, error, refetch } = useQuery(
-    UserJournalEntriesDocument,
-    {
-      variables,
-      fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
-      errorPolicy: journalEntriesErrorPolicy,
-    },
-  );
+  const {
+    data: fetchedData,
+    previousData,
+    loading,
+    error,
+    refetch,
+  } = useQuery(UserJournalEntriesDocument, {
+    variables,
+    fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
+    errorPolicy: journalEntriesErrorPolicy,
+  });
+  // With this error policy, a refetch that fails altogether leaves the query
+  // without data, though what it had is still cached
+  const data = fetchedData ?? previousData;
 
   // Every entry's popup is the same page, which then opens without asking the
   // server for it, and so are the workouts'. Those of exercises and locations

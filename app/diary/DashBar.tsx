@@ -198,9 +198,13 @@ export default function DashBar() {
     isPending: sessionPending,
     error: sessionError,
   } = useSession();
-  const { data } = useQuery(GetLatestWeightEntryDocument, {
-    errorPolicy: "all",
-  });
+  const { data: fetchedData, previousData } = useQuery(
+    GetLatestWeightEntryDocument,
+    { errorPolicy: "all" },
+  );
+  // With this error policy, a refetch that fails altogether leaves the query
+  // without data, though what it had is still cached
+  const data = fetchedData ?? previousData;
   const inboxEmailCount = useQuery(GetInboxEmailCountDocument, {
     errorPolicy: "all",
   }).data?.user?.inboxEmailCount;
