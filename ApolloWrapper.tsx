@@ -2,6 +2,7 @@
 
 import { ApolloLink, HttpLink } from "@apollo/client";
 import { BatchHttpLink } from "@apollo/client/link/batch-http";
+import { PersistedQueryLink } from "@apollo/client/link/persisted-queries";
 import {
   ApolloClient,
   ApolloNextAppProvider,
@@ -63,6 +64,14 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
       }
     }
 
+    const httpLink = ApolloLink.split(
+      // Every weather badge has its own query, so send the ones
+      // that start together as one request
+      (operation) => operation.operationName === "DiaryWeather",
+      new BatchHttpLink({ uri: graphqlUri, batchInterval: 20 }),
+      new HttpLink({ uri: graphqlUri }),
+    );
+
     const client = new ApolloClient({
       devtools: { enabled: true },
       cache,
@@ -78,12 +87,28 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
               hideCouldntSaveLink,
               createInOrderLink(),
               link,
+              // A query goes as a short id of its text, which is most of what's
+              // sent, and slow to send on a bad connection. The server keeps
+              // the texts it has seen, and asks for one it hasn't, like after
+              // a deploy. Changes go as they are, to not be sent twice then.
+              // Only secure pages can make the ids.
               ApolloLink.split(
-                // Every weather badge has its own query, so send the ones
-                // that start together as one request
-                (operation) => operation.operationName === "DiaryWeather",
-                new BatchHttpLink({ uri: graphqlUri, batchInterval: 20 }),
-                new HttpLink({ uri: graphqlUri }),
+                (operation) =>
+                  operation.operationType === "query" &&
+                  Boolean(globalThis.crypto?.subtle),
+                new PersistedQueryLink({
+                  sha256: async (text) =>
+                    Array.from(
+                      new Uint8Array(
+                        await crypto.subtle.digest(
+                          "SHA-256",
+                          new TextEncoder().encode(text),
+                        ),
+                      ),
+                      (byte) => byte.toString(16).padStart(2, "0"),
+                    ).join(""),
+                }).concat(httpLink),
+                httpLink,
               ),
             ]),
       clientAwareness: {
