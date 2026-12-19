@@ -14,9 +14,27 @@ export default function ApolloFucker() {
         // @ts-expect-error - failed to monkey patch this in the types
         if (cache._io_wasRestoredFromLocalStorage) {
           requestIdleCallback(() => {
-            client.refetchObservableQueries().catch(() => {
-              // don't care
-            });
+            // The diary's days first, as on a slow connection everything asked
+            // for at once takes as long as all of it together
+            const isDays = (queryName?: string) =>
+              queryName === "UserJournalEntries";
+            client
+              .refetchQueries({
+                include: "active",
+                onQueryUpdated: ({ queryName }) => isDays(queryName),
+              })
+              .catch(() => {
+                // don't care
+              })
+              .then(() =>
+                client.refetchQueries({
+                  include: "active",
+                  onQueryUpdated: ({ queryName }) => !isDays(queryName),
+                }),
+              )
+              .catch(() => {
+                // don't care
+              });
           });
         }
       }, 1000);
