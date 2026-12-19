@@ -62,7 +62,7 @@ import {
 } from "../../utils";
 import { DiaryAgendaDayDay } from "./DiaryAgendaDayDay";
 import { DiaryPoller } from "./DiaryPoller";
-import { TodoSortableContext } from "./TodoDroppable";
+import { BACKLOG_ID, TodoSortableContext } from "./TodoDroppable";
 import {
   getJournalEntryPrincipalDate,
   getGoalOrTodoLocationId,
@@ -1773,7 +1773,9 @@ export function DiaryAgendaDay({
                 journalEntry.__typename !== "DateChange"
                   ? client.cache.identify(journalEntry)!
                   : journalEntry.id),
-            )}
+            )
+            // An entry only follows the pointer over what's among these
+            .concat(BACKLOG_ID)}
         >
           {daysJournalEntriesIncludingLocationChanges2.map(
             ([dayRange, dayJournalEntries]) => (

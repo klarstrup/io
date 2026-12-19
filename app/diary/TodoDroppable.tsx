@@ -5,7 +5,9 @@ import {
   type CollisionDetection,
   DndContext,
   type DragEndEvent,
+  DragOverlay,
   MouseSensor,
+  pointerWithin,
   TouchSensor,
   type UniqueIdentifier,
   useDndContext,
@@ -20,7 +22,7 @@ import {
 } from "@dnd-kit/sortable";
 import { addMinutes, isDate, isFuture, isPast, max, min } from "date-fns";
 import gql from "graphql-tag";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { showCouldntSave } from "../../components/CouldntSave";
 import { graphql } from "../../graphql.generated/gql";
 import {
@@ -45,6 +47,7 @@ import {
 } from "../../utils";
 import {
   addEntryToDiaryCache,
+  addTodoToCache,
   removeTodoFromCache,
 } from "./DiaryAgendaDayCreateTodo";
 import { useCompleteGoalTodo } from "./DiaryAgendaDayGoalTodo";
@@ -97,11 +100,24 @@ const CachedGoalTodoFragment = graphql(`
   }
 `);
 
+/** What the backlog is dropped on as */
+export const BACKLOG_ID = "backlog";
+
 const customCollisionDetectionAlgorithm: CollisionDetection = ({
   droppableContainers,
   ...args
-}) =>
-  closestCenter({
+}) => {
+  // The backlog only while the pointer is in it: it's between two days, whose
+  // entries would otherwise be nearer than its middle
+  const backlog = pointerWithin({
+    ...args,
+    droppableContainers: droppableContainers.filter(
+      ({ id }) => id === BACKLOG_ID,
+    ),
+  });
+  if (backlog.length) return backlog;
+
+  return closestCenter({
     ...args,
     droppableContainers: droppableContainers.filter(
       ({ data }) =>
@@ -112,10 +128,46 @@ const customCollisionDetectionAlgorithm: CollisionDetection = ({
           isDate(data.current.date)),
     ),
   });
+};
+
+/**
+ * The entry that's dragged, as a copy above everything else: a day's box
+ * scrolls on wide screens, and so does the backlog's, which would cut it off
+ * on its way out
+ */
+function DraggedEntryOverlay() {
+  const { active, draggableNodes } = useDndContext();
+  const node = active?.data.current?.entry
+    ? draggableNodes.get(active.id)?.node.current
+    : undefined;
+  const id = node ? active?.id : undefined;
+  // As it looked when picked up, which is before it's dimmed
+  const [copy, setCopy] = useState<{ id: UniqueIdentifier; html: string }>();
+  if (node && id !== undefined && copy?.id !== id) {
+    setCopy({ id, html: node.outerHTML });
+  }
+
+  return (
+    <DragOverlay dropAnimation={null}>
+      {id !== undefined && copy?.id === id ? (
+        <div
+          className="cursor-grabbing"
+          // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- what React itself rendered
+          dangerouslySetInnerHTML={{ __html: copy.html }}
+        />
+      ) : null}
+    </DragOverlay>
+  );
+}
 
 export function TodoDragDropContainer(props: { children: ReactNode }) {
   const client = useApolloClient();
   const [updateTodo] = useMutation(UpdateTodoDocument, {
+    // To the days or the backlog, whichever it wasn't in
+    update(cache, { data }) {
+      const todo = data?.updateTodo?.todo;
+      if (todo) addTodoToCache(cache, todo);
+    },
     onError: showCouldntSave,
   });
   const [snoozeExerciseSchedule] = useMutation(SnoozeExerciseScheduleDocument, {
@@ -145,6 +197,34 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         ? activeCurrent.entry.__typename
         : undefined;
 
+    if (over.id === BACKLOG_ID) {
+      const todo = activeCurrent.entry as GQTodo;
+      // A goal's done todo is the goal done, which the backlog has no place for
+      if (
+        activeTypename !== "Todo" ||
+        activeCurrent.backlog ||
+        todo.todoScheduleId
+      )
+        return;
+
+      // Neither due nor done, like with its Put in Backlog button
+      const updatedTodo = {
+        due: null,
+        completed: null,
+      } satisfies GQUpdateTodoInput["data"];
+      void updateTodo({
+        variables: { input: { id: todo.id, data: updatedTodo } },
+        optimisticResponse: {
+          updateTodo: {
+            __typename: "UpdateTodoPayload",
+            todo: { ...omitUndefined(todo), ...updatedTodo },
+          },
+        },
+      });
+      haptic();
+      return;
+    }
+
     const items: UniqueIdentifier[] | undefined =
       typeof overCurrent === "object" &&
       overCurrent &&
@@ -169,12 +249,15 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
     const newIndex = sortableItems?.indexOf(over.id.toString());
 
     const newSortableItems =
-      sortableItems &&
-      oldIndex != null &&
-      newIndex != null &&
-      oldIndex > -1 &&
-      newIndex > -1
-        ? arrayMove(sortableItems, oldIndex, newIndex)
+      sortableItems && oldIndex != null && newIndex != null && newIndex > -1
+        ? oldIndex > -1
+          ? arrayMove(sortableItems, oldIndex, newIndex)
+          : // From the backlog, to after what it's dropped on, where the line is
+            [
+              ...sortableItems.slice(0, newIndex + 1),
+              active.id.toString(),
+              ...sortableItems.slice(newIndex + 1),
+            ]
         : undefined;
 
     const cacheData = client.cache.extract() as Record<string, JournalEntry>;
@@ -188,9 +271,7 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
         } satisfies NowDividerEntry;
       }
 
-      const cacheId = sortableId.startsWith("end-of-")
-        ? sortableId.slice("end-of-".length)
-        : sortableId;
+      const cacheId = sortableId.replace(/^(end-of-|backlog-)/, "");
       if (!Object.hasOwn(cacheData, cacheId)) return undefined;
 
       const object = { ...cacheData[cacheId]! };
@@ -441,6 +522,7 @@ export function TodoDragDropContainer(props: { children: ReactNode }) {
       collisionDetection={customCollisionDetectionAlgorithm}
     >
       {props.children}
+      <DraggedEntryOverlay />
     </DndContext>
   );
 }

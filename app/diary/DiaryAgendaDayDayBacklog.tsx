@@ -1,6 +1,7 @@
 "use client";
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
+import { useDndContext, useDroppable } from "@dnd-kit/core";
 import { getDayOfYear } from "date-fns";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -10,6 +11,7 @@ import { useUserPosition } from "../../hooks/useUserPosition";
 import { sortTodosNearbyFirst } from "../../models/nearby";
 import { DEFAULT_TIMEZONE, shuffle } from "../../utils";
 import { DiaryAgendaDayTodo } from "../diary/DiaryAgendaDayTodo";
+import { BACKLOG_ID } from "./TodoDroppable";
 import { useLocations } from "./TodoLocation";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -65,8 +67,19 @@ export default function DiaryAgendaDayDayBacklog({
     [backlogTodos, isExpanded],
   );
 
+  // A todo dragged here from a day is put in the backlog. It's there to drop
+  // on while one is dragged, also when it's empty.
+  const { setNodeRef, isOver } = useDroppable({
+    id: BACKLOG_ID,
+    data: { backlog: true },
+  });
+  const dragged = useDndContext().active?.data.current;
+  const canTakeDragged =
+    (dragged?.entry as { __typename?: string } | undefined)?.__typename ===
+      "Todo" && !dragged?.backlog;
+
   return (
-    backlogTodos.length > 0 && (
+    (backlogTodos.length > 0 || canTakeDragged) && (
       <>
         {/* Like a day's heading, with how many there are for its date */}
         <div className="mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 leading-normal text-shadow-md text-shadow-white xl:max-w-none">
@@ -79,7 +92,21 @@ export default function DiaryAgendaDayDayBacklog({
         </div>
         {/* Side by side, the wheel moves along the days, except in a day's box,
             which this then scrolls like */}
-        <div className="diary-agenda-day-entry mx-auto mb-4 flex w-full max-w-lg flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-100/85 p-1.5 lg:min-h-0 lg:overflow-y-auto xl:max-w-none">
+        <div
+          ref={setNodeRef}
+          className={
+            "diary-agenda-day-entry mx-auto mb-4 flex w-full max-w-lg flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-100/85 p-1.5 lg:min-h-0 lg:overflow-y-auto xl:max-w-none" +
+            // Like the line where an entry would go among a day's
+            (isOver && canTakeDragged
+              ? " outline-4 -outline-offset-4 outline-red-600/90"
+              : "")
+          }
+        >
+          {backlogTodos.length ? null : (
+            <span className="px-1 text-sm font-semibold text-black/60">
+              Put in Backlog
+            </span>
+          )}
           {todosToShow.map((todo) => (
             <DiaryAgendaDayTodo
               todo={todo}

@@ -1,5 +1,6 @@
 "use client";
 import { makeVar, type TypedDocumentNode } from "@apollo/client";
+import { useDraggable } from "@dnd-kit/core";
 import { useMutation, useReactiveVar } from "@apollo/client/react";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import { max, subSeconds } from "date-fns";
@@ -182,7 +183,15 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
     saveTodo({ completed: todo.completed ? null : subSeconds(new Date(), 1) });
   }, [saveTodo, todo.completed]);
 
-  return (
+  // A backlog todo isn't among the days' entries, which are sorted among
+  // themselves, so it's dragged by itself, onto a day
+  const draggable = useDraggable({
+    id: "backlog-Todo:" + todo.id,
+    data: { entry: todo, backlog: true },
+    disabled: !backlog || isActive,
+  });
+
+  const entry = (
     <DiaryAgendaDayEntry
       isDraggable={!backlog && !isActive}
       date={getJournalEntryPrincipalDate(todo).start}
@@ -346,5 +355,22 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
         <TodoLocationName locationId={todo.locationId} />
       ) : null}
     </DiaryAgendaDayEntry>
+  );
+
+  return backlog ? (
+    <div
+      ref={draggable.setNodeRef}
+      {...draggable.listeners}
+      {...draggable.attributes}
+      className={
+        "max-w-full has-[textarea]:w-full" +
+        (isActive ? "" : " cursor-grab select-none") +
+        (draggable.isDragging ? " opacity-40" : "")
+      }
+    >
+      {entry}
+    </div>
+  ) : (
+    entry
   );
 };
