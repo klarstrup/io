@@ -1,17 +1,15 @@
 import Image from "next/image";
 import type { DataSource } from "../sources/dataSource";
-import { getSourceUrl } from "../sources/sourceUrl";
-import type { UserDataSource } from "../sources/utils";
 import * as sourceIcons from "./source-icons/index";
 
 /** The source's own app icon, linking to the user's page at it if that's given */
 export const SourceIcon = ({
   source,
-  userDataSource,
+  url,
   size = 28,
 }: {
   source: DataSource;
-  userDataSource?: UserDataSource;
+  url?: string | null;
   size?: number;
 }) => {
   const icon = (
@@ -25,8 +23,6 @@ export const SourceIcon = ({
       className="shrink-0 rounded-[22%]"
     />
   );
-  const url = userDataSource && getSourceUrl(userDataSource);
-
   return url ? (
     <a
       href={url}

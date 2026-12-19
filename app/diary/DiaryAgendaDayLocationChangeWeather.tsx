@@ -6,11 +6,11 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import * as weatherIconsByCode from "../../components/weather-icons/index";
 import { graphql } from "../../graphql.generated/gql";
+import { UserSourcesDocument } from "../../graphql.generated/graphql";
 import type {
   DiaryWeatherQuery as DiaryWeatherData,
   DiaryWeatherQueryVariables,
 } from "../../graphql.generated/graphql";
-import { useSession } from "../../lib/auth-client";
 import { FORECAST_DAYS_AFTER_TODAY } from "../../sources/tomorrow";
 import { decodeGeohash, getSunrise, getSunset } from "../../utils";
 
@@ -120,11 +120,11 @@ function WeatherBadge({
   geohash,
   data,
 }: WeatherProps & { data: DiaryWeatherData | null | undefined }) {
-  const { data: session } = useSession();
-  const user = session?.user;
-  const userGeohash = user?.dataSources?.find(
-    (source) => source.source === "tomorrow",
-  )?.config.geohash;
+  const [weatherSource] =
+    useQuery(UserSourcesDocument).data?.user?.weatherSources ?? [];
+  const userGeohash = (
+    weatherSource?.config as { geohash?: string } | null | undefined
+  )?.geohash;
 
   const finalGeohash = geohash || userGeohash;
   const memoDate = date.toISOString();

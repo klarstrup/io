@@ -1,15 +1,15 @@
 "use client";
+import { useQuery } from "@apollo/client/react";
 import Link from "next/link";
-import { useSession } from "../../lib/auth-client";
-import { DataSource } from "../../sources/dataSource";
+import { UserSourcesDocument } from "../../graphql.generated/graphql";
 
 /** The user's Google calendars that events can be added to */
 export const useWritableCalendars = () =>
-  useSession().data?.user.dataSources?.filter(
-    (dataSource) =>
-      dataSource.source === DataSource.GoogleCalendar &&
-      !dataSource.paused &&
-      dataSource.config.sync?.isWritable,
+  useQuery(UserSourcesDocument).data?.user?.calendars?.filter(
+    ({ paused, config }) =>
+      !paused &&
+      (config as { sync?: { isWritable?: boolean } | null } | null)?.sync
+        ?.isWritable,
   ) ?? [];
 
 export function DiaryAgendaDayCreateEvent({ start }: { start: Date }) {

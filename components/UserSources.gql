@@ -1,0 +1,24 @@
+# The little the diary needs of the user's data sources. Settings only of the
+# kinds that it reads them of: all of them are 12 kB, with tokens.
+query UserSources {
+  user {
+    id
+    dataSources {
+      id
+      paused
+      createdAt
+      lastSuccessfulAt
+      lastFailedAt
+    }
+    weatherSources: dataSources(source: "tomorrow") {
+      id
+      config
+    }
+    calendars: dataSources(source: "googlecalendar") {
+      id
+      name
+      paused
+      config
+    }
+  }
+}

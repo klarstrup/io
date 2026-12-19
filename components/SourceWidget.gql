@@ -16,6 +16,7 @@ query SourceWidget{
       lastAttemptedAt
       lastError
       source
+      url
     }
   }
 }

@@ -16,7 +16,8 @@ export const useSession = authClient.useSession as () => Omit<
 > & {
   data:
     | (Omit<ReturnType<typeof authClient.useSession>["data"], "user"> & {
-        user: IUser;
+        // Without what's left out of the session, see auth.ts
+        user: Omit<IUser, "dataSources" | "todoSchedules" | "sleepSchedule">;
       })
     | null;
 };

@@ -4,7 +4,7 @@ import { OAuth2Client } from "google-auth-library";
 import { ObjectId } from "mongodb";
 import { cache } from "react";
 import type { IUser } from "./models/user";
-import { Accounts } from "./models/user.server";
+import { Accounts, Users } from "./models/user.server";
 import { mongoClient } from "./mongodb";
 
 export const auth = betterAuth({
@@ -16,10 +16,18 @@ export const auth = betterAuth({
   advanced: { database: { joins: true } },
   user: {
     additionalFields: {
-      dataSources: { type: "string[]", input: false },
+      // These three are left out of the session, which the browser asks for on
+      // every page: the sources alone are most of a 14 kB answer, tokens and
+      // all. authUser has them, and the browser asks GraphQL for what it needs.
+      dataSources: { type: "string[]", input: false, returned: false },
       timeZone: { type: "string", input: true },
-      todoSchedules: { type: "string[]", input: false },
-      sleepSchedule: { type: "json", input: false, required: false },
+      todoSchedules: { type: "string[]", input: false, returned: false },
+      sleepSchedule: {
+        type: "json",
+        input: false,
+        required: false,
+        returned: false,
+      },
     },
   },
   account: {
@@ -67,10 +75,24 @@ export const auth = betterAuth({
 });
 
 /** Looked up once per page render, rather than by every component that asks */
-export const authUser = cache(async () => {
+export const authUser = cache(async (): Promise<IUser | undefined> => {
   const { headers } = await import("next/headers");
-  return ((await auth.api.getSession({ headers: await headers() }))?.user ||
-    undefined) as IUser | undefined;
+  const user = (await auth.api.getSession({ headers: await headers() }))?.user;
+  if (!user) return undefined;
+
+  // What the session leaves out
+  const rest = await Users.findOne(
+    { _id: new ObjectId(user.id) },
+    {
+      projection: {
+        _id: 0,
+        dataSources: 1,
+        todoSchedules: 1,
+        sleepSchedule: 1,
+      },
+    },
+  );
+  return { ...user, ...rest };
 });
 
 const oAuth2ClientOptions = {

@@ -60,6 +60,11 @@ gql`
         lastAttemptedAt
         lastError
         source
+        url
+      }
+      weatherSources: dataSources(source: "tomorrow") {
+        id
+        config
       }
     }
   }
@@ -230,9 +235,10 @@ export default function DashBar() {
 
   const tzDate = new TZDate(now, timeZone);
 
-  const userGeohash = sessionData?.user?.dataSources?.find(
-    (source) => source.source === DataSource.Tomorrow,
-  )?.config?.geohash;
+  const [weatherSource] = data?.user?.weatherSources ?? [];
+  const userGeohash = (
+    weatherSource?.config as { geohash?: string } | null | undefined
+  )?.geohash;
   const userLocation =
     position ?? (userGeohash ? decodeGeohash(userGeohash) : null);
   const sunrise =
@@ -252,9 +258,10 @@ export default function DashBar() {
       addDays(tzDate, 1),
     );
 
-  const userWithingsId = sessionData?.user?.dataSources?.find(
+  // Their own page at Withings, which its other pages are beside
+  const withingsUrl = data?.user?.dataSources?.find(
     (source) => source.source === DataSource.Withings,
-  )?.config?.accessTokenResponse.userid;
+  )?.url;
 
   return (
     <Masonry
@@ -294,11 +301,7 @@ export default function DashBar() {
       ) : null}
       {data?.user?.sleepDebtFractionTimeSeries ? (
         <a
-          href={
-            userWithingsId
-              ? `https://healthmate.withings.com/${userWithingsId}/sleep`
-              : undefined
-          }
+          href={withingsUrl ? new URL("sleep", withingsUrl).href : undefined}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center"
@@ -421,11 +424,7 @@ export default function DashBar() {
       ) : null}
       {data?.user?.weightTimeSeries ? (
         <a
-          href={
-            userWithingsId
-              ? `https://healthmate.withings.com/${userWithingsId}/weight`
-              : undefined
-          }
+          href={withingsUrl ? new URL("weight", withingsUrl).href : undefined}
           target="_blank"
           rel="noopener noreferrer"
           className="flex cursor-pointer! items-center"
@@ -459,11 +458,7 @@ export default function DashBar() {
       ) : null}
       {data?.user?.fatRatioTimeSeries ? (
         <a
-          href={
-            userWithingsId
-              ? `https://healthmate.withings.com/${userWithingsId}/weight`
-              : undefined
-          }
+          href={withingsUrl ? new URL("weight", withingsUrl).href : undefined}
           target="_blank"
           rel="noopener noreferrer"
           className="flex cursor-pointer! items-center"

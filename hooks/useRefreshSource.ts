@@ -2,7 +2,6 @@ import { useApolloClient } from "@apollo/client/react";
 import { useMutation, useMutationState } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { REFRESH_DIARY_EVENT } from "../app/diary/diaryUtils";
-import { useSession } from "../lib/auth-client";
 
 type Source = { id: string; source: string };
 
@@ -12,7 +11,6 @@ const mutationKey = ["refreshSource"];
 export function useRefreshSource() {
   const client = useApolloClient();
   const router = useRouter();
-  const { refetch: refetchSession } = useSession();
 
   const { mutate, isError, variables } = useMutation({
     mutationKey,
@@ -27,17 +25,13 @@ export function useRefreshSource() {
     },
     onSettled: () => {
       router.refresh();
-      const refetches = [
-        client.refetchQueries({ include: "all" }),
-        // Has the sources' statuses, which refreshing the page doesn't fetch
-        refetchSession(),
-      ];
+      const refetch = client.refetchQueries({ include: "all" });
       // The diary's query is only of the days around today, and the entry it
       // was refreshed from can be closed by now, on any of the days scrolled to
       window.dispatchEvent(
         new CustomEvent(REFRESH_DIARY_EVENT, { detail: "all" }),
       );
-      return Promise.allSettled(refetches);
+      return refetch;
     },
   });
 

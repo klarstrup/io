@@ -92,13 +92,11 @@ export const isDataSourceBroken = ({
   createdAt,
   lastSuccessfulAt,
   lastFailedAt,
-}: Pick<
-  UserDataSource,
-  "paused" | "createdAt" | "lastSuccessfulAt" | "lastFailedAt"
->) =>
+}: Pick<UserDataSource, "createdAt" | "lastSuccessfulAt" | "lastFailedAt"> & {
+  paused?: boolean | null;
+}) =>
   !paused &&
   lastFailedAt !== null &&
-  // They're strings in the session
   new Date(lastFailedAt).getTime() -
     new Date(lastSuccessfulAt ?? createdAt).getTime() >
     24 * HOUR_MS;

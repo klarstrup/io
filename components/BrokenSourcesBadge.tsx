@@ -1,11 +1,14 @@
 "use client";
-import { useSession } from "../lib/auth-client";
+import { useQuery } from "@apollo/client/react";
+import { UserSourcesDocument } from "../graphql.generated/graphql";
 import { isDataSourceBroken } from "../sources/scrapeSchedule";
 
 /** How many of the user's data sources have stopped working, if any */
 export function BrokenSourcesBadge() {
   const count =
-    useSession().data?.user.dataSources?.filter(isDataSourceBroken).length;
+    useQuery(UserSourcesDocument).data?.user?.dataSources?.filter(
+      isDataSourceBroken,
+    ).length;
   if (!count) return null;
 
   return (

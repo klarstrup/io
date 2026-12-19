@@ -25,6 +25,7 @@ import {
   SCRAPE_HISTORY_MS,
   SCRAPES_PER_CHANGE,
 } from "../sources/scrapeSchedule";
+import { getSourceUrl } from "../sources/sourceUrl";
 import { DataSource, dataSources, type UserDataSource } from "../sources/utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
 import { FieldSetY } from "./FieldSet";
@@ -135,8 +136,7 @@ function UserStuffSourceForm({
   "use no memo";
 
   const [isEditing, setIsEditing] = useState(false);
-  const { data: sessionData, refetch } = useSession();
-  const user = sessionData?.user;
+  const user = useSession().data?.user;
   const router = useRouter();
   const client = useApolloClient();
   const now = useNow();
@@ -187,7 +187,7 @@ function UserStuffSourceForm({
             >
               <SourceIcon
                 source={userDataSource.source}
-                userDataSource={userDataSource}
+                url={getSourceUrl(userDataSource)}
               />
               <button
                 type="button"
@@ -364,7 +364,6 @@ function UserStuffSourceForm({
         setIsEditing(false);
         router.refresh();
         void client.refetchQueries({ include: "all" });
-        void refetch();
       })}
       className="flex w-full max-w-full flex-col items-stretch gap-1"
     >
@@ -414,21 +413,21 @@ function UserStuffSourceForm({
 
 export default function UserStuffSourcesForm({
   sourceOptions,
+  userDataSources,
   scheduleByDataSourceId,
 }: {
   sourceOptions: DataSource[];
+  /** With their settings, which the session doesn't have */
+  userDataSources: UserDataSource[];
   scheduleByDataSourceId?: Record<string, DataSourceSchedule>;
 }) {
-  const { data: sessionData } = useSession();
-  const user = sessionData?.user;
-
   return (
     <div className="flex flex-col items-stretch gap-2">
       <h1 className="text-lg font-bold">Data Sources</h1>
-      {user?.dataSources && user.dataSources.length > 0 ? (
+      {userDataSources.length > 0 ? (
         <>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-1">
-            {user.dataSources
+            {userDataSources
               .filter(
                 (source) =>
                   sourceOptions.includes(source.source) &&
@@ -451,14 +450,14 @@ export default function UserStuffSourcesForm({
             <div />
             <div />
           </div>
-          {[...user.dataSources]
+          {[...userDataSources]
             .sort((a, b) => a.source.localeCompare(b.source))
             .filter((source) => sourceOptions.includes(source.source))
             .filter((source) => source.paused === true).length ? (
             <hr className={"my-2 border-gray-300"} />
           ) : null}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-1">
-            {[...user.dataSources]
+            {[...userDataSources]
               .sort((a, b) => a.source.localeCompare(b.source))
               .filter((source) => sourceOptions.includes(source.source))
               .filter((source) => source.paused === true)

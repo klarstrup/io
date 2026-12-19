@@ -94,6 +94,7 @@ import { getUserIcalTodosBetween, IcalEvents } from "./sources/ical.server";
 import { MyFitnessPalFoodEntries } from "./sources/myfitnesspal.server";
 import { OpenBankingAccounts } from "./sources/openbanking.server";
 import { getClosestTomorrowInterval } from "./sources/tomorrow.server";
+import { getSourceUrl } from "./sources/sourceUrl";
 import { DataSource } from "./sources/utils";
 import { notifyUserDataChanged } from "./sources/utils.server";
 import { Withings } from "./sources/withings";
@@ -263,6 +264,7 @@ export const resolvers: GQResolvers<
         dataSources: user.dataSources?.map((dataSource) => ({
           ...dataSource,
           config: JSON.stringify(dataSource.config),
+          url: getSourceUrl(dataSource),
           __typename: "UserDataSource",
         })),
         exerciseSchedules:
@@ -293,6 +295,10 @@ export const resolvers: GQResolvers<
     },
   },
   User: {
+    dataSources: ({ dataSources = null }, { source }) =>
+      source && dataSources
+        ? dataSources.filter((dataSource) => dataSource.source === source)
+        : dataSources,
     weather: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
       const geohash =
@@ -2330,7 +2336,8 @@ export const typeDefs = gql`
     pastBusynessFraction: Float
     futureBusynessFraction: Float
     inboxEmailCount: Int
-    dataSources: [UserDataSource!]
+    "All of them, or just those of one kind"
+    dataSources(source: String): [UserDataSource!]
     "Whether io has been allowed to change what's in their Google calendars"
     canEditCalendars: Boolean
     trips: [Trip!]
@@ -2371,6 +2378,8 @@ export const typeDefs = gql`
     source: String!
     # Pass this around as JSON because doing a Record in GraphQL is painful
     config: JSON
+    "The user's own page at the source, or its closest when it has none"
+    url: String
   }
 
   type Sleep implements JournalEntry {

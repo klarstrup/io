@@ -3,7 +3,6 @@ import { useQuery } from "@apollo/client/react";
 import { SourceWidgetDocument } from "../graphql.generated/graphql";
 import { useNow } from "../hooks";
 import { useRefreshSource } from "../hooks/useRefreshSource";
-import { useSession } from "../lib/auth-client";
 import { DataSource } from "../sources/dataSource";
 import type { UserDataSource } from "../sources/utils";
 import { DistanceToNowStrict } from "./DistanceToNowStrict";
@@ -20,8 +19,6 @@ export default function SourceWidget({
 }) {
   const { refreshSource, refreshingIds, failedId } = useRefreshSource();
   const now = useNow();
-  // Has the sources' settings, which the icons' links are made from
-  const { data: sessionData } = useSession();
 
   const { data } = useQuery(SourceWidgetDocument, {
     // Poll every second while scraping, poll less frequently otherwise - this widget is never permanently anyway
@@ -81,9 +78,7 @@ export default function SourceWidget({
             <div className="flex items-center gap-1">
               <SourceIcon
                 source={source.source as DataSource}
-                userDataSource={sessionData?.user?.dataSources?.find(
-                  ({ id }) => id === source.id,
-                )}
+                url={source.url}
               />
               <div className="min-w-0 wrap-anywhere">
                 {source.name !== source.source ? (

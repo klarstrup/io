@@ -27,6 +27,7 @@ export default async function UserStuffSources() {
   return (
     <UserStuffSourcesForm
       sourceOptions={Object.values(dataSources).map((ds) => ds.source)}
+      userDataSources={user.dataSources ?? []}
       scheduleByDataSourceId={scheduleByDataSourceId}
     />
   );
