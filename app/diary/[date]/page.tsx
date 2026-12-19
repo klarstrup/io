@@ -1,6 +1,7 @@
-import { Suspense } from "react";
+"use client";
+import { Suspense, use, useMemo } from "react";
 import { Modal } from "../../../components/Modal";
-import { dayStartHour } from "../../../utils";
+import { dayStartHour, stringToDate } from "../../../utils";
 import { DiaryAgendaDay } from "../DiaryAgendaDay";
 import { TodoDragDropContainer } from "../TodoDroppable";
 
@@ -8,6 +9,7 @@ interface Props {
   params: Promise<{ date: `${number}-${number}-${number}` }>;
 }
 
+/** A client component for it to open without asking the server for it */
 export default function DiaryDayModal(props: Props) {
   return (
     <Modal dismissTo={`/diary`}>
@@ -20,11 +22,14 @@ export default function DiaryDayModal(props: Props) {
   );
 }
 
-async function DiaryDay({ params }: Props) {
-  const { date } = await params;
+function DiaryDay({ params }: Props) {
+  const { date } = use(params);
 
-  const dayStart = new Date(date);
-  dayStart.setHours(dayStartHour);
+  const dayStart = useMemo(() => {
+    const dayStart = stringToDate(date);
+    dayStart.setHours(dayStartHour);
+    return dayStart;
+  }, [date]);
 
   return <DiaryAgendaDay selectedDayStart={dayStart} />;
 }
