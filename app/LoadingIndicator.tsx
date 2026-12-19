@@ -3,7 +3,6 @@
 import { useApolloClient, useReactiveVar } from "@apollo/client/react";
 import { useIsMutating } from "@tanstack/react-query";
 import { failedQueriesVar, useApolloNetworkStatus } from "../ApolloWrapper";
-import { REFRESH_DIARY_EVENT } from "./diary/diaryUtils";
 
 /** The page has one, and so does a popup, as the page's is dimmed behind it */
 export default function LoadingIndicator({ inPopup }: { inPopup?: boolean }) {
@@ -51,10 +50,6 @@ export default function LoadingIndicator({ inPopup }: { inPopup?: boolean }) {
             // A popup closes when what's around it is clicked
             e.stopPropagation();
             void client.refetchQueries({ include: "active" });
-            // The diary loads the days scrolled to by itself
-            window.dispatchEvent(
-              new CustomEvent(REFRESH_DIARY_EVENT, { detail: "all" }),
-            );
           }}
           className="pointer-events-auto animate-[gave-up_0.5s] cursor-pointer text-4xl"
         >
