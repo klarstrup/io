@@ -4,46 +4,47 @@ import { usePageVisibility } from "./hooks";
 
 export default function ApolloFucker() {
   const client = useApolloClient();
+  // What's shown from the saved copy is as old as the last visit
   useEffect(() => {
-    const cache = client.cache;
-    // Refetch things after restoring from persisted cache
-    let timeout: ReturnType<typeof setTimeout>;
-    if (typeof window !== "undefined") {
-      timeout = setTimeout(() => {
-        // If there's anything in the cache this soon as the client is created,
-        // @ts-expect-error - failed to monkey patch this in the types
-        if (cache._io_wasRestoredFromLocalStorage) {
-          requestIdleCallback(() => {
-            // The diary's days first, as on a slow connection everything asked
-            // for at once takes as long as all of it together
-            const isDays = (queryName?: string) =>
-              queryName === "UserJournalEntries";
-            client
-              .refetchQueries({
-                include: "active",
-                onQueryUpdated: ({ queryName }) => isDays(queryName),
-              })
-              .catch(() => {
-                // don't care
-              })
-              .then(() =>
-                client.refetchQueries({
-                  include: "active",
-                  onQueryUpdated: ({ queryName }) => !isDays(queryName),
-                }),
-              )
-              .catch(() => {
-                // don't care
-              });
-          });
-        }
-      }, 1000);
-    }
-    return () => {
-      if (timeout) {
-        clearTimeout(timeout);
+    // @ts-expect-error - failed to monkey patch this in the types
+    if (!client.cache._io_wasRestoredFromLocalStorage) return;
+
+    // The diary's days first, as on a slow connection everything asked for at
+    // once takes as long as all of it together
+    const isDays = (queryName?: string) => queryName === "UserJournalEntries";
+    const refetch = (isDaysTurn: boolean) =>
+      client
+        .refetchQueries({
+          include: "active",
+          onQueryUpdated: ({ queryName }) => isDays(queryName) === isDaysTurn,
+        })
+        .catch(() => {
+          // don't care
+        });
+
+    // Only queries of components that have mounted can be asked for, which
+    // none has yet. The days are as soon as theirs has, and the rest get a
+    // second for all of them to.
+    const startedAt = Date.now();
+    let days: Promise<unknown> | undefined;
+    const interval = setInterval(() => {
+      const isSecondUp = Date.now() - startedAt >= 1000;
+      if (
+        !days &&
+        (isSecondUp ||
+          Array.from(client.getObservableQueries("active")).some((query) =>
+            isDays(query.queryName),
+          ))
+      ) {
+        days = refetch(true);
       }
-    };
+      if (days && isSecondUp) {
+        clearInterval(interval);
+        void days.then(() => refetch(false));
+      }
+    }, 50);
+
+    return () => clearInterval(interval);
   }, [client]);
 
   const isPageVisible = usePageVisibility();
