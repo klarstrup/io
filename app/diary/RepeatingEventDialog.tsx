@@ -1,6 +1,7 @@
 "use client";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
 import type { EventScope } from "../../graphql.generated/graphql";
+import LoadingIndicator from "../LoadingIndicator";
 
 const choices: [EventScope, dots: string, label: string, text: string][] = [
   ["ONE", "○○●○○", "Single", "Only this event. The others stay as they are."],
@@ -36,6 +37,7 @@ function RepeatingEventDialog({
       onClick={(e) => e.target === e.currentTarget && onAnswer(null)}
       className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-xl bg-white text-sm backdrop:bg-black/50"
     >
+      <LoadingIndicator inPopup />
       <div className="flex flex-col gap-3 p-5">
         <h3 className="text-center text-lg font-semibold">Repeating event</h3>
         <p className="text-center">{question}</p>

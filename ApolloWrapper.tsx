@@ -1,6 +1,6 @@
 "use client";
 
-import { ApolloLink, HttpLink } from "@apollo/client";
+import { ApolloLink, HttpLink, makeVar, Observable } from "@apollo/client";
 import { BatchHttpLink } from "@apollo/client/link/batch-http";
 import { PersistedQueryLink } from "@apollo/client/link/persisted-queries";
 import {
@@ -28,6 +28,34 @@ import {
 import { GraphQLSchema } from "graphql";
 
 export const { link, useApolloNetworkStatus } = createNetworkStatusNotifier();
+
+/** The queries whose latest answer was no data at all, by name */
+export const failedQueriesVar = makeVar<ReadonlySet<string>>(new Set());
+const failedQueriesLink = new ApolloLink((operation, forward) => {
+  const { operationName, operationType } = operation;
+  if (operationType !== "query" || !operationName) return forward(operation);
+
+  const setFailed = (isFailed: boolean) => {
+    const names = new Set(failedQueriesVar());
+    if (names.has(operationName) === isFailed) return;
+    if (isFailed) names.add(operationName);
+    else names.delete(operationName);
+    failedQueriesVar(names);
+  };
+  return new Observable((observer) =>
+    forward(operation).subscribe({
+      next: (result) => {
+        setFailed(!result.data);
+        observer.next(result);
+      },
+      error: (error) => {
+        setFailed(true);
+        observer.error(error);
+      },
+      complete: () => observer.complete(),
+    }),
+  );
+});
 
 const graphqlUri = "/api/graphql";
 
@@ -87,6 +115,7 @@ export function ApolloWrapper({ children }: PropsWithChildren) {
               hideCouldntSaveLink,
               createInOrderLink(),
               link,
+              failedQueriesLink,
               // A query goes as a short id of its text, which is most of what's
               // sent, and slow to send on a bad connection. The server keeps
               // the texts it has seen, and asks for one it hasn't, like after

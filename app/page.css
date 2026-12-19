@@ -251,6 +251,18 @@ html:has(dialog[open]) {
   overflow: hidden !important;
 }
 
+/* The hourglass's shake when a refresh fails */
+@keyframes gave-up {
+  20%,
+  60% {
+    transform: translateX(-0.2em) rotate(-10deg);
+  }
+  40%,
+  80% {
+    transform: translateX(0.2em) rotate(10deg);
+  }
+}
+
 @keyframes aeY3xSNbegI- {
   0% {
     transform: rotate(0turn);
