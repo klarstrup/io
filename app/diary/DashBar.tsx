@@ -193,9 +193,9 @@ export default function DashBar() {
   // With this error policy, a refetch that fails altogether leaves the query
   // without data, though what it had is still cached
   const data = fetchedData ?? previousData;
-  const inboxEmailCount = useQuery(GetInboxEmailCountDocument, {
-    errorPolicy: "all",
-  }).data?.user?.inboxEmailCount;
+  const inbox = useQuery(GetInboxEmailCountDocument, { errorPolicy: "all" });
+  const inboxEmailCount = (inbox.data ?? inbox.previousData)?.user
+    ?.inboxEmailCount;
 
   const { value: sleepDebt, slope: sleepDebtSlope } = useTrendingNumber(
     data?.user?.sleepDebtFractionTimeSeries
