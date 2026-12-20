@@ -979,9 +979,12 @@ export function DiaryAgendaDay({
     const timeout = setTimeout(() => setIsPastOpening(true), 2000);
     return () => clearTimeout(timeout);
   }, []);
-  const hasPrefetchedRef = useRef(false);
+  const [pageRefreshes, setPageRefreshes] = useState(0);
+  // Again whenever the diary is shown again or has loaded anew, as refreshing
+  // the page, which saving a workout and every scrape does, throws them away.
+  // Those still there aren't asked for again.
   useEffect(() => {
-    if (!isPastOpening || loading || hasPrefetchedRef.current) return;
+    if (!isPastOpening || loading) return;
     const interval = setInterval(() => {
       const isLoadingAnything = Array.from(
         client.getObservableQueries("active"),
@@ -989,19 +992,19 @@ export function DiaryAgendaDay({
       if (isLoadingAnything) return;
 
       clearInterval(interval);
-      hasPrefetchedRef.current = true;
-      router.prefetch("/diary/entries/Event:any");
-      router.prefetch("/diary/2026-01-01/workout");
-      router.prefetch("/diary/2026-01-01/workout/any");
-      router.prefetch("/diary/exercises/1");
-      router.prefetch("/diary/locations/any");
-      router.prefetch("/diary/2026-01-01");
-      router.prefetch("/lists");
-      router.prefetch("/calendar");
+      // The last ones are asked for first
       router.prefetch("/user/goals");
+      router.prefetch("/calendar");
+      router.prefetch("/lists");
+      router.prefetch("/diary/2026-01-01");
+      router.prefetch("/diary/locations/any");
+      router.prefetch("/diary/exercises/1");
+      router.prefetch("/diary/2026-01-01/workout/any");
+      router.prefetch("/diary/2026-01-01/workout");
+      router.prefetch("/diary/entries/Event:any");
     }, 250);
     return () => clearInterval(interval);
-  }, [client, router, isPastOpening, loading]);
+  }, [client, router, isPastOpening, loading, pageRefreshes]);
 
   // The days loaded during this visit. The cached connection also holds the days
   // loaded in earlier visits (it's persisted to localStorage), so its cursors
@@ -1797,7 +1800,10 @@ export function DiaryAgendaDay({
         {sessionData?.user ? (
           <DiaryPoller
             userId={sessionData.user.id}
-            onDataChanged={refreshDays}
+            onDataChanged={() => {
+              refreshDays();
+              setPageRefreshes((pageRefreshes) => pageRefreshes + 1);
+            }}
           />
         ) : null}
       </div>
