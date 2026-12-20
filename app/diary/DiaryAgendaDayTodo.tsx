@@ -52,6 +52,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   className,
   backlog,
   showLocation,
+  isFixed,
   timeZone,
 }: {
   todo: GQTodo;
@@ -60,6 +61,8 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   backlog?: boolean;
   /** Where there are no headings with the locations, like the diary has */
   showLocation?: boolean;
+  /** Where there's nowhere to drag it to, like in the lists */
+  isFixed?: boolean;
   timeZone: string;
 }) {
   const [updateTodo] = useMutation(
@@ -193,7 +196,7 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
 
   const entry = (
     <DiaryAgendaDayEntry
-      isDraggable={!backlog && !isActive}
+      isDraggable={!backlog && !isActive && !isFixed}
       date={getJournalEntryPrincipalDate(todo).start}
       userTimeZone={timeZone}
       entry={todo}

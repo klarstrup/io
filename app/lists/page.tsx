@@ -81,6 +81,7 @@ export default function ListPage() {
             key={todo.id}
             timeZone={timeZone}
             showLocation
+            isFixed
           />
         ))}
         {data?.user ? (
@@ -118,6 +119,7 @@ export default function ListPage() {
               key={todo.id}
               timeZone={timeZone}
               showLocation
+              isFixed
             />
           ))}
         </FieldSetY>
@@ -137,6 +139,7 @@ export default function ListPage() {
               key={todo.id}
               timeZone={timeZone}
               showLocation
+              isFixed
             />
           ))}
         </FieldSetY>
