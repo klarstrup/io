@@ -428,27 +428,16 @@ export function DiaryAgendaDayDayContents({
         const trip = journalEntry;
         const isEndOfTrip = isSeparatedEnd(trip);
 
-        // Meals with a location are never shown during a trip, see below, so
-        // they don't come between its start and end
-        const isShownDuringTrip = (je: JournalEntry) =>
-          !(je.__typename === "Meal" && je.location && date);
-        const precedingShownEntry = dayJournalEntries
-          .slice(0, i)
-          .findLast(isShownDuringTrip);
-        const followingShownEntry = dayJournalEntries
-          .slice(i + 1)
-          .find(isShownDuringTrip);
-
         const followingEntryIsEndOfTrip =
-          followingShownEntry &&
-          followingShownEntry.__typename === "Trip" &&
-          isSeparatedEnd(followingShownEntry) &&
-          followingShownEntry.id === trip.id;
+          followingJournalEntry &&
+          followingJournalEntry.__typename === "Trip" &&
+          isSeparatedEnd(followingJournalEntry) &&
+          followingJournalEntry.id === trip.id;
 
         if (
           isEndOfTrip &&
-          precedingShownEntry?.__typename === "Trip" &&
-          precedingShownEntry.id === trip.id
+          precedingJournalEntry?.__typename === "Trip" &&
+          precedingJournalEntry.id === trip.id
         ) {
           // Skip rendering the separated end of the trip as it will be represented by the preceding entry
         } else {
@@ -468,28 +457,15 @@ export function DiaryAgendaDayDayContents({
       } else if (journalEntry.__typename === "Meal") {
         const meal = journalEntry;
 
-        // skip if surrounding event has a location that is different from that of the meal
-        if (
-          meal.location && date
-            ? entriesThatSurroundsEntry?.length &&
-              entriesThatSurroundsEntry.every(
-                (entryThatSurroundsEntry) =>
-                  "location" in entryThatSurroundsEntry &&
-                  entryThatSurroundsEntry.location &&
-                  entryThatSurroundsEntry.location === meal.location,
-              )
-            : true
-        ) {
-          dayJournalEntryElements.push(
-            <DiaryAgendaDayMeal
-              key={entryId}
-              meal={meal}
-              cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
-              timeZone={timeZone}
-              className={roundednessClassName}
-            />,
-          );
-        }
+        dayJournalEntryElements.push(
+          <DiaryAgendaDayMeal
+            key={entryId}
+            meal={meal}
+            cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
+            timeZone={timeZone}
+            className={roundednessClassName}
+          />,
+        );
       } else if (journalEntry.__typename === "Delivery") {
         const delivery = journalEntry;
 

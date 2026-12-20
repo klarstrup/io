@@ -16,6 +16,7 @@ import {
   startOfDay,
   subDays,
   subHours,
+  isWithinInterval,
 } from "date-fns";
 import { useRouter } from "next/navigation";
 import {
@@ -69,7 +70,9 @@ import {
   getLocationFromJournalEntry,
   getMetersBetween,
   getStationName,
+  isEntryThatCanHaveSeparatedEnd,
   isEventEntireDay,
+  omitSeparatedEnd,
   isSeparatedEnd,
   type TripPlaces,
   isVisuallyIdenticalEvent,
@@ -415,8 +418,36 @@ type Location = ReturnType<typeof getLocationFromJournalEntry>;
 const isSameList = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((item, i) => item === b[i]);
 
-const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
-  [...entries]
+const sortDayJournalEntries = (
+  entries: readonly JournalEntry[],
+  now: Date,
+  dayRange: DayRange,
+) =>
+  entries
+    // A meal that's served somewhere is only for when something's on there. It's
+    // left out here, for nothing after this to have to know about it.
+    .filter((entry) => {
+      if (entry.__typename !== "Meal" || !entry.location) return true;
+
+      const during = entries.filter(
+        (other) =>
+          isEntryThatCanHaveSeparatedEnd(other) &&
+          !(
+            other.__typename === "Event" &&
+            (other.datetype === "date" || isEventEntireDay(other, dayRange))
+          ) &&
+          isWithinInterval(
+            entry.datetime,
+            getJournalEntryPrincipalDate(omitSeparatedEnd(other)),
+          ),
+      );
+      return (
+        during.length > 0 &&
+        during.every(
+          (other) => "location" in other && other.location === entry.location,
+        )
+      );
+    })
     .sort((a, b) => a.id.localeCompare(b.id)) // Sort by ID to ensure consistent order for entries with the same start time
     .sort((a, b) => {
       const aText =
@@ -473,28 +504,15 @@ const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
       );
     })
     // If the previous entry is the same event and we aren't in the middle of it, we skip the end entry
-    .filter((entry, i, entries) => {
-      if (entry.__typename !== "Event" || !isSeparatedEnd(entry)) return true;
-
-      // Meals elsewhere than the event aren't shown during it, see where
-      // they're rendered, so they aren't between its start and end either
-      let previousIndex = i - 1;
-      while (true) {
-        const previousEntry = entries[previousIndex];
-        if (
-          previousEntry?.__typename !== "Meal" ||
-          !previousEntry.location ||
-          previousEntry.location === entry.location
-        ) {
-          break;
-        }
-        previousIndex--;
-      }
-      return !(
-        entries[previousIndex]?.id === entry.id &&
-        cotemporality(entry, now) !== "current"
-      );
-    })
+    .filter(
+      (entry, i, entries) =>
+        !(
+          entry.__typename === "Event" &&
+          isSeparatedEnd(entry) &&
+          entries[i - 1]?.id === entry.id &&
+          cotemporality(entry, now) !== "current"
+        ),
+    )
     // If the previous entry is a fully coincident event, we skip the end entry
     .filter((entry, i, entries) => {
       const previousEntry = entries[i - 1];
@@ -1311,7 +1329,7 @@ export function DiaryAgendaDay({
         const sorted =
           previous && previous.now === now && isSameList(previous.input, input)
             ? previous.sorted
-            : sortDayJournalEntries(input, now);
+            : sortDayJournalEntries(input, now, dayRange);
         return { dayRange, now, input, sorted };
       });
     },
