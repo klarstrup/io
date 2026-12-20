@@ -473,15 +473,28 @@ const sortDayJournalEntries = (entries: readonly JournalEntry[], now: Date) =>
       );
     })
     // If the previous entry is the same event and we aren't in the middle of it, we skip the end entry
-    .filter(
-      (entry, i, entries) =>
-        !(
-          entry.__typename === "Event" &&
-          isSeparatedEnd(entry) &&
-          entries[i - 1]?.id === entry.id &&
-          cotemporality(entry, now) !== "current"
-        ),
-    )
+    .filter((entry, i, entries) => {
+      if (entry.__typename !== "Event" || !isSeparatedEnd(entry)) return true;
+
+      // Meals elsewhere than the event aren't shown during it, see where
+      // they're rendered, so they aren't between its start and end either
+      let previousIndex = i - 1;
+      while (true) {
+        const previousEntry = entries[previousIndex];
+        if (
+          previousEntry?.__typename !== "Meal" ||
+          !previousEntry.location ||
+          previousEntry.location === entry.location
+        ) {
+          break;
+        }
+        previousIndex--;
+      }
+      return !(
+        entries[previousIndex]?.id === entry.id &&
+        cotemporality(entry, now) !== "current"
+      );
+    })
     // If the previous entry is a fully coincident event, we skip the end entry
     .filter((entry, i, entries) => {
       const previousEntry = entries[i - 1];
