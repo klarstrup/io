@@ -271,13 +271,31 @@ export function computeNextSetFromWorkout(
             ? attempt.effort * deloadFactor
             : baseWeight;
 
-  const nextWorkingSetsEffort = goalEffort
-    ? exerciseDefinition.tags?.find(
-        ({ name, type }) => name === "Barbell" && type === TagType.Equipment,
-      ) && Math.abs(goalEffort - Math.round(goalEffort)) < 0.5
-      ? Math.round(goalEffort)
-      : goalEffort
-    : goalEffort;
+  let nextWorkingSetsEffort = goalEffort;
+  if (
+    goalEffort &&
+    effortType === InputType.Weight &&
+    exerciseDefinition.tags?.some(
+      ({ name, type }) => name === "Dumbbell" && type === TagType.Equipment,
+    )
+  ) {
+    // Dumbbells come in steps of 2.5, or of 2 when that's what was lifted
+    const step =
+      attempt && attempt.effort % 2.5 && !(attempt.effort % 2) ? 2 : 2.5;
+    nextWorkingSetsEffort = Math.round(goalEffort / step) * step;
+    // A change too small to reach the next one still moves on to it
+    if (attempt && nextWorkingSetsEffort === attempt.effort) {
+      nextWorkingSetsEffort += Math.sign(goalEffort - attempt.effort) * step;
+    }
+  } else if (
+    goalEffort &&
+    exerciseDefinition.tags?.find(
+      ({ name, type }) => name === "Barbell" && type === TagType.Equipment,
+    ) &&
+    Math.abs(goalEffort - Math.round(goalEffort)) < 0.5
+  ) {
+    nextWorkingSetsEffort = Math.round(goalEffort);
+  }
 
   let nextWorkingSetInputs: WorkoutExerciseSetInput[] | null =
     exerciseDefinition.inputs.map(

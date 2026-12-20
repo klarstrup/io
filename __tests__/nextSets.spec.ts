@@ -8,6 +8,7 @@ const pullUp = 288;
 const splitSquat = 474;
 const deadHang = 1434;
 const abWheel = 396;
+const arnoldPress = 181;
 
 const getNextSet = (
   exerciseId: number,
@@ -114,15 +115,33 @@ describe("next set", () => {
     const change = (sets: [weight: number, reps: number][]) =>
       getNextSet(splitSquat, sets, { workingReps: 6 }).effortChange;
 
-    expect(change([[45, 12], [45, 12], [45, 12]])).toEqual({
+    expect(
+      change([
+        [45, 12],
+        [45, 12],
+        [45, 12],
+      ]),
+    ).toEqual({
       value: 2,
       unit: Unit.Kg,
     });
-    expect(change([[28, 12], [43, 10], [58, 2]])).toEqual({
+    expect(
+      change([
+        [28, 12],
+        [43, 10],
+        [58, 2],
+      ]),
+    ).toEqual({
       value: -14.5,
       unit: Unit.Kg,
     });
-    expect(change([[25, 12], [45, 8], [45, 8]])).toEqual({
+    expect(
+      change([
+        [25, 12],
+        [45, 8],
+        [45, 8],
+      ]),
+    ).toEqual({
       value: 0,
       unit: Unit.Kg,
     });
@@ -262,5 +281,31 @@ describe("next set", () => {
     expect(due(7)).toEqual(new Date("2026-01-08T12:00:00Z"));
     expect(due(3.5)).toEqual(new Date("2026-01-05T00:00:00Z"));
     expect(due(0.5)).toEqual(new Date("2026-01-02T00:00:00Z"));
+  });
+
+  test("rounds a dumbbell goal to the nearest real dumbbell", () => {
+    const next = (weight: number, increment: number, reps = 5) =>
+      getNextSet(
+        arnoldPress,
+        [
+          [weight, reps],
+          [weight, reps],
+          [weight, reps],
+        ],
+        { increment, baseWeight: 5, deloadFactor: 0.9 },
+      ).nextWorkingSetInputs?.[0]?.value;
+
+    // They come in steps of 2.5
+    expect(next(15, 2)).toBe(17.5);
+    expect(next(17.5, 2)).toBe(20);
+    expect(next(20, 2.5)).toBe(22.5);
+    // Or of 2, when that's what was lifted
+    expect(next(16, 2)).toBe(18);
+    expect(next(14, 1)).toBe(16);
+    // An increment too small to reach the next one still moves on to it
+    expect(next(15, 1)).toBe(17.5);
+    // As does a failed one's lighter weight
+    expect(next(17.5, 2, 3)).toBe(15);
+    expect(next(10, 2, 3)).toBe(7.5);
   });
 });
