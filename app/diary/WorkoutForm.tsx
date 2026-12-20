@@ -85,6 +85,7 @@ import {
 import { ObjectId } from "../../vendor/objectid";
 import { deleteWorkout, snoozeUserExerciseSchedule } from "./actions";
 import { NextSets } from "./NextSets";
+import { SetTimer } from "./SetTimer";
 import { WorkoutEntryExerciseSetRow } from "./WorkoutEntryExerciseSetRow";
 
 /**
@@ -1030,6 +1031,7 @@ export function WorkoutForm<R extends string>({
                   exercise={exercise}
                   isDisabled={isSubmitting}
                   location={location}
+                  goalInputs={nextExerciseSet?.nextWorkingSetInputs}
                 />
               </FieldSetX>
             );
@@ -1175,6 +1177,7 @@ function SetsForm({
   exercise,
   isDisabled = false,
   location,
+  goalInputs,
 }: {
   control: ReturnType<typeof useForm<WorkoutDataFormData>>["control"];
   register: ReturnType<typeof useForm<WorkoutDataFormData>>["register"];
@@ -1184,6 +1187,8 @@ function SetsForm({
   exercise: ExerciseData;
   isDisabled?: boolean;
   location?: GQLocation;
+  /** Of the exercise's goal, if it has one */
+  goalInputs?: { value?: number | null }[] | null;
 }) {
   const {
     fields: sets,
@@ -1220,6 +1225,12 @@ function SetsForm({
   });
 
   const lastSet = watchedSets?.[watchedSets?.length - 1];
+
+  // Holds and the like, which are timed while they're done
+  const timeInputIndex = exercise.inputs.findIndex(
+    (input) => input.type === InputType.Time && input.metric_unit === Unit.SEC,
+  );
+  const [timedSetId, setTimedSetId] = useState<string | null>(null);
 
   const boulderCircuits =
     exercise.id === 2001
@@ -1461,6 +1472,17 @@ function SetsForm({
                   />
                 </td>
               ) : null}
+              {timeInputIndex !== -1 ? (
+                <td width="1%">
+                  <StealthButton
+                    disabled={isDisabled}
+                    title="Time it"
+                    onClick={() => setTimedSetId(fieldId)}
+                  >
+                    ⏱️
+                  </StealthButton>
+                </td>
+              ) : null}
               <td width="1%">
                 <StealthButton
                   disabled={isDisabled}
@@ -1529,6 +1551,37 @@ function SetsForm({
                 </StealthButton>
               </td>
             </tr>
+            {timedSetId === fieldId ? (
+              <tr>
+                <td
+                  colSpan={
+                    exercise.inputs.length +
+                    6 +
+                    (boulderCircuits?.length ? 1 : 0)
+                  }
+                >
+                  <SetTimer
+                    target={goalInputs?.[timeInputIndex]?.value || undefined}
+                    onCancel={() => setTimedSetId(null)}
+                    onStop={(seconds) => {
+                      const setKey =
+                        `exercises.${parentIndex}.sets.${index}` as const;
+                      const setState = getValues(setKey);
+                      setValue(setKey, {
+                        ...setState,
+                        updatedAt: new Date(),
+                        inputs: setState.inputs.map((setInput, inputIndex) =>
+                          inputIndex === timeInputIndex
+                            ? { ...setInput, value: seconds }
+                            : setInput,
+                        ),
+                      });
+                      setTimedSetId(null);
+                    }}
+                  />
+                </td>
+              </tr>
+            ) : null}
             {set.comment != undefined ? (
               <tr className={index % 2 ? "bg-gray-200" : "bg-white"}>
                 <td
