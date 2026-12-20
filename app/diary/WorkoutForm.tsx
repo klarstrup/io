@@ -588,7 +588,6 @@ export function WorkoutForm<R extends string>({
       const isAddedWeight =
         exerciseDefinition.inputs[weightInputIndex]?.type ===
         InputType.Weightassist;
-      const lightest = isAddedWeight ? 0 : exerciseSchedule.baseWeight || 20;
       // Dumbbells come in steps of 2.5 or of 2, so theirs are from the nearest
       // one to the goal. Others are from the goal, so its small plates stay
       // on, but for the smallest ones of added weight
@@ -599,6 +598,9 @@ export function WorkoutForm<R extends string>({
         : goalWeight % 2.5 && !(goalWeight % 2)
           ? 2
           : 2.5;
+      const lightest = isAddedWeight
+        ? 0
+        : exerciseSchedule.baseWeight || (dumbbellStep ? 5 : 20);
       const heaviest = dumbbellStep
         ? Math.round(goalWeight / dumbbellStep) * dumbbellStep
         : isAddedWeight && goalWeight % 2.5
