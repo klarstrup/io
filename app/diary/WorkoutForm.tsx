@@ -600,7 +600,13 @@ export function WorkoutForm<R extends string>({
           : 2.5;
       const lightest = isAddedWeight
         ? 0
-        : exerciseSchedule.baseWeight || (dumbbellStep ? 5 : 20);
+        : Math.max(
+            exerciseSchedule.baseWeight || (dumbbellStep ? 5 : 20),
+            // Deadlifts are from the floor, which takes the big plates
+            !dumbbellStep && exerciseDefinition.name.includes("Deadlift")
+              ? 60
+              : 0,
+          );
       const heaviest = dumbbellStep
         ? Math.round(goalWeight / dumbbellStep) * dumbbellStep
         : isAddedWeight && goalWeight % 2.5
