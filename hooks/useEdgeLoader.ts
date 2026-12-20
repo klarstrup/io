@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 const USER_INPUT_EVENTS = [
   "wheel",
-  "touchstart",
+  "touchmove",
   "pointerdown",
   "keydown",
 ] as const;
@@ -16,7 +16,8 @@ const USER_INPUT_EVENTS = [
  * out of range.
  *
  * Nothing loads before the user first interacts with the page, so opening it
- * only costs the initial range.
+ * only costs the initial range. A tap doesn't count, as what it opens would
+ * have to share the connection, and the days would be dropped once it's open.
  *
  * @param load Starts a load and returns its promise, or null when it can't
  * start right now, in which case it's tried again shortly. A load that fails is
@@ -99,7 +100,10 @@ export function useEdgeLoader(
     );
     observer.observe(element);
 
-    const onUserInput = () => {
+    const onUserInput = (event: Event) => {
+      if (event instanceof PointerEvent && event.pointerType === "touch")
+        return;
+
       hasUserInteracted = true;
       for (const type of USER_INPUT_EVENTS) {
         window.removeEventListener(type, onUserInput);
