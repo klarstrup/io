@@ -27,8 +27,10 @@ import {
   SaveButton,
 } from "../../components/FormButtons";
 import { StealthButton } from "../../components/StealthButton";
+import { graphql } from "../../graphql.generated/gql";
 import { frenchRounded } from "../../grades";
 import {
+  type CachedGoalSetFragment as GQCachedGoalSet,
   CreateWorkoutForWorkoutFormDocument,
   UpdateWorkoutForWorkoutFormDocument,
   WorkoutFormNextSetsQuery,
@@ -128,6 +130,59 @@ interface WorkoutDataFormData extends Omit<
     })[];
   })[];
 }
+
+/** A goal set as the diary has it, with what's asked for of those due here */
+const CachedGoalSetFragment = graphql(`
+  fragment CachedGoalSet on GoalSet {
+    id
+    lastWorkedOutAt
+    dueOn
+    exerciseId
+    successful
+    nextWorkingSets
+    nextWorkingSetInputs {
+      unit
+      value
+      assistType
+    }
+    exerciseSchedule {
+      id
+      exerciseId
+      exerciseInfo {
+        id
+        aliases
+        name
+        isHidden
+        inputs {
+          type
+          options {
+            value
+          }
+        }
+        tags {
+          name
+          type
+        }
+      }
+      enabled
+      frequency {
+        years
+        months
+        weeks
+        days
+        hours
+        minutes
+        seconds
+      }
+      increment
+      workingSets
+      workingReps
+      deloadFactor
+      baseWeight
+      snoozedUntil
+    }
+  }
+`);
 
 export function WorkoutForm<R extends string>({
   user,
@@ -277,7 +332,11 @@ export function WorkoutForm<R extends string>({
       }
     ` as unknown as typeof CreateWorkoutForWorkoutFormDocument,
   );
-  const { data: nextSetsData, client } = useQuery(
+  const {
+    data: nextSetsData,
+    client,
+    observable: nextSetsObservable,
+  } = useQuery(
     gql`
       query WorkoutFormNextSets($asOf: Date!, $exerciseIds: [Int!]) {
         user {
@@ -341,10 +400,19 @@ export function WorkoutForm<R extends string>({
           ? subMilliseconds<Date, Date>(workout.workedOutAt, 1)
           : endOfDayButItRespectsDayStartHour(tzDate),
       },
+      // A new workout's are passed on to its form once it's saved, see below
+      fetchPolicy: "cache-and-network",
     },
   );
 
-  const nextSets = nextSetsData?.user?.nextSets?.filter(Boolean);
+  // What "Do now" was tapped on, until what's due is here
+  const [goalSetFromDiary, setGoalSetFromDiary] = useState<GQCachedGoalSet>();
+  const nextSets = useMemo(
+    () =>
+      nextSetsData?.user?.nextSets?.filter(Boolean) ??
+      (goalSetFromDiary && [goalSetFromDiary]),
+    [nextSetsData, goalSetFromDiary],
+  );
 
   const defaultValues = useMemo(
     () =>
@@ -540,6 +608,43 @@ export function WorkoutForm<R extends string>({
     });
   });
 
+  // The one "Do now" was tapped on. It leaves the address even when it's here
+  // already, as it'd otherwise be added again to the form a saved one leaves
+  const addExerciseFromAddress = useEvent(() => {
+    const url = new URL(window.location.href);
+    const exerciseScheduleId = url.searchParams.get("exerciseScheduleId");
+    if (!exerciseScheduleId) return;
+
+    let goalSet = nextSets?.find(
+      (nextSet) => nextSet.exerciseSchedule.id === exerciseScheduleId,
+    );
+    if (!nextSetsData) {
+      // The diary it was tapped in has it already
+      goalSet ??=
+        client.cache.readFragment({
+          id: `GoalSet:next-${exerciseScheduleId}`,
+          fragment: CachedGoalSetFragment,
+        }) ?? undefined;
+      if (!goalSet) return;
+      setGoalSetFromDiary(goalSet);
+    }
+    if (
+      goalSet &&
+      !getValues("exercises")?.some(
+        (exercise) => exercise.exerciseId === goalSet.exerciseId,
+      )
+    ) {
+      handleAddExercise(goalSet);
+    }
+
+    url.searchParams.delete("exerciseScheduleId");
+    window.history.replaceState({}, "", url.toString());
+  });
+  useEffect(
+    () => addExerciseFromAddress(),
+    [addExerciseFromAddress, nextSetsData],
+  );
+
   // Of something other than saving the workout
   const [failure, setFailure] = useState<string | null>(null);
   const handleSnoozeGoalSet = useEvent(
@@ -661,7 +766,22 @@ export function WorkoutForm<R extends string>({
             const newWorkoutId =
               createWorkoutPayload?.createWorkout?.workout?.id;
 
+            const newWorkedOutAt = createWorkoutPayload?.createWorkout?.workout
+              ?.workedOutAt as Date | string | undefined;
             if (newWorkoutId) {
+              // Its form asks what was due just before it, which is what's here
+              if (nextSetsData && newWorkedOutAt) {
+                client.writeQuery({
+                  query: nextSetsObservable.query,
+                  variables: {
+                    asOf: subMilliseconds<Date, Date>(
+                      new Date(newWorkedOutAt),
+                      1,
+                    ),
+                  },
+                  data: nextSetsData,
+                });
+              }
               // Not push, as closing the workout would go back to the empty form
               router.replace(`/diary/${date}/workout/${newWorkoutId}`);
             }
@@ -750,7 +870,6 @@ export function WorkoutForm<R extends string>({
                   user?.timeZone ?? DEFAULT_TIMEZONE,
                 ),
               )}
-              hidden={!workout}
               className="border-b-2 border-gray-200 text-center text-xl focus:border-gray-500"
             />
           </center>

@@ -70,9 +70,12 @@ export const ModalNote = ({ children }: { children: React.ReactNode }) => (
 export function Modal<R extends string>({
   children,
   dismissTo,
+  focusless,
 }: {
   children: React.ReactNode;
   dismissTo?: Route<R>;
+  /** Opens with nothing in it focused, for one that starts with a picker */
+  focusless?: boolean;
 }) {
   const isSSR = useIsSSR();
   const dismiss = useDismiss(dismissTo ?? "/diary");
@@ -96,12 +99,15 @@ export function Modal<R extends string>({
 
     const handleClose = () => onClose();
     dialog.showModal();
+    if (focusless && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     dialog.addEventListener("close", handleClose);
     return () => {
       dialog.removeEventListener("close", handleClose);
       dialog.close();
     };
-  }, [isSSR]);
+  }, [isSSR, focusless]);
 
   if (isSSR) return null;
 

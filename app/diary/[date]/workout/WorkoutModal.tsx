@@ -9,7 +9,7 @@ export function WorkoutModal<R extends string>({
   children: React.ReactNode;
 }) {
   return (
-    <Modal dismissTo={dismissTo}>
+    <Modal dismissTo={dismissTo} focusless>
       <ModalSheet>{children}</ModalSheet>
     </Modal>
   );

@@ -2,7 +2,6 @@
 import { TZDate } from "@date-fns/tz";
 import { formatDistanceStrict, max } from "date-fns";
 import Link from "next/link";
-import { useEffect } from "react";
 import { ExerciseName } from "../../components/ExerciseName";
 import { StealthButton } from "../../components/StealthButton";
 import { GQGoalSet } from "../../graphql.generated/graphql";
@@ -28,25 +27,6 @@ export function NextSets({
   showDueDate?: boolean;
 }) {
   const now = TZDate.tz(user?.timeZone || DEFAULT_TIMEZONE);
-
-  useEffect(() => {
-    const queryExerciseScheduleId = new URLSearchParams(
-      window.location.search,
-    ).get("exerciseScheduleId");
-    if (queryExerciseScheduleId) {
-      const goalSet = nextSets.find(
-        (ds) => ds.exerciseSchedule.id === queryExerciseScheduleId,
-      );
-      if (goalSet && onAddExerciseAction) {
-        onAddExerciseAction(goalSet);
-
-        // Remove the query param from the URL
-        const url = new URL(window.location.href);
-        url.searchParams.delete("exerciseScheduleId");
-        window.history.replaceState({}, "", url.toString());
-      }
-    }
-  }, [nextSets, onAddExerciseAction]);
 
   return (
     <ol
