@@ -54,6 +54,7 @@ import {
   AssistType,
   InputType,
   SendType,
+  TagType,
   Unit,
   type ExerciseData,
 } from "../../models/exercises.types";
@@ -530,12 +531,12 @@ export function WorkoutForm<R extends string>({
         ?.filter((nextSet) => isNextSetDue(tzDate, nextSet))
         .filter(
           (nextSet) =>
-            !getValues("exercises")?.some(
+            !fields.some(
               (exerciseValue) =>
                 exerciseValue.exerciseId === nextSet.exerciseId,
             ),
         ),
-    [getValues, nextSets, tzDate],
+    [fields, nextSets, tzDate],
   );
 
   const futureSets = useMemo(
@@ -544,7 +545,7 @@ export function WorkoutForm<R extends string>({
         ?.filter((nextSet) => !isNextSetDue(tzDate, nextSet))
         .filter(
           (nextSet) =>
-            !getValues("exercises")?.some(
+            !fields.some(
               (exerciseValue) =>
                 exerciseValue.exerciseId === nextSet.exerciseId,
             ),
@@ -561,7 +562,7 @@ export function WorkoutForm<R extends string>({
             ),
           ),
         ),
-    [nextSets, tzDate, getValues],
+    [nextSets, tzDate, fields],
   );
 
   const handleAddExercise = useEvent((goalSet: GQGoalSet) => {
@@ -572,7 +573,6 @@ export function WorkoutForm<R extends string>({
     const weightInputIndex = exerciseDefinition.inputs.findIndex(isWeightInput);
     const goalWeight =
       goalSet.nextWorkingSetInputs?.[weightInputIndex]?.value ?? NaN;
-    const warmupIncrement = (goalWeight - 20) / 10 >= 2 ? 20 : 10;
 
     const setWeights = new Array<number>(
       // Climbing goals are for problems, of which there can be many
@@ -583,8 +583,42 @@ export function WorkoutForm<R extends string>({
 
     // Schedule entries without a working set goal don't get warmup sets
     if (exerciseSchedule.workingSets) {
-      while (setWeights[0]! > 20 + warmupIncrement) {
-        setWeights.unshift(setWeights[0]! - warmupIncrement);
+      // Weight added to one's own starts at none, others at the empty bar or
+      // the lightest dumbbells
+      const isAddedWeight =
+        exerciseDefinition.inputs[weightInputIndex]?.type ===
+        InputType.Weightassist;
+      const lightest = isAddedWeight ? 0 : exerciseSchedule.baseWeight || 20;
+      // Dumbbells come in steps of 2.5 or of 2, so theirs are from the nearest
+      // one to the goal. Others are from the goal, so its small plates stay
+      // on, but for the smallest ones of added weight
+      const dumbbellStep = !exerciseDefinition.tags?.some(
+        ({ name, type }) => name === "Dumbbell" && type === TagType.Equipment,
+      )
+        ? null
+        : goalWeight % 2.5 && !(goalWeight % 2)
+          ? 2
+          : 2.5;
+      const heaviest = dumbbellStep
+        ? Math.round(goalWeight / dumbbellStep) * dumbbellStep
+        : isAddedWeight && goalWeight % 2.5
+          ? Math.floor(goalWeight)
+          : goalWeight;
+      // The biggest steps that leave two warmup sets
+      const step = (
+        dumbbellStep ? [20, 10, dumbbellStep * 2, dumbbellStep] : [20, 10, 5]
+      ).find((step) => heaviest - 2 * step >= lightest);
+      if (step) {
+        // Two of them, or the big plates all the way down
+        for (
+          let weight = heaviest - step, count = 0;
+          weight >= lightest && (step === 20 || count < 2);
+          weight -= step, count++
+        ) {
+          setWeights.unshift(weight);
+        }
+      } else if (isAddedWeight && goalWeight > 5) {
+        setWeights.unshift(0, 5);
       }
     }
 
