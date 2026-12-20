@@ -688,6 +688,10 @@ export function WorkoutForm<R extends string>({
     [addExerciseFromAddress, nextSetsData],
   );
 
+  // Next keeps a new workout's form around, hidden, once it's left
+  const onLeftRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => onLeftRef.current?.(), []);
+
   // Of something other than saving the workout
   const [failure, setFailure] = useState<string | null>(null);
   const handleSnoozeGoalSet = useEvent(
@@ -827,6 +831,11 @@ export function WorkoutForm<R extends string>({
               }
               // Not push, as closing the workout would go back to the empty form
               router.replace(`/diary/${date}/workout/${newWorkoutId}`);
+              // Emptied for the next one once its own form is here, as it'd be
+              // an empty form until then if that page isn't here already
+              await new Promise<void>((resolve) => {
+                onLeftRef.current = resolve;
+              });
             }
 
             reset();
