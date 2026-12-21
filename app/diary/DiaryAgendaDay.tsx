@@ -576,7 +576,6 @@ const insertLocationChanges = (
         }
         if (
           isSeparatedEnd(nextEntry) ||
-          nextEntry.__typename === "Meal" ||
           (nextEntry.__typename === "Event" &&
             isEventEntireDay(nextEntry, dayRange))
         ) {
@@ -633,7 +632,6 @@ const insertLocationChanges = (
     if (
       location &&
       !(entry.__typename === "Event" && isEventEntireDay(entry, dayRange)) &&
-      !(entry.__typename === "Meal" && location !== previousLocation) &&
       (!previousLocation || previousLocation.name !== location.name) &&
       (!lastLocation || lastLocation.name !== location.name)
     ) {

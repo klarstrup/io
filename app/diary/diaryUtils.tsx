@@ -388,10 +388,10 @@ export const getLocationFromJournalEntry = (
     }
   }
   if (
-    entry.__typename === "Event" &&
+    ((entry.__typename === "Event" && entry.datetype === "date-time") ||
+      entry.__typename === "Meal") &&
     "location" in entry &&
-    entry.location &&
-    entry.datetype === "date-time"
+    entry.location
   ) {
     const location = findLocationAtAddress(locations, entry.location);
     if (location) return location;
@@ -401,15 +401,6 @@ export const getLocationFromJournalEntry = (
     if (isOnlineMeetingLocation(entry.location)) return null;
 
     return { id: entry.location, name: entry.location };
-  }
-
-  if (entry.__typename === "Meal") {
-    // TODO: Determine the actual location for meals, currently hardcoded to Proprty.ai Office
-    // It should be configurable per source
-    return {
-      id: "699cc5ce2f64a165113fc529",
-      name: "Proprty.ai Office",
-    };
   }
 
   return null;
