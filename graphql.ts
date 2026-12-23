@@ -64,6 +64,7 @@ import { getUserNightCounts } from "./models/goalSleep.server";
 import { getGoalTodos } from "./models/todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
+  getUserCountdownEvents,
   getUserJournalEntries,
   getUserJournalEntry,
   Users,
@@ -732,6 +733,12 @@ export const resolvers: GQResolvers<
         __typename: "Event",
       }));
     },
+    countdownEvents: async (_parent, _args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return getUserCountdownEvents(user);
+    },
     canEditCalendars: async (_parent, _args, context) => {
       const user = context?.user ?? (await authUser());
       if (!user) throw new Error("Unauthorized");
@@ -1179,6 +1186,39 @@ export const resolvers: GQResolvers<
         __typename: "UpdateEventPayload",
         event: event && { ...event, __typename: "Event" },
       };
+    },
+    setEventCountdown: async (_parent, args, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      const { id, isCountedDown, emoji } = args.input;
+      const _id = new ObjectId(user.id);
+      if (isCountedDown) {
+        // Unless it is already
+        await Users.updateOne(
+          { _id, "countdowns.eventId": { $ne: id } },
+          { $push: { countdowns: { eventId: id } } },
+        );
+        if (emoji !== undefined) {
+          await Users.updateOne(
+            { _id, "countdowns.eventId": id },
+            { $set: { "countdowns.$.emoji": emoji } },
+          );
+        }
+      } else {
+        await Users.updateOne(
+          { _id },
+          { $pull: { countdowns: { eventId: id } } },
+        );
+      }
+
+      waitUntil(notifyUserDataChanged(user.id, "io"));
+
+      // Only for its countdownEvents, as they are now
+      return {
+        __typename: "User",
+        id: user.id,
+      } as GQResolversParentTypes["User"];
     },
     completeTodoSchedule: async (_parent, args, context) => {
       const user = context?.user ?? (await authUser());
@@ -2172,6 +2212,8 @@ export const typeDefs = gql`
     updateEvent(input: UpdateEventInput!): UpdateEventPayload
     deleteEvent(input: DeleteEventInput!): String
     respondToEvent(input: RespondToEventInput!): UpdateEventPayload
+    "Starts or stops counting down to an event, and answers with the user for their countdownEvents"
+    setEventCountdown(input: SetEventCountdownInput!): User
 
     snoozeExerciseSchedule(
       input: SnoozeExerciseScheduleInput!
@@ -2250,6 +2292,12 @@ export const typeDefs = gql`
     response: String!
     isSeries: Boolean
   }
+  input SetEventCountdownInput {
+    id: ID!
+    isCountedDown: Boolean!
+    "What its chip shows, null for the usual one. Left as it is when not given."
+    emoji: String
+  }
   type UpdateEventPayload {
     "None if it's declined, or its occurrences have other ids now"
     event: Event
@@ -2315,6 +2363,8 @@ export const typeDefs = gql`
     ): JournalEntriesConnection!
     todos(interval: IntervalInput): [Todo!]
     events(interval: IntervalInput!): [Event!]
+    "Their events to come that they count down to, soonest first"
+    countdownEvents: [Event!]
     workouts(interval: IntervalInput!): [Workout!]
     workout(id: ID!): Workout
     nextSets(exerciseIds: [Int!], asOf: Date): [GoalSet!]
@@ -2607,6 +2657,8 @@ export const typeDefs = gql`
     version: String
     "The user's answer to the invitation it is, if it can be answered: needsAction, accepted, tentative or declined"
     response: String
+    "What its chip shows when it's one of the user's countdownEvents, where alone it's known"
+    countdownEmoji: String
   }
 
   type EventGuest {

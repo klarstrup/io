@@ -19,8 +19,10 @@ import { CouldntLoad } from "../../components/CouldntLoad";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import SourceWidget from "../../components/SourceWidget";
 import {
+  CountdownEventsDocument,
   JournalEntryDocument,
   RespondToEventDocument,
+  SetEventCountdownDocument,
 } from "../../graphql.generated/graphql";
 import { useCurrentTime } from "../../hooks";
 import { formatShortDuration } from "../../models/workout";
@@ -35,6 +37,7 @@ import {
   EventForm,
   type FormEvent,
   getEventTimeZone,
+  inputClassName,
   type PopupEvent,
   removeEventFromCache,
   useEventError,
@@ -66,6 +69,30 @@ gql`
         isOrganizer
         version
         response
+      }
+    }
+  }
+  # By itself, as a popup opens with what the diary has, which isn't these. As
+  # the bar asks for them, which answers this without a request.
+  query CountdownEvents {
+    user {
+      id
+      countdownEvents {
+        id
+        summary
+        start
+        countdownEmoji
+      }
+    }
+  }
+  mutation SetEventCountdown($input: SetEventCountdownInput!) {
+    setEventCountdown(input: $input) {
+      id
+      countdownEvents {
+        id
+        summary
+        start
+        countdownEmoji
       }
     }
   }
@@ -253,6 +280,12 @@ const answers = [
   ["declined", "No"],
 ] as const;
 
+/** A button that's either on or off */
+const getToggleClassName = (isOn: boolean) =>
+  `cursor-pointer rounded-xl px-3 py-1.5 text-base leading-none font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
+    isOn ? "bg-[#ff0]" : "bg-stone-100 hover:bg-stone-200"
+  }`;
+
 /** Answers the invitation that an event is */
 function EventResponse({
   event,
@@ -306,11 +339,7 @@ function EventResponse({
             disabled={loading}
             aria-pressed={event.response === response}
             onClick={() => respond(response)}
-            className={`cursor-pointer rounded-xl px-3 py-1.5 text-base leading-none font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
-              event.response === response
-                ? "bg-[#ff0]"
-                : "bg-stone-100 hover:bg-stone-200"
-            }`}
+            className={getToggleClassName(event.response === response)}
           >
             {label}
           </button>
@@ -318,6 +347,90 @@ function EventResponse({
       </div>
       {errorElement}
       {scopeDialog}
+    </div>
+  );
+}
+
+/** Whether the bar counts down to an event, to switch on and off, and as what */
+function EventCountdown({ id }: { id: string }) {
+  const { data } = useQuery(CountdownEventsDocument);
+  const [setEventCountdown, { loading }] = useMutation(
+    SetEventCountdownDocument,
+  );
+  const { clearError, showError, errorElement } = useEventError();
+  // The emoji that's being saved, until it is
+  const [savingEmoji, setSavingEmoji] = useState<string | null>();
+  const countdown = data?.user?.countdownEvents?.find(
+    (event) => event.id === id,
+  );
+  const emoji =
+    savingEmoji !== undefined
+      ? savingEmoji
+      : (countdown?.countdownEmoji ?? null);
+
+  return (
+    <div className="flex flex-col items-start gap-1 text-sm">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          // Also until it's known whether it's on
+          disabled={loading || !data}
+          aria-pressed={Boolean(countdown)}
+          onClick={() => {
+            clearError();
+            setEventCountdown({
+              variables: { input: { id, isCountedDown: !countdown } },
+            }).catch(showError);
+          }}
+          className={getToggleClassName(Boolean(countdown))}
+        >
+          ⏳ Count down
+        </button>
+        {countdown ? (
+          <label className="flex items-center gap-1">
+            Emoji
+            <input
+              value={emoji ?? ""}
+              placeholder="⏳"
+              // For the next one to take its place
+              onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => {
+                // Which would save the event
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              onChange={(e) => {
+                // One only, the new one of them if it's typed next to the other
+                const typed = Array.from(
+                  new Intl.Segmenter().segment(e.target.value.trim()),
+                  ({ segment }) => segment,
+                );
+                const next =
+                  typed.findLast((one) => one !== emoji) ??
+                  typed.at(-1) ??
+                  null;
+                if (next === emoji) return;
+
+                clearError();
+                setSavingEmoji(next);
+                setEventCountdown({
+                  variables: {
+                    input: { id, isCountedDown: true, emoji: next },
+                  },
+                })
+                  .catch(showError)
+                  // Unless another was picked meanwhile
+                  .finally(() =>
+                    setSavingEmoji((saving) =>
+                      saving === next ? undefined : saving,
+                    ),
+                  );
+              }}
+              className={`w-10 text-center text-base ${inputClassName}`}
+            />
+          </label>
+        ) : null}
+      </div>
+      {errorElement}
     </div>
   );
 }
@@ -389,6 +502,9 @@ function EventPopup({
           >
             {event.response && canEditCalendars ? (
               <EventResponse event={event as PopupEvent} onDeclined={close} />
+            ) : null}
+            {event.id && event.start > now ? (
+              <EventCountdown id={event.id} />
             ) : null}
             {renderPart(
               "location",

@@ -76,7 +76,7 @@ export type PopupEvent = Extract<
 export type FormEvent = Pick<PopupEvent, "start" | "end" | "datetype"> &
   Partial<PopupEvent>;
 
-const inputClassName =
+export const inputClassName =
   "min-w-0 border-b-2 border-gray-200 focus:border-gray-500";
 
 // As removeTodoFromCache does for a todo

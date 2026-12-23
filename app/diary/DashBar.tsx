@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { TZDate } from "@date-fns/tz";
-import { addDays } from "date-fns";
+import { TZDate, tz } from "@date-fns/tz";
+import { addDays, differenceInCalendarDays } from "date-fns";
 import gql from "graphql-tag";
+import Link from "next/link";
 import { type SVGProps, useMemo } from "react";
 import { DistanceToNowShort } from "../../components/DistanceToNowStrict";
 import { Masonry } from "../../components/Masonry";
@@ -53,6 +54,12 @@ gql`
       weatherSources: dataSources(source: "tomorrow") {
         id
         config
+      }
+      countdownEvents {
+        id
+        summary
+        start
+        countdownEmoji
       }
     }
   }
@@ -412,6 +419,35 @@ export default function DashBar() {
           </BarNumberContainer>
         </span>
       ) : null}
+      {data?.user?.countdownEvents?.map((event) => {
+        // Gone as it starts, also from a page that's been open since before
+        if (event.start <= now) return null;
+
+        const days = differenceInCalendarDays(event.start, now, {
+          in: tz(timeZone),
+        });
+        return (
+          <Link
+            key={event.id}
+            prefetch={false}
+            href={`/diary/entries/Event:${event.id}`}
+            title={event.summary ?? undefined}
+            className="flex cursor-pointer! items-center"
+          >
+            <BarIcon>{event.countdownEmoji || "⏳"}</BarIcon>
+            <BarNumberContainer>
+              {days > 0 ? (
+                <>
+                  {days}
+                  <span className="text-[10px]">d</span>
+                </>
+              ) : (
+                <DistanceToNowShort date={event.start} />
+              )}
+            </BarNumberContainer>
+          </Link>
+        );
+      })}
       {data?.user?.weightTimeSeries ? (
         <a
           href={withingsUrl ? new URL("weight", withingsUrl).href : undefined}

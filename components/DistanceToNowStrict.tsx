@@ -50,8 +50,13 @@ export function DistanceToNowShort({ date }: { date: Date }) {
     <time dateTime={date.toISOString()} title={date.toISOString()}>
       {formatDurationAsTimer(
         // Timestamps, so date-fns does plain Date math rather than going
-        // through the TZDate that useNow returns, which is much slower
-        intervalToDuration({ start: now.getTime(), end: date.getTime() }),
+        // through the TZDate that useNow returns, which is much slower. Never
+        // from after it, which would be a negative time: the bar only looks at
+        // what has passed once a minute.
+        intervalToDuration({
+          start: Math.min(now.getTime(), date.getTime()),
+          end: date.getTime(),
+        }),
       )}
     </time>
   );

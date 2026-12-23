@@ -1,4 +1,5 @@
 import { tz } from "@date-fns/tz";
+import { waitUntil } from "@vercel/functions";
 import { Account } from "better-auth/types";
 import {
   addWeeks,
@@ -10,6 +11,7 @@ import {
   setHours,
   startOfDay,
 } from "date-fns";
+import { ObjectId } from "mongodb";
 import { JournalEntryType, journalEntryTypes } from "../app/diary/diaryUtils";
 import { auth } from "../auth";
 import type {
@@ -203,6 +205,52 @@ export const getUserJournalEntry = async (
     default:
       return null;
   }
+};
+
+/**
+ * The events a user counts down to that haven't started, soonest first. They're
+ * read anew, as `user` is from before the change that asks for them.
+ */
+export const getUserCountdownEvents = async (user: IUser) => {
+  const _id = new ObjectId(user.id);
+  const countdowns =
+    (await Users.findOne({ _id }, { projection: { countdowns: 1 } }))
+      ?.countdowns ?? [];
+  const now = new Date();
+  const events = (
+    await Promise.all(
+      countdowns.map(async ({ eventId, emoji }) => {
+        const event = await getUserEvent(user, eventId);
+        return (
+          event &&
+          ({
+            ...event,
+            countdownEmoji: emoji ?? null,
+            __typename: "Event",
+          } satisfies GQEvent)
+        );
+      }),
+    )
+  ).filter((event) => event !== null);
+
+  // Those that have started are forgotten, as there's no switch left to do
+  // that with. Not those that aren't found, which an event can be for a moment
+  // while its calendar is synced.
+  const startedIds = events
+    .filter((event) => event.start <= now)
+    .map((event) => event.id);
+  if (startedIds.length) {
+    waitUntil(
+      Users.updateOne(
+        { _id },
+        { $pull: { countdowns: { eventId: { $in: startedIds } } } },
+      ),
+    );
+  }
+
+  return events
+    .filter((event) => event.start > now)
+    .sort((a, b) => a.start.getTime() - b.start.getTime());
 };
 
 export const getUserJournalEntries = (

@@ -8,6 +8,12 @@ export interface IUser extends User {
   todoSchedules?: ITodoSchedule[];
   dataSources?: UserDataSource[];
   sleepSchedule?: SleepSchedule | null;
+  /** The events they count down to, by the ids getUserEvent takes */
+  countdowns?: {
+    eventId: string;
+    /** What its chip shows, instead of the usual one */
+    emoji?: string | null;
+  }[];
 }
 
 export interface ITodoSchedule {
