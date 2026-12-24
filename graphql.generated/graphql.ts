@@ -122,7 +122,7 @@ export type RespondToEventInput = {
 };
 
 export type SetEventCountdownInput = {
-  /** What its chip shows, null for the usual one. Left as it is when not given. */
+  /** What its chip shows, an emoji or up to four letters, null for the usual one. Left as it is when not given. */
   emoji?: string | null | undefined;
   id: string | number;
   isCountedDown: boolean;
@@ -1023,7 +1023,7 @@ export type GQServingSize = {
 };
 
 export type GQSetEventCountdownInput = {
-  /** What its chip shows, null for the usual one. Left as it is when not given. */
+  /** What its chip shows, an emoji or up to four letters, null for the usual one. Left as it is when not given. */
   emoji?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   isCountedDown: Scalars['Boolean']['input'];

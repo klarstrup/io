@@ -358,8 +358,9 @@ function EventCountdown({ id }: { id: string }) {
     SetEventCountdownDocument,
   );
   const { clearError, showError, errorElement } = useEventError();
-  // The emoji that's being saved, until it is
+  // What's been typed for its chip to show, until it's saved
   const [savingEmoji, setSavingEmoji] = useState<string | null>();
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const countdown = data?.user?.countdownEvents?.find(
     (event) => event.id === id,
   );
@@ -373,8 +374,9 @@ function EventCountdown({ id }: { id: string }) {
       <div className="flex items-center gap-2">
         <button
           type="button"
-          // Also until it's known whether it's on
-          disabled={loading || !data}
+          // Also until it's known whether it's on, and not to be switched off
+          // just before what's been typed is saved, which would switch it on
+          disabled={loading || !data || savingEmoji !== undefined}
           aria-pressed={Boolean(countdown)}
           onClick={() => {
             clearError();
@@ -388,10 +390,14 @@ function EventCountdown({ id }: { id: string }) {
         </button>
         {countdown ? (
           <label className="flex items-center gap-1">
-            Emoji
+            as
             <input
               value={emoji ?? ""}
               placeholder="⏳"
+              title="An emoji or up to four letters"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
               // For the next one to take its place
               onFocus={(e) => e.target.select()}
               onKeyDown={(e) => {
@@ -399,33 +405,44 @@ function EventCountdown({ id }: { id: string }) {
                 if (e.key === "Enter") e.preventDefault();
               }}
               onChange={(e) => {
-                // One only, the new one of them if it's typed next to the other
                 const typed = Array.from(
-                  new Intl.Segmenter().segment(e.target.value.trim()),
+                  new Intl.Segmenter().segment(e.target.value),
                   ({ segment }) => segment,
+                ).filter((one) => one.trim());
+                const emojis = typed.filter((one) =>
+                  /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(one),
                 );
+                const letters = typed.filter((one) => !emojis.includes(one));
+                // One emoji, the new one of them if it's typed next to what's
+                // there. Or else the letters, which take the place of an emoji.
                 const next =
-                  typed.findLast((one) => one !== emoji) ??
-                  typed.at(-1) ??
+                  emojis.findLast((one) => one !== emoji) ??
+                  (letters.slice(0, 4).join("") || emojis.at(-1)) ??
                   null;
                 if (next === emoji) return;
 
                 clearError();
                 setSavingEmoji(next);
-                setEventCountdown({
-                  variables: {
-                    input: { id, isCountedDown: true, emoji: next },
-                  },
-                })
-                  .catch(showError)
-                  // Unless another was picked meanwhile
-                  .finally(() =>
-                    setSavingEmoji((saving) =>
-                      saving === next ? undefined : saving,
-                    ),
-                  );
+                // Once, for letters typed one after the other
+                clearTimeout(saveTimeoutRef.current);
+                saveTimeoutRef.current = setTimeout(
+                  () =>
+                    setEventCountdown({
+                      variables: {
+                        input: { id, isCountedDown: true, emoji: next },
+                      },
+                    })
+                      .catch(showError)
+                      // Unless more was typed meanwhile
+                      .finally(() =>
+                        setSavingEmoji((saving) =>
+                          saving === next ? undefined : saving,
+                        ),
+                      ),
+                  500,
+                );
               }}
-              className={`w-10 text-center text-base ${inputClassName}`}
+              className={`w-16 text-center text-base font-semibold ${inputClassName}`}
             />
           </label>
         ) : null}

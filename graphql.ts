@@ -2295,7 +2295,7 @@ export const typeDefs = gql`
   input SetEventCountdownInput {
     id: ID!
     isCountedDown: Boolean!
-    "What its chip shows, null for the usual one. Left as it is when not given."
+    "What its chip shows, an emoji or up to four letters, null for the usual one. Left as it is when not given."
     emoji: String
   }
   type UpdateEventPayload {

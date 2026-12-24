@@ -426,6 +426,7 @@ export default function DashBar() {
         const days = differenceInCalendarDays(event.start, now, {
           in: tz(timeZone),
         });
+        const icon = event.countdownEmoji || "⏳";
         return (
           <Link
             key={event.id}
@@ -434,7 +435,18 @@ export default function DashBar() {
             title={event.summary ?? undefined}
             className="flex cursor-pointer! items-center"
           >
-            <BarIcon>{event.countdownEmoji || "⏳"}</BarIcon>
+            <BarIcon>
+              {/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(
+                icon,
+              ) ? (
+                icon
+              ) : (
+                // Letters, about as big as an emoji is, in a row no taller
+                <span className="block text-lg leading-none font-bold tracking-tight">
+                  {icon}
+                </span>
+              )}
+            </BarIcon>
             <BarNumberContainer>
               {days > 0 ? (
                 <>

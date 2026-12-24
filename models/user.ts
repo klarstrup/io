@@ -11,7 +11,7 @@ export interface IUser extends User {
   /** The events they count down to, by the ids getUserEvent takes */
   countdowns?: {
     eventId: string;
-    /** What its chip shows, instead of the usual one */
+    /** What its chip shows instead of the usual one, an emoji or up to four letters */
     emoji?: string | null;
   }[];
 }
