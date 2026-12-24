@@ -71,62 +71,74 @@ function DiaryAgendaDayDayImpl({
     >
       <div
         className={
-          "relative z-5 mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 pr-2 leading-normal transition-colors xl:max-w-none"
+          // Above the day's box, clear of its rounded corners: the day in the
+          // first row, its all-day events as halves and thirds of the rows after
+          "relative z-5 mx-auto mt-1 grid w-full max-w-lg grid-cols-6 gap-x-[3px] px-2 leading-normal transition-colors xl:max-w-none"
         }
         style={{
           textShadow:
             "0 0 1px rgba(255,255,255,0.5),0 0 2px rgba(255,255,255,0.5),0 0 3px rgba(255,255,255,0.5),0 0 4px rgba(255,255,255,0.5),0 0 5px rgba(255,255,255,0.5),0 0 6px rgba(255,255,255,0.5)",
         }}
       >
-        <Link
-          prefetch={false}
-          href="/calendar"
+        <div
           className={
-            "w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums"
+            // An all-day event that's the odd one out is put beside it, in the
+            // other half of the row
+            "relative z-10 col-span-full row-start-1 -ml-2 flex items-center gap-1 self-center justify-self-start has-[+.row-start-1]:col-span-3"
           }
         >
-          {getDateTimeFormat("da-DK", {
-            month: "numeric",
-            day: "numeric",
-            timeZone,
-          }).format(new TZDate(dayName, timeZone))}
-        </Link>
-        <Link prefetch={false} href={`/diary/${dayName}`} className="font-bold">
-          {isToday
-            ? "Today"
-            : getDateTimeFormat("en-DK", {
-                weekday: "long",
-                timeZone,
-              }).format(new TZDate(dayName, timeZone))}
-        </Link>
-        {todayStr === dayName ? null : (
-          <DiaryAgendaDayCreateExpander
-            inactiveButtonClassName={
-              dayRange.end < now ? "bg-green-200" : "bg-yellow-200"
+          <Link
+            prefetch={false}
+            href="/calendar"
+            className={
+              "w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums"
             }
           >
-            <DiaryAgendaDayCreateTodo date={dayRange.start} />
-            {dayRange.start < now ? (
-              <>
-                <Link
-                  prefetch={false}
-                  href={`/diary/${date}/workout`}
-                  className={
-                    "cursor-pointer rounded-md bg-[#ff0] px-1 py-0.5 pr-1.5 text-sm font-semibold shadow-md shadow-black/30"
-                  }
-                >
-                  <span className="text-xs opacity-25">➕</span> Workout
-                </Link>
-              </>
-            ) : null}
-            <DiaryAgendaDayCreateEvent start={new Date(`${dayName}T12:00`)} />
-          </DiaryAgendaDayCreateExpander>
-        )}
-        <div className="w-2" />
+            {getDateTimeFormat("da-DK", {
+              month: "numeric",
+              day: "numeric",
+              timeZone,
+            }).format(new TZDate(dayName, timeZone))}
+          </Link>
+          <Link
+            prefetch={false}
+            href={`/diary/${dayName}`}
+            className="font-bold"
+          >
+            {isToday
+              ? "Today"
+              : getDateTimeFormat("en-DK", {
+                  weekday: "long",
+                  timeZone,
+                }).format(new TZDate(dayName, timeZone))}
+          </Link>
+          {todayStr === dayName ? null : (
+            <DiaryAgendaDayCreateExpander
+              inactiveButtonClassName={
+                dayRange.end < now ? "bg-green-200" : "bg-yellow-200"
+              }
+            >
+              <DiaryAgendaDayCreateTodo date={dayRange.start} />
+              {dayRange.start < now ? (
+                <>
+                  <Link
+                    prefetch={false}
+                    href={`/diary/${date}/workout`}
+                    className={
+                      "cursor-pointer rounded-md bg-[#ff0] px-1 py-0.5 pr-1.5 text-sm font-semibold shadow-md shadow-black/30"
+                    }
+                  >
+                    <span className="text-xs opacity-25">➕</span> Workout
+                  </Link>
+                </>
+              ) : null}
+              <DiaryAgendaDayCreateEvent start={new Date(`${dayName}T12:00`)} />
+            </DiaryAgendaDayCreateExpander>
+          )}
+        </div>
         <Suspense>
           <DiaryAgendaDayDayAllDayEvents
             now={now}
-            date={date}
             dayRange={dayRange}
             userTimeZone={userTimeZone}
             dayJournalEntries={dayJournalEntries.filter(
@@ -134,7 +146,6 @@ function DiaryAgendaDayDayImpl({
                 je.__typename === "Event" &&
                 (isEventEntireDay(je, dayRange) || je.datetype === "date"),
             )}
-            isSelectedDay={isSelectedDay}
           />
         </Suspense>
       </div>
