@@ -90,7 +90,7 @@ export function DiaryAgendaDayEntry({
       {...listeners}
       {...attributes}
       className={twMerge(
-        "relative flex bg-white/85 py-1 pr-1",
+        "relative flex py-1 pr-1",
         isDraggable && "cursor-grab select-none",
         className,
         isDragging && "opacity-40",

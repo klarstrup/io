@@ -112,7 +112,7 @@ export default function DiaryAgendaDayDayBacklog({
               todo={todo}
               key={todo.id}
               // An open one gets the line to itself
-              className="max-w-full bg-transparent p-0 has-[textarea]:w-full"
+              className="max-w-full p-0 has-[textarea]:w-full"
               timeZone={timeZone}
               backlog
               showLocation

@@ -18,7 +18,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useMemo, type ReactElement } from "react";
 import { browser } from "react-dom";
-import { twMerge } from "tailwind-merge";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import type {
   GQEvent,
@@ -127,9 +126,6 @@ export function DiaryAgendaDayDayContents({
       const isLastOfDay =
         followingJournalEntry?.__typename === "DateChange" ||
         !followingJournalEntry;
-      let roundednessClassName = "";
-      if (isFirstOfDay) roundednessClassName += " rounded-t-xl";
-      if (isLastOfDay) roundednessClassName += " rounded-b-xl";
 
       const previousEntries = dayJournalEntries
         .slice(0, i)
@@ -223,7 +219,6 @@ export function DiaryAgendaDayDayContents({
           <DiaryAgendaDayNow
             key={entryId}
             date={date}
-            className={roundednessClassName}
             timeZone={timeZone}
             now={journalEntry.start}
             nextEntryDate={
@@ -247,7 +242,6 @@ export function DiaryAgendaDayDayContents({
           <DiaryAgendaDaySleep
             key={entryId}
             sleep={sleep}
-            className={roundednessClassName}
             userTimeZone={timeZone}
             principalDate={principalDate}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
@@ -267,7 +261,6 @@ export function DiaryAgendaDayDayContents({
           dayJournalEntryElements.push(
             <DiaryAgendaDayEvent
               key={entryId}
-              className={roundednessClassName}
               date={date}
               dayRange={dayRange}
               userTimeZone={timeZone}
@@ -319,7 +312,6 @@ export function DiaryAgendaDayDayContents({
           dayJournalEntryElements.push(
             <DiaryAgendaDayEvent
               key={entryId}
-              className={roundednessClassName}
               date={date}
               dayRange={dayRange}
               userTimeZone={timeZone}
@@ -359,7 +351,6 @@ export function DiaryAgendaDayDayContents({
           <DiaryAgendaDayTodo
             todo={todo}
             key={entryId}
-            className={roundednessClassName}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             timeZone={timeZone}
           />,
@@ -368,7 +359,6 @@ export function DiaryAgendaDayDayContents({
         dayJournalEntryElements.push(
           <DiaryAgendaDayGoalTodo
             key={entryId}
-            className={roundednessClassName}
             dayRange={dayRange}
             goalTodo={journalEntry}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
@@ -381,7 +371,6 @@ export function DiaryAgendaDayDayContents({
         dayJournalEntryElements.push(
           <DiaryAgendaDayGoalSet
             key={entryId}
-            className={roundednessClassName}
             dayRange={dayRange}
             goalSet={goalSet}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
@@ -401,7 +390,6 @@ export function DiaryAgendaDayDayContents({
         dayJournalEntryElements.push(
           <DiaryAgendaDayWorkout
             key={entryId}
-            className={roundednessClassName}
             location={
               dayLocations.find(
                 (loc) => loc.id === workout.locationId,
@@ -417,7 +405,6 @@ export function DiaryAgendaDayDayContents({
         dayJournalEntryElements.push(
           <DiaryAgendaDayLocationChange
             key={entryId}
-            className={roundednessClassName}
             locationChange={journalEntry}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             timeZone={timeZone}
@@ -445,7 +432,6 @@ export function DiaryAgendaDayDayContents({
             <DiaryAgendaDayTrip
               key={entryId}
               trip={trip}
-              className={roundednessClassName}
               cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
               isEntryWithSeparatedEnd={
                 !followingEntryIsEndOfTrip && !isEndOfTrip
@@ -463,7 +449,6 @@ export function DiaryAgendaDayDayContents({
             meal={meal}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
             timeZone={timeZone}
-            className={roundednessClassName}
           />,
         );
       } else if (journalEntry.__typename === "Delivery") {
@@ -481,7 +466,7 @@ export function DiaryAgendaDayDayContents({
               now,
             )}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
-            className={"pr-0.5 pl-0.5 text-xs " + roundednessClassName}
+            className="pr-0.5 pl-0.5 text-xs"
             iconClassName="w-10 text-[0.666rem]"
           >
             <span className="flex items-stretch leading-snug">
@@ -536,7 +521,6 @@ export function DiaryAgendaDayDayContents({
               );
             }}
             contentClassName="flex items-center gap-2 leading-none"
-            className={roundednessClassName}
           >
             <div
               style={{
@@ -689,10 +673,6 @@ export function DiaryAgendaDayDayContents({
             entry={journalEntry}
             cotemporality={cotemporality(journalEntry, now)}
             cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
-            className={twMerge(
-              "bg-white/0 backdrop-blur-none",
-              roundednessClassName,
-            )}
             contentClassName="flex w-full items-center justify-center pl-2 gap-1 text-lg leading-none font-medium text-stone-600 [font-variant:small-caps]"
           >
             <div

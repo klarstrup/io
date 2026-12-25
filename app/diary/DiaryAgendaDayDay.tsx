@@ -59,6 +59,14 @@ function DiaryAgendaDayDayImpl({
   const allCompleted = dayJournalEntries.every((je) =>
     getJournalEntryPassed(je, now),
   );
+  // Of the day's box, and of the all-day events above it
+  const colorClassName = isSelectedDay
+    ? "bg-white/95"
+    : (dayRange.start < now && allCompleted) || dayRange.end < now
+      ? "bg-green-50/90"
+      : isToday
+        ? "bg-yellow-100/90"
+        : "bg-slate-50/90";
 
   return (
     <div
@@ -71,9 +79,9 @@ function DiaryAgendaDayDayImpl({
     >
       <div
         className={
-          // Above the day's box, clear of its rounded corners: the day in the
-          // first row, its all-day events as halves and thirds of the rows after
-          "relative z-5 mx-auto mt-1 grid w-full max-w-lg grid-cols-6 gap-x-[3px] px-2 leading-normal transition-colors xl:max-w-none"
+          // Above the day's box, as wide as it: the day in the first row, its
+          // all-day events as halves and thirds of the rows after
+          "relative z-5 mx-auto mt-1 grid w-full max-w-lg grid-cols-6 gap-x-0.75 leading-normal transition-colors xl:max-w-none"
         }
         style={{
           textShadow:
@@ -84,7 +92,7 @@ function DiaryAgendaDayDayImpl({
           className={
             // An all-day event that's the odd one out is put beside it, in the
             // other half of the row
-            "relative z-10 col-span-full row-start-1 -ml-2 flex items-center gap-1 self-center justify-self-start has-[+.row-start-1]:col-span-3"
+            "relative z-10 col-span-full row-start-1 flex items-center gap-1 self-center justify-self-start has-[+.row-start-1]:col-span-3"
           }
         >
           <Link
@@ -146,6 +154,7 @@ function DiaryAgendaDayDayImpl({
                 je.__typename === "Event" &&
                 (isEventEntireDay(je, dayRange) || je.datetype === "date"),
             )}
+            colorClassName={colorClassName}
           />
         </Suspense>
       </div>
@@ -158,13 +167,7 @@ function DiaryAgendaDayDayImpl({
           (isToday
             ? "lg:max-h-[min(80vh-80px,100dvh-16rem)] lg:shrink-0! "
             : "") +
-          (isSelectedDay
-            ? "bg-white/90"
-            : (dayRange.start < now && allCompleted) || dayRange.end < now
-              ? "bg-green-100/85"
-              : isToday
-                ? "bg-yellow-200/85"
-                : "bg-slate-100/85")
+          colorClassName
         }
         style={{
           boxShadow:

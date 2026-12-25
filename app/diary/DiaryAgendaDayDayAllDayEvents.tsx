@@ -23,11 +23,14 @@ export function DiaryAgendaDayDayAllDayEvents({
   dayRange,
   userTimeZone,
   dayJournalEntries,
+  colorClassName,
 }: {
   now: Date;
   dayRange: { start: Date; end: Date };
   userTimeZone?: GQUser["timeZone"];
   dayJournalEntries: JournalEntry[];
+  /** The background of the day's box, for these to have too */
+  colorClassName: string;
 }) {
   use(browser());
   const router = useRouter();
@@ -113,7 +116,7 @@ export function DiaryAgendaDayDayAllDayEvents({
           className={
             // In a cell after the day's, apart from the day's box and the other
             // events, and without the glow of the day's name
-            "relative z-5 mb-[3px] min-w-0 cursor-pointer overflow-hidden rounded whitespace-nowrap [text-shadow:none] " +
+            "relative z-5 mb-0.75 min-w-0 cursor-pointer overflow-hidden rounded whitespace-nowrap text-shadow-none " +
             (isStrip ? "py-0.5 pr-1 pl-3 text-xs " : "pr-2 pl-0.5 text-sm ") +
             (isBesideDay
               ? "col-span-3 col-start-4 row-start-1 self-end "
@@ -122,8 +125,7 @@ export function DiaryAgendaDayDayAllDayEvents({
                 : isOddStrip
                   ? "col-span-full "
                   : "col-span-2 ") +
-            // As white as the day's box is with its entries in it
-            "bg-white/95"
+            colorClassName
           }
           contentClassName="min-w-0 items-center gap-1"
           // With room to its left for the line
@@ -174,7 +176,14 @@ export function DiaryAgendaDayDayAllDayEvents({
         </DiaryAgendaDayEntry>
       );
     });
-  }, [dayJournalEntries, dayRange.start, now, router, timeZone]);
+  }, [
+    colorClassName,
+    dayJournalEntries,
+    dayRange.start,
+    now,
+    router,
+    timeZone,
+  ]);
 
   return allDayJournalItems;
 }
