@@ -2,12 +2,16 @@
 import { gql } from "@apollo/client";
 import { useQuery } from "@apollo/client/react";
 import { addSeconds } from "date-fns";
+import { useSearchParams } from "next/navigation";
 import { CouldntLoad } from "../../components/CouldntLoad";
 import { FieldSetY } from "../../components/FieldSet";
 import { ListPageUserDocument } from "../../graphql.generated/graphql";
 import { useNow, useVisibilityAwarePollInterval } from "../../hooks";
 import { DEFAULT_TIMEZONE } from "../../utils";
-import { DiaryAgendaDayCreateTodo } from "../diary/DiaryAgendaDayCreateTodo";
+import {
+  DiaryAgendaDayCreateTodo,
+  getSharedTodoSummary,
+} from "../diary/DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayTodo } from "../diary/DiaryAgendaDayTodo";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
@@ -35,6 +39,13 @@ export default function ListPage() {
     pollInterval,
   });
   const now = useNow(60 * 1000);
+  // What's shared to the app comes here, see the manifest's share_target
+  const searchParams = useSearchParams();
+  const shared = getSharedTodoSummary({
+    title: searchParams.get("title"),
+    text: searchParams.get("text"),
+    url: searchParams.get("url"),
+  });
 
   const calendarTodos = data?.user?.todos || [];
   const timeZone = data?.user?.timeZone || DEFAULT_TIMEZONE;
@@ -104,7 +115,7 @@ export default function ListPage() {
               <span className="font-bold text-shadow-md text-shadow-white">
                 Backlog
               </span>{" "}
-              <DiaryAgendaDayCreateTodo />
+              <DiaryAgendaDayCreateTodo draft={shared || null} />
             </div>
           }
         >

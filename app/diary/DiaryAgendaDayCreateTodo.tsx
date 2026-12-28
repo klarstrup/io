@@ -134,15 +134,53 @@ export function useCreateTodo() {
   });
 }
 
+/**
+ * What a todo for something shared to the app says: its link by name, and any
+ * words that came with it. Android has the link in the text, ChromeOS by itself.
+ */
+export function getSharedTodoSummary({
+  title,
+  text,
+  url,
+}: Record<"title" | "text" | "url", string | null>) {
+  const link =
+    url || /https?:\/\/\S+/.exec(`${text ?? ""} ${title ?? ""}`)?.[0];
+  if (!link) return [title, text].filter(Boolean).join("\n");
+
+  const name = title?.replace(link, "").trim();
+  return [
+    name
+      ? // Neither of which a bracket may end early
+        `[${name.replace(/[[\]]/g, "\\$&")}](${/[()]/.test(link) ? `<${link}>` : link})`
+      : link,
+    text?.replace(link, "").trim(),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function DiaryAgendaDayCreateTodo({
   date,
   locationId,
+  draft,
 }: {
   date?: Date;
   /** Where it's done, instead of offering where the user is */
   locationId?: string;
+  /**
+   * What one starts out saying, open without being pressed, as the page's
+   * address asks for. That's rid of its request once it's dealt with.
+   */
+  draft?: string | null;
 }) {
-  const [isActive, setIsActive] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const isActive = isOpen || draft != null;
+  const setIsActive = (isActive: boolean) => {
+    setIsOpen(isActive);
+    if (draft != null) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  };
   const ref = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -184,11 +222,12 @@ export function DiaryAgendaDayCreateTodo({
               .filter(Boolean)
               .join("\n"),
           );
-          setIsActive(true);
+          // Not setIsActive: another page's address can be the current by now
+          setIsOpen(true);
         });
         setUnsavedSummary("");
         formElement.reset();
-        if (!goAgain) setIsActive(false);
+        setIsActive(Boolean(goAgain));
       }
     },
   );
@@ -240,12 +279,12 @@ export function DiaryAgendaDayCreateTodo({
           >
             <div className="flex min-w-50 flex-col items-stretch rounded-b-md border border-t-0 border-black/5 bg-white p-1">
               <TextAreaThatGrows
-                key={unsavedSummary}
+                key={unsavedSummary || draft}
                 autoFocus
                 required
                 placeholder="Todo summary"
                 name="summary"
-                defaultValue={unsavedSummary}
+                defaultValue={unsavedSummary || draft || ""}
                 className="-mt-px -mb-px w-full p-0.5 font-mono text-sm"
                 ref={(el) => {
                   if (!el) return;

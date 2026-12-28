@@ -1,7 +1,8 @@
 "use client";
 import { addSeconds, max, roundToNearestMinutes } from "date-fns";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo } from "react";
 import { twMerge } from "tailwind-merge";
 import {
   dateMidpoint,
@@ -59,6 +60,14 @@ export function DiaryAgendaDayNow({
     return nextEntryDate ? max([dateMidpoint(nextEntryDate, now), soon]) : soon;
   }, [nextEntryDate, now]);
 
+  // What's asked for from elsewhere: by the app icon's shortcuts
+  const requested = useSearchParams().get("new");
+  const router = useRouter();
+  const newWorkoutHref = `/diary/${date ?? dateToString(now)}/workout` as const;
+  useEffect(() => {
+    if (requested === "workout") router.replace(newWorkoutHref);
+  }, [requested, router, newWorkoutHref]);
+
   return (
     <DiaryAgendaDayEntry
       date={now}
@@ -70,10 +79,13 @@ export function DiaryAgendaDayNow({
       className={twMerge("now-divider pt-0.5 pb-1.5", className)}
       contentClassName="flex-wrap gap-x-2 gap-y-1"
     >
-      <DiaryAgendaDayCreateTodo date={newTodoDate} />
+      <DiaryAgendaDayCreateTodo
+        date={newTodoDate}
+        draft={requested === "todo" ? "" : null}
+      />
       <Link
         prefetch={false}
-        href={`/diary/${date ?? dateToString(now)}/workout`}
+        href={newWorkoutHref}
         className={
           "cursor-pointer rounded-md bg-[#ff0] px-1 py-0.5 pr-1.5 text-sm font-semibold shadow-md shadow-black/30"
         }
