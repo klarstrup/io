@@ -1,0 +1,42 @@
+"use client";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useEffectEvent } from "react";
+
+/**
+ * Keys for a keyboard, where nothing is being typed and no popup is open: t
+ * for a todo at NOW and w for a workout
+ */
+export function KeyboardShortcuts() {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    if (
+      (e.target instanceof Element &&
+        e.target.closest("input, textarea, select, [contenteditable]")) ||
+      document.querySelector("dialog[open]")
+    ) {
+      return;
+    }
+
+    if (e.key === "t") {
+      // Which the NOW row opens its todo for, see DiaryAgendaDayNow
+      if (pathname === "/diary") {
+        window.history.replaceState(null, "", "/diary?new=todo");
+      } else router.push("/diary?new=todo");
+    } else if (e.key === "w") router.push("/diary?new=workout");
+    else return;
+
+    // Or it'd be typed into what opens
+    e.preventDefault();
+  });
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => onKeyDown(e);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  return null;
+}

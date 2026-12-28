@@ -2,6 +2,7 @@ import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { ApolloWrapper } from "../ApolloWrapper";
+import { KeyboardShortcuts } from "../components/KeyboardShortcuts";
 import UserStuff from "../components/UserStuff";
 import Backdrop from "./Backdrop";
 import { BackdropImage } from "./BackdropImage";
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <LoadingIndicator />
           <Suspense>
             <UserStuff />
+            <KeyboardShortcuts />
             {children}
           </Suspense>
           {DYNAMIC_BACKDROP ? (

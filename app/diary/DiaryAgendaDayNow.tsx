@@ -60,7 +60,7 @@ export function DiaryAgendaDayNow({
     return nextEntryDate ? max([dateMidpoint(nextEntryDate, now), soon]) : soon;
   }, [nextEntryDate, now]);
 
-  // What's asked for from elsewhere: by the app icon's shortcuts
+  // What's asked for from elsewhere: by a key, or the app icon's shortcuts
   const requested = useSearchParams().get("new");
   const router = useRouter();
   const newWorkoutHref = `/diary/${date ?? dateToString(now)}/workout` as const;
