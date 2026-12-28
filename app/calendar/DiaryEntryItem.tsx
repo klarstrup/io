@@ -1,13 +1,12 @@
 import { TZDate } from "@date-fns/tz";
 import { addHours } from "date-fns";
 import Link from "next/link";
-import type { JSX } from "react";
 import type { GQWorkout } from "../../graphql.generated/graphql";
 import type { DiaryEntry } from "../../lib";
+import type { CalendarEvent } from "../../models/event";
 import { exercisesById } from "../../models/exercises";
-import { TagType } from "../../models/exercises.types";
 import { IUser } from "../../models/user";
-import { isClimbingExercise } from "../../models/workout";
+import { getExerciseIcon } from "../../models/workout";
 import {
   dateToString,
   dayStartHour,
@@ -22,10 +21,16 @@ export function DiaryEntryItem({
   user,
   date,
   diaryEntry,
+  events,
+  bandCount,
 }: {
   user?: IUser;
   date: `${number}-${number}-${number}`;
   diaryEntry?: DiaryEntry;
+  /** What's in the calendars on the day alone */
+  events?: CalendarEvent[];
+  /** How many rows the events that last for days take up under its date */
+  bandCount?: number;
 }) {
   const { food, workouts } = diaryEntry || {};
 
@@ -51,17 +56,23 @@ export function DiaryEntryItem({
     date === dateToString(startOfDayButItRespectsDayStartHour(now));
   const isFuture = now < dayStart;
 
-  if (isFuture && !isToday) return null;
-
   return (
     <Link
       key={date}
       href={`/diary/${date}`}
+      // Where the calendar starts off, see CalendarWeeks
+      data-today={isToday || undefined}
       style={{
-        background: getSchemeCategory10Color(Number(date.split("-")[1])) + "DD",
+        background:
+          getSchemeCategory10Color(Number(date.split("-")[1])) +
+          // Paler for the days to come
+          (isFuture && !isToday ? "88" : "DD"),
       }}
       className={
-        "diary-entry flex flex-1 flex-col rounded-xs border-b-[0.5px] border-l-[0.5px] border-black/50 p-1"
+        "diary-entry flex min-w-0 flex-1 flex-col rounded-xs border-b-[0.5px] border-l-[0.5px] border-black/50 p-1" +
+        (isToday ? " outline-2 -outline-offset-2 outline-white" : "") +
+        // Room for a couple of events, as nothing's been done in it yet
+        (isFuture ? " min-h-16" : "")
       }
     >
       <div className="flex cursor-pointer items-center">
@@ -74,16 +85,31 @@ export function DiaryEntryItem({
           {date.split("-")[2]}
         </div>
       </div>
-      <div className="flex min-h-20 flex-1 flex-col flex-wrap">
-        {isNonEmptyArray(workouts) ? (
-          <WorkoutsSummary workouts={workouts} />
+      {/* What was in the calendars is in the room that a day gone by has for what was done in it, which gets no taller until both no longer fit */}
+      <div className={"flex flex-1 flex-col" + (isFuture ? "" : " min-h-20")}>
+        {bandCount ? (
+          <div style={{ height: `calc(${bandCount} * var(--band))` }} />
         ) : null}
-        {dayTotalEnergy && dayTotalProtein ? (
-          <div className="flex flex-wrap items-center justify-center gap-1 p-1 text-center text-[0.25em]">
-            <div>{(dayTotalEnergy / 1000).toFixed(2)}mc</div>
-            <div>{(dayTotalProtein / 100).toFixed(2)}hp</div>
+        {events?.map((event) => (
+          <div
+            key={event.id}
+            title={event.summary}
+            className="-mx-0.75 mt-px line-clamp-2 rounded-sm bg-white/85 px-0.5 text-[0.5625rem] leading-[calc(var(--band)-1px)] font-medium tracking-tight wrap-anywhere text-black 2xl:text-[0.6875rem]"
+          >
+            {event.summary}
           </div>
-        ) : null}
+        ))}
+        <div className="flex flex-1 flex-col flex-wrap">
+          {isNonEmptyArray(workouts) ? (
+            <WorkoutsSummary workouts={workouts} />
+          ) : null}
+          {dayTotalEnergy && dayTotalProtein ? (
+            <div className="flex flex-wrap items-center justify-center gap-1 p-1 text-center text-[0.25em]">
+              <div>{(dayTotalEnergy / 1000).toFixed(2)}mc</div>
+              <div>{(dayTotalProtein / 100).toFixed(2)}hp</div>
+            </div>
+          ) : null}
+        </div>
       </div>
     </Link>
   );
@@ -117,7 +143,7 @@ function WorkoutsSummary({ workouts }: { workouts: GQWorkout[] }) {
           .map((exerciseId) => {
             const exercise = exercisesById.get(exerciseId)!;
 
-            let icon: JSX.Element | string = (
+            const icon = getExerciseIcon(exercise) ?? (
               <span
                 style={{
                   fontSize: "0.125em",
@@ -128,66 +154,6 @@ function WorkoutsSummary({ workouts }: { workouts: GQWorkout[] }) {
                 {exercise.name}
               </span>
             );
-
-            if (isClimbingExercise(exercise.id)) {
-              icon = "🧗‍♀️";
-            } else if (exercise.id === 564) {
-              icon = "🧘‍♀️";
-            } else if (
-              exercise.tags?.some(
-                (tag) =>
-                  tag.type === TagType.Equipment && tag.name === "Barbell",
-              )
-            ) {
-              icon = "🏋️‍♀️";
-            } else if (
-              exercise.tags?.some(
-                (tag) =>
-                  tag.type === TagType.Equipment && tag.name === "Drumkit",
-              )
-            ) {
-              icon = "🥁";
-            } else if (
-              exercise.tags?.some(
-                (tag) =>
-                  tag.type === TagType.Equipment &&
-                  (tag.name === "Dumbbell" ||
-                    tag.name === "EZ Bar" ||
-                    tag.name === "Cables" ||
-                    tag.name === "Machine"),
-              )
-            ) {
-              icon = "💪";
-            } else if (
-              exercise.tags?.some(
-                (tag) =>
-                  tag.type === TagType.MuscleGroup && tag.name === "Fingers",
-              )
-            ) {
-              icon = "🤏";
-            } else if (
-              exercise.tags?.some(
-                (tag) =>
-                  tag.type === TagType.MuscleGroup && tag.name === "Cardio",
-              )
-            ) {
-              icon = "🏃‍♀️";
-            } else if (
-              exercise.tags?.some(
-                (tag) =>
-                  tag.type === TagType.Type && tag.name === "Calisthenics",
-              )
-            ) {
-              icon = "🤸‍♀️";
-            } else if (
-              exercise.tags?.some(
-                (tag) =>
-                  tag.type === TagType.Discipline &&
-                  tag.name === "Martial Arts",
-              )
-            ) {
-              icon = "🥋";
-            }
 
             return { id: exercise.id, name: exercise.name, icon };
           }),

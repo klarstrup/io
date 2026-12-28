@@ -12,6 +12,7 @@ import { endOfDayButItRespectsDayStartHour, epoch } from "../utils";
 import {
   InputType,
   SendType,
+  TagType,
   Unit,
   type AssistType,
   type ExerciseData,
@@ -83,6 +84,65 @@ export const isClimbingExercise = (exerciseId: number) =>
   exerciseId === 2003 ||
   exerciseId === 2004 ||
   exerciseId === 2008;
+
+/** The emoji an exercise goes by where there's no room for its name, if it's of a kind that has one */
+export function getExerciseIcon({
+  id,
+  tags,
+}: Pick<ExerciseData, "id" | "tags">) {
+  if (isClimbingExercise(id)) {
+    return "🧗‍♀️";
+  } else if (id === 564) {
+    return "🧘‍♀️";
+  } else if (
+    tags?.some(
+      (tag) => tag.type === TagType.Equipment && tag.name === "Barbell",
+    )
+  ) {
+    return "🏋️‍♀️";
+  } else if (
+    tags?.some(
+      (tag) => tag.type === TagType.Equipment && tag.name === "Drumkit",
+    )
+  ) {
+    return "🥁";
+  } else if (
+    tags?.some(
+      (tag) =>
+        tag.type === TagType.Equipment &&
+        (tag.name === "Dumbbell" ||
+          tag.name === "EZ Bar" ||
+          tag.name === "Cables" ||
+          tag.name === "Machine"),
+    )
+  ) {
+    return "💪";
+  } else if (
+    tags?.some(
+      (tag) => tag.type === TagType.MuscleGroup && tag.name === "Fingers",
+    )
+  ) {
+    return "🤏";
+  } else if (
+    tags?.some(
+      (tag) => tag.type === TagType.MuscleGroup && tag.name === "Cardio",
+    )
+  ) {
+    return "🏃‍♀️";
+  } else if (
+    tags?.some(
+      (tag) => tag.type === TagType.Type && tag.name === "Calisthenics",
+    )
+  ) {
+    return "🤸‍♀️";
+  } else if (
+    tags?.some(
+      (tag) => tag.type === TagType.Discipline && tag.name === "Martial Arts",
+    )
+  ) {
+    return "🥋";
+  }
+}
 
 const yearsInMs = 365.25 * 24 * 60 * 60 * 1000;
 const monthsInMs = 30.44 * 24 * 60 * 60 * 1000;

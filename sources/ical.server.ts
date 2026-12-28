@@ -135,7 +135,10 @@ export async function* getUserIcalEventsBetween(
     // Only occurrences overlapping the dates the source is limited to, if any
     const sourceStartDate = dataSource?.config.startDate;
     const sourceEndDate = dataSource?.config.endDate;
-    const eventWithoutId = omit(event, "_id");
+    // What its repeats, and the event itself if it has any, are occurrences of
+    const seriesUid =
+      event.rrule || event.recurrences?.length ? event.uid : null;
+    const eventWithoutId = { ...omit(event, "_id"), seriesUid };
 
     if (event.recurrences) {
       for (const recurrence of event.recurrences) {
@@ -162,6 +165,7 @@ export async function* getUserIcalEventsBetween(
           yield {
             ...recurrence,
             uid: `${recurrence.start.toLocaleDateString()}-${event.uid}`,
+            seriesUid,
             _io_icalUrlHash: event._io_icalUrlHash,
             _io_userDataSourceId: event._io_userDataSourceId,
             _io_userId: event._io_userId,

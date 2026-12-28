@@ -52,7 +52,7 @@ export async function getUserEventsBetween(
         dataSourceIds: event._io_userDataSourceId
           ? [event._io_userDataSourceId]
           : [],
-        seriesId: null,
+        seriesId: event.seriesUid,
         guests: [],
         isOrganizer: false,
         editableIn: null,

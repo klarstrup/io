@@ -30,10 +30,13 @@ export function useEdgeLoader(
   {
     enabled = true,
     margin = "150%",
+    waitsForInput = true,
   }: {
     enabled?: boolean;
     /** IntersectionObserver rootMargin: how far from the viewport to start loading */
     margin?: string;
+    /** False where the end says that it's loading, which it then is from the start */
+    waitsForInput?: boolean;
   } = {},
 ) {
   const [element, setElement] = useState<Element | null>(null);
@@ -44,7 +47,7 @@ export function useEdgeLoader(
 
     let isNear = false;
     let isLoading = false;
-    let hasUserInteracted = false;
+    let hasUserInteracted = !waitsForInput;
     let failures = 0;
     let retryTimeout: ReturnType<typeof setTimeout> | undefined;
     const abortController = new AbortController();
@@ -124,7 +127,7 @@ export function useEdgeLoader(
       }
       document.removeEventListener("visibilitychange", maybeLoad);
     };
-  }, [enabled, element, margin]);
+  }, [enabled, element, margin, waitsForInput]);
 
   return setElement;
 }

@@ -1,3 +1,6 @@
+import { TZDate } from "@date-fns/tz";
+import { addHours, differenceInHours, format } from "date-fns";
+import { dayStartHour } from "../utils";
 import type { DateType, Transparency } from "../vendor/ical";
 
 export interface EventGuest {
@@ -44,4 +47,29 @@ export interface CalendarEvent {
   version: string | null;
   /** The user's, to someone else's invitation, if it can be answered */
   response: string | null;
+}
+
+/**
+ * The first and the last of the days an event is on where the user is, as
+ * yyyy-MM-dd
+ */
+export function getEventDays(
+  { start, end, datetype }: Pick<CalendarEvent, "start" | "end" | "datetype">,
+  timeZone: string,
+) {
+  const dayKey = (date: Date, hours: number) =>
+    format(new TZDate(addHours(date, hours), timeZone), "yyyy-MM-dd");
+  // An all-day one is from midnight to midnight where its calendar is, so half
+  // a day in is its date anywhere near there
+  if (datetype === "date") {
+    return { first: dayKey(start, 12), last: dayKey(end, -12) };
+  }
+  // A night's small hours are the day before's, as in the diary. One that goes
+  // on past midnight is on the day it starts, unless it lasts longer than a day.
+  const first = dayKey(start, -dayStartHour);
+  return {
+    first,
+    last:
+      differenceInHours(end, start) > 24 ? dayKey(end, -dayStartHour) : first,
+  };
 }
