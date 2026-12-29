@@ -5,7 +5,8 @@ import { OPEN_SEARCH_EVENT } from "./Search";
 
 /**
  * Keys for a keyboard, where nothing is being typed and no popup is open: / to
- * search, t for a todo at NOW and w for a workout
+ * search, or the - a Danish keyboard has in its place, t for a todo at NOW and
+ * w for a workout
  */
 export function KeyboardShortcuts() {
   const router = useRouter();
@@ -21,8 +22,9 @@ export function KeyboardShortcuts() {
       return;
     }
 
-    if (e.key === "/") window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
-    else if (e.key === "t") {
+    if (e.key === "/" || e.key === "-") {
+      window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
+    } else if (e.key === "t") {
       // Which the NOW row opens its todo for, see DiaryAgendaDayNow
       if (pathname === "/diary") {
         window.history.replaceState(null, "", "/diary?new=todo");
