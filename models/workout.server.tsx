@@ -9,7 +9,7 @@ import {
   subQuarters,
   subYears,
 } from "date-fns";
-import { ObjectId, type WithId } from "mongodb";
+import { type Document, type Filter, ObjectId, type WithId } from "mongodb";
 import type { PRType } from "../lib";
 import { dayStartHour, isUTCMidnight } from "../utils";
 import { proxyCollection } from "../utils.server";
@@ -380,59 +380,62 @@ export async function* getNextSets(
     new Set(enabled.map((s) => s.exerciseProgram.exerciseId)),
   );
 
-  // Where the exercises have been done lately
-  const recentLocationIdsPromise = enabledExerciseIds.length
-    ? MaterializedWorkoutsView.aggregate<{
-        _id: number;
-        locationIds: string[];
-      }>([
-        {
-          $match: {
-            userId,
-            "exercises.exerciseId": { $in: enabledExerciseIds },
-            locationId: { $nin: [null, ""] },
-            deletedAt: { $exists: false },
-          },
+  // The latest workouts with each of the exercises. Each exercise's are found on
+  // their own by the index on exercise and time, and joined into one lookup, as
+  // looking for all of them at once reads every workout with any of them
+  const latestOfEach = <T extends Document>(
+    filter: Filter<WorkoutData>,
+    limit: number,
+    stage: Document,
+  ) => {
+    const [pipeline, ...pipelines] = enabledExerciseIds.map((exerciseId) => [
+      {
+        $match: {
+          ...filter,
+          userId,
+          "exercises.exerciseId": exerciseId,
+          deletedAt: { $exists: false },
         },
-        { $sort: { workedOutAt: -1 } },
-        { $unwind: "$exercises" },
-        { $match: { "exercises.exerciseId": { $in: enabledExerciseIds } } },
-        {
-          $group: {
-            _id: "$exercises.exerciseId",
-            locationIds: { $push: "$locationId" },
-          },
-        },
-        { $project: { locationIds: { $slice: ["$locationIds", 10] } } },
-      ]).toArray()
-    : ([] as { _id: number; locationIds: string[] }[]);
-
-  const mostRecentDocs = MaterializedWorkoutsView.aggregate<GetNextSetsDoc>([
-    {
-      $match: {
-        workedOutAt: { $lte: asOf ?? new Date() },
-        userId,
-        "exercises.exerciseId": { $in: enabledExerciseIds },
-        deletedAt: { $exists: false },
       },
-    },
-    { $sort: { workedOutAt: -1 } },
-    { $unwind: "$exercises" },
-    { $match: { "exercises.exerciseId": { $in: enabledExerciseIds } } },
-    {
-      $group: {
-        _id: "$exercises.exerciseId",
-        exerciseId: { $first: "$exercises.exerciseId" },
-        workedOutAt: { $first: "$workedOutAt" },
-        exercise: { $first: "$exercises" },
-      },
-    },
-    { $project: { _id: 0, exerciseId: 1, workedOutAt: 1, exercise: 1 } },
-  ]);
+      { $sort: { workedOutAt: -1 } },
+      { $limit: limit },
+      { $unwind: "$exercises" },
+      { $match: { "exercises.exerciseId": exerciseId } },
+      { $limit: limit },
+      stage,
+    ]);
+    return MaterializedWorkoutsView.aggregate<T>([
+      ...pipeline!,
+      ...pipelines.map((pipeline) => ({
+        $unionWith: { coll: "materialized_workouts_view", pipeline },
+      })),
+    ]).toArray();
+  };
 
   const [mostRecent, recentLocations] = await Promise.all([
-    mostRecentDocs.toArray(),
-    recentLocationIdsPromise,
+    latestOfEach<GetNextSetsDoc>(
+      { workedOutAt: { $lte: asOf ?? new Date() } },
+      1,
+      {
+        $project: {
+          _id: 0,
+          exerciseId: "$exercises.exerciseId",
+          workedOutAt: 1,
+          exercise: "$exercises",
+        },
+      },
+    ),
+    // Where the exercises have been done lately
+    latestOfEach<{ _id: number; locationIds: string[] }>(
+      { locationId: { $nin: [null, ""] } },
+      10,
+      {
+        $group: {
+          _id: "$exercises.exerciseId",
+          locationIds: { $push: "$locationId" },
+        },
+      },
+    ),
   ]);
   const recentLocationIdsByExerciseId = new Map<number, string[]>(
     recentLocations.map(({ _id, locationIds }) => [_id, locationIds]),
