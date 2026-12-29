@@ -71,11 +71,17 @@ export function Modal<R extends string>({
   children,
   dismissTo,
   focusless,
+  top,
 }: {
   children: React.ReactNode;
   dismissTo?: Route<R>;
   /** Opens with nothing in it focused, for one that starts with a picker */
   focusless?: boolean;
+  /**
+   * Hangs from where the tallest start instead of being in the middle, for one
+   * whose height changes while it's open to not move about
+   */
+  top?: boolean;
 }) {
   const isSSR = useIsSSR();
   const dismiss = useDismiss(dismissTo ?? "/diary");
@@ -120,7 +126,11 @@ export function Modal<R extends string>({
         if (e.key === "Escape" && e.target instanceof Element)
           if (e.target.ariaExpanded === "false") dialogRef.current?.close();
       }}
-      className="m-0 size-full max-h-none max-w-none items-center justify-center overscroll-contain bg-transparent backdrop:bg-black/50 backdrop:backdrop-blur-xs open:flex"
+      className={
+        "m-0 size-full max-h-none max-w-none justify-center overscroll-contain bg-transparent backdrop:bg-black/50 backdrop:backdrop-blur-xs open:flex " +
+        // What's left above one as tall as they get, see its max-h
+        (top ? "items-start pt-[max(5dvh,2.75rem)]" : "items-center")
+      }
     >
       <LoadingIndicator inPopup />
       <div
