@@ -14,7 +14,13 @@ if (!uri) {
     "Please define the MONGODB_URI environment variable inside .env.local",
   );
 }
-const options: MongoClientOptions = { appName: "io" };
+const options: MongoClientOptions = {
+  appName: "io",
+  // The diary asks for 18 things at once. A server that's just woken up has few
+  // connections open, and with the driver's two at a time it opens the rest in
+  // rounds of a handshake each, while what's asked for waits in line
+  maxConnecting: 20,
+};
 
 let client: MongoClient;
 if (process.env.NODE_ENV === "development") {
