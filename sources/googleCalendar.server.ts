@@ -470,8 +470,12 @@ export function* getOccurrencesBetween(
 export async function* getUserGoogleCalendarEventsBetween(
   user: IUser,
   interval: Interval<Date, Date>,
-  { includeSpanning = true, text }: IcalBetweenOptions = {},
+  { includeSpanning = true, text, unrepeatedIn }: IcalBetweenOptions = {},
 ) {
+  // The latest first
+  const parts = (unrepeatedIn ?? [interval]).toSorted(
+    (a, b) => b.start.getTime() - a.start.getTime(),
+  );
   const [events, replacedOccurrences] = await Promise.all([
     GoogleCalendarEvents.find(
       {
@@ -480,50 +484,74 @@ export async function* getUserGoogleCalendarEventsBetween(
         // The iCal feed doesn't have these, which are the contacts'
         eventType: { $ne: "birthday" },
         $or: [
-          { _io_start: { $gte: interval.start, $lte: interval.end } },
-          { _io_end: { $gte: interval.start, $lte: interval.end } },
-          ...(includeSpanning
-            ? [
-                {
-                  _io_start: { $lte: interval.start },
-                  _io_end: { $gte: interval.end },
-                },
-              ]
-            : []),
+          ...parts.flatMap(({ start, end }, i) => [
+            { _io_start: { $gte: start, $lte: end } },
+            { _io_end: { $gte: start, $lte: end } },
+            ...(includeSpanning
+              ? [
+                  {
+                    // Those that span a part are only looked for back to the
+                    // part before it. What started earlier spans that one too
+                    // and is found there, so no event is read for more than
+                    // one of them
+                    _io_start: {
+                      $lte: start,
+                      ...(parts[i + 1] && { $gt: parts[i + 1]!.start }),
+                    },
+                    _io_end: { $gte: end },
+                  },
+                ]
+              : []),
+          ]),
           // The repeating ones, few enough to find their repeats here. By type
           // rather than $exists, for the index to only have to look at those
-          {
-            recurrence: { $type: "string" },
-            _io_start: { $lte: interval.end },
-            // Nor those that don't stop, which don't have it
-            _io_repeatsUntil: { $not: { $lt: interval.start } },
-          },
+          ...(unrepeatedIn
+            ? []
+            : [
+                {
+                  recurrence: { $type: "string" as const },
+                  _io_start: { $lte: interval.end },
+                  // Nor those that don't stop, which don't have it
+                  _io_repeatsUntil: { $not: { $lt: interval.start } },
+                },
+              ]),
         ],
       },
       { sort: { updated: -1 } },
     ).toArray(),
     // Of any of the user's repeating events, to not wait for those above
-    GoogleCalendarEvents.find(
-      {
-        _io_userId: user.id,
-        recurringEventId: { $type: "string" },
-        $nor: [
-          // Their events are far shorter, so they'd be over by the interval
-          { _io_originalStart: { $lt: subDays(interval.start, 31) } },
-          { _io_originalStart: { $gt: interval.end } },
-        ],
-      },
-      {
-        projection: {
-          _id: 0,
-          recurringEventId: 1,
-          originalStartTime: 1,
-          _io_userDataSourceId: 1,
-          _io_timeZone: 1,
-        },
-      },
-    ).toArray(),
+    unrepeatedIn
+      ? []
+      : GoogleCalendarEvents.find(
+          {
+            _io_userId: user.id,
+            recurringEventId: { $type: "string" },
+            $nor: [
+              // Their events are far shorter, so they'd be over by the interval
+              { _io_originalStart: { $lt: subDays(interval.start, 31) } },
+              { _io_originalStart: { $gt: interval.end } },
+            ],
+          },
+          {
+            projection: {
+              _id: 0,
+              recurringEventId: 1,
+              originalStartTime: 1,
+              _io_userDataSourceId: 1,
+              _io_timeZone: 1,
+            },
+          },
+        ).toArray(),
   ]);
 
-  yield* getOccurrencesBetween(events, replacedOccurrences, interval);
+  yield* getOccurrencesBetween(
+    unrepeatedIn
+      ? events.filter(
+          ({ recurrence, recurringEventId }) =>
+            !recurrence && !recurringEventId,
+        )
+      : events,
+    replacedOccurrences,
+    interval,
+  );
 }

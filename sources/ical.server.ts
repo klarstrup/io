@@ -51,6 +51,11 @@ export interface IcalBetweenOptions {
   includeSpanning?: boolean;
   /** Only what has this in its name, however it's capitalised */
   text?: string;
+  /**
+   * Only the events that don't repeat, and only in these parts of the
+   * interval, which one lookup finds however far apart they are
+   */
+  unrepeatedIn?: Interval<Date, Date>[];
 }
 
 /** For the summary of what has a text in its name */
@@ -62,16 +67,31 @@ export const summaryMatching = (text: string) => ({
 export async function* getUserIcalEventsBetween(
   user: IUser,
   interval: Interval<Date, Date> | Interval<TZDate, TZDate>,
-  { includeSpanning = true, text }: IcalBetweenOptions = {},
+  { includeSpanning = true, text, unrepeatedIn }: IcalBetweenOptions = {},
 ) {
+  // The latest first
+  const parts = (unrepeatedIn ?? [interval]).toSorted(
+    (a, b) => b.start.getTime() - a.start.getTime(),
+  );
   // Sadly we can't select the date range from the database because of recurrence logic
-  const dateConditions = [
-    { start: { $gte: interval.start, $lte: interval.end } },
-    { end: { $gte: interval.start, $lte: interval.end } },
+  const dateConditions = parts.flatMap(({ start, end }, i) => [
+    { start: { $gte: start, $lte: end } },
+    { end: { $gte: start, $lte: end } },
     ...(includeSpanning
-      ? [{ start: { $lte: interval.start }, end: { $gte: interval.end } }]
+      ? [
+          {
+            // Those that span a part are only looked for back to the part
+            // before it. What started earlier spans that one too and is
+            // found there, so no event is read for more than one of them
+            start: {
+              $lte: start,
+              ...(parts[i + 1] && { $gt: parts[i + 1]!.start }),
+            },
+            end: { $gte: end },
+          },
+        ]
       : []),
-  ] satisfies FilterOperators<Omit<VEvent, "recurrences">>[];
+  ]) satisfies FilterOperators<Omit<VEvent, "recurrences">>[];
 
   const dataSourceByUrlHash = user.dataSources
     ?.filter((s) => s.source === DataSource.ICal)
@@ -95,17 +115,21 @@ export async function* getUserIcalEventsBetween(
       // and an $elemMatch with an $or inside can't, so it read every event
       $or: [
         ...dateConditions,
-        ...dateConditions.map((condition) => ({
-          recurrences: { $elemMatch: condition },
-        })),
-        {
-          "rrule.options.dtstart": { $lte: interval.end },
-          "rrule.options.until": { $gte: interval.start },
-        },
-        {
-          "rrule.options.dtstart": { $lte: interval.end },
-          "rrule.options.until": null,
-        },
+        ...(unrepeatedIn
+          ? []
+          : [
+              ...dateConditions.map((condition) => ({
+                recurrences: { $elemMatch: condition },
+              })),
+              {
+                "rrule.options.dtstart": { $lte: interval.end },
+                "rrule.options.until": { $gte: interval.start },
+              },
+              {
+                "rrule.options.dtstart": { $lte: interval.end },
+                "rrule.options.until": null,
+              },
+            ]),
       ],
     },
     {
@@ -147,6 +171,7 @@ export async function* getUserIcalEventsBetween(
     // What its repeats, and the event itself if it has any, are occurrences of
     const seriesUid =
       event.rrule || event.recurrences?.length ? event.uid : null;
+    if (seriesUid && unrepeatedIn) continue;
     const eventWithoutId = { ...omit(event, "_id"), seriesUid };
 
     if (event.recurrences) {

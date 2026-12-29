@@ -5,6 +5,7 @@ import {
   addDays,
   addWeeks,
   addYears,
+  areIntervalsOverlapping,
   format,
   getDay,
   type Interval,
@@ -289,7 +290,7 @@ export const getUserOnThisDay = async (user: IUser, date: string) => {
     };
   }).filter(({ isThen }) => isThen);
 
-  const [workouts, ...events] = await Promise.all([
+  const [workouts, events] = await Promise.all([
     MaterializedWorkoutsView.find(
       {
         userId: user.id,
@@ -301,14 +302,20 @@ export const getUserOnThisDay = async (user: IUser, date: string) => {
       },
       { projection: { workedOutAt: 1, exercises: 1 } },
     ).toArray(),
-    ...days.map(({ interval }) => getUserEventsBetween(user, interval)),
+    // Every year's in one lookup of each calendar, without what's there every
+    // week or every year
+    getUserEventsBetween(
+      user,
+      { start: days.at(-1)!.interval.start, end: days[0]!.interval.end },
+      { unrepeatedIn: days.map(({ interval }) => interval) },
+    ),
   ]);
 
   return {
     __typename: "OnThisDay" as const,
     date,
     years: days
-      .map(({ date, key, interval, allDay }, i) => ({
+      .map(({ date, key, interval, allDay }) => ({
         __typename: "OnThisDayYear" as const,
         date,
         exerciseIds: unique(
@@ -322,19 +329,21 @@ export const getUserOnThisDay = async (user: IUser, date: string) => {
               exercises.map(({ exerciseId }) => exerciseId),
             ),
         ),
-        // Not what's there every week or every year, what has no name, nor
-        // what's the day before's or after's and only in the day's night. Each
-        // name once, without the spaces some have around them.
+        // Those of this year's day. Not what has no name, nor what's the day
+        // before's or after's and only in the day's night. Each name once,
+        // without the spaces some have around them.
         events: unique(
-          events[i]!.filter((event) => {
-            const { first, last } = getEventDays(event, timeZone);
-            return (
-              !event.seriesId &&
-              event.summary?.trim() &&
-              first <= key &&
-              key <= last
-            );
-          }).map(({ summary }) => summary.trim()),
+          events
+            .filter((event) => {
+              const { first, last } = getEventDays(event, timeZone);
+              return (
+                areIntervalsOverlapping(event, interval) &&
+                event.summary?.trim() &&
+                first <= key &&
+                key <= last
+              );
+            })
+            .map(({ summary }) => summary.trim()),
         ),
       }))
       .filter(({ exerciseIds, events }) => exerciseIds.length || events.length),
