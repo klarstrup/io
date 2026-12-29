@@ -105,7 +105,7 @@ export function LocationChangePlace({
         <button
           type="button"
           title="Add location"
-          className="cursor-pointer"
+          className="shrink-0 cursor-pointer"
           style={{ letterSpacing: 0, wordSpacing: 0 }}
           onClick={() => setIsAdding(!isAdding)}
         >

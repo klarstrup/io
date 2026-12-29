@@ -534,7 +534,9 @@ export function DiaryAgendaDayDayContents({
                   width: "32px",
                   height: "32px",
                   flexShrink: 0,
-                  contain: "size",
+                  // Its glow is painted around it without being somewhere a
+                  // short day's box can scroll to
+                  contain: "size layout",
                   aspectRatio: "1 / 1",
                   maxWidth: "100%",
                   maxHeight: "100%",

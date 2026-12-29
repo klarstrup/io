@@ -161,7 +161,7 @@ function WeatherBadge({
       weatherIconsByCode[dayWeatherCode as keyof typeof weatherIconsByCode]);
 
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex shrink-0 items-center gap-1">
       {weather ? (
         <>
           {weatherIcon ? (

@@ -165,9 +165,9 @@ function DiaryAgendaDayDayImpl({
           "diary-agenda-day-entry z-4 w-full border-0 " +
           "mx-auto mb-1 flex max-w-lg flex-0! flex-col items-stretch p-0 transition-colors lg:max-h-[calc(80vh-80px)] lg:overflow-x-hidden lg:overflow-y-auto xl:max-w-none " +
           // Leaves a few lines for the backlog. Square where what was on this
-          // day is its foot.
+          // day is its foot, which a todo being typed at NOW is over.
           (isToday
-            ? "has-[+.on-this-day]:rounded-b-none lg:max-h-[min(80vh-80px,100dvh-16rem)] lg:shrink-0! "
+            ? "has-[.now-divider_textarea]:z-6 has-[+.on-this-day]:rounded-b-none lg:max-h-[min(80vh-80px,100dvh-16rem)] lg:shrink-0! "
             : "") +
           colorClassName
         }

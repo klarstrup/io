@@ -129,6 +129,8 @@ function WorkoutsSummary({ workouts }: { workouts: GQWorkout[] }) {
       style={{
         fontSize: "1.5em",
         padding: "0.25em",
+        // A phone's days are narrower than an icon with its padding
+        maxWidth: "100%",
         display: "flex",
         flexWrap: "wrap",
         gap: "0.25em",
