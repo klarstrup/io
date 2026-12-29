@@ -113,7 +113,7 @@ export function GoalNameCell({
   onEdit: () => void;
 }) {
   return (
-    <td className={"px-1 text-left whitespace-nowrap"}>
+    <td className={"px-1 text-left md:whitespace-nowrap"}>
       <div
         className={
           "flex items-center gap-1 " +

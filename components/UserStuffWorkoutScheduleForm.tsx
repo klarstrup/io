@@ -321,15 +321,16 @@ export default function UserStuffWorkoutSchedulesForm({
                 <ScheduleHeaderCells anySnoozed={anySnoozed}>
                   Exercise
                 </ScheduleHeaderCells>
-                <th className="px-1 text-left text-sm font-semibold">Sets</th>
-                <th className="px-1 text-left text-sm font-semibold">Reps</th>
-                <th className="px-1 text-left text-sm font-semibold">
-                  Base Effort
-                </th>
-                <th className="px-1 text-left text-sm font-semibold">
-                  Increment
-                </th>
-                <th className="px-1 text-left text-sm font-semibold">Deload</th>
+                {["Sets", "Reps", "Base Effort", "Increment", "Deload"].map(
+                  (heading) => (
+                    <th
+                      key={heading}
+                      className="px-1 text-left text-sm font-semibold max-md:hidden"
+                    >
+                      {heading}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
             <tbody>
@@ -373,6 +374,50 @@ export default function UserStuffWorkoutSchedulesForm({
                     );
                   }
 
+                  const { exerciseProgram } = schedule;
+                  const unit =
+                    exercise.inputs[effortInputIndex]?.metric_unit || "";
+                  const sets = exerciseProgram.workingSets || null;
+                  const reps =
+                    (exercise.inputs.some(
+                      (input) => input.type === InputType.Reps,
+                    ) &&
+                      !exercise.inputs.every(
+                        (input) => input.type === InputType.Reps,
+                      ) &&
+                      exerciseProgram.workingReps) ||
+                    null;
+                  const hasEffort = exercise.inputs.some(
+                    (input) =>
+                      input.type === InputType.Weight ||
+                      input.type === InputType.Weightassist ||
+                      input.type === InputType.Time ||
+                      input.type === InputType.Reps,
+                  );
+                  const baseEffort =
+                    hasEffort && exerciseProgram.baseWeight
+                      ? `${exerciseProgram.baseWeight} ${unit}`
+                      : null;
+                  const increment =
+                    hasEffort && exerciseProgram.increment
+                      ? `+${exerciseProgram.increment} ${unit}`
+                      : null;
+                  const deload =
+                    hasEffort && exerciseProgram.deloadFactor
+                      ? `${exerciseProgram.deloadFactor * 100}%`
+                      : null;
+
+                  const program = [
+                    sets && reps ? `${sets} × ${reps}` : sets,
+                    baseEffort,
+                    increment,
+                    deload && `deload ${deload}`,
+                  ]
+                    .filter(Boolean)
+                    // Each in one piece where the line wraps
+                    .map((part) => String(part).replaceAll(" ", "\u00a0"))
+                    .join(" · ");
+
                   return (
                     <tr key={schedule.id}>
                       <ScheduleCells
@@ -395,57 +440,25 @@ export default function UserStuffWorkoutSchedulesForm({
                         >
                           <ExerciseName exerciseInfo={exercise} />
                         </Link>
-                      </ScheduleCells>
-                      <td className="text-xs text-gray-500">
-                        {schedule.exerciseProgram.workingSets
-                          ? schedule.exerciseProgram.workingSets
-                          : null}
-                      </td>
-                      <td className="text-xs text-gray-500">
-                        {exercise.inputs.some(
-                          (input) => input.type === InputType.Reps,
-                        ) &&
-                        !exercise.inputs.every(
-                          (input) => input.type === InputType.Reps,
-                        ) ? (
-                          <>
-                            {schedule.exerciseProgram.workingReps
-                              ? `${schedule.exerciseProgram.workingReps}`
-                              : null}
-                          </>
+                        {program ? (
+                          // Where it doesn't fit beside it, as on a phone
+                          <div className="text-xs text-gray-500 md:hidden">
+                            {program}
+                          </div>
                         ) : null}
-                      </td>
-                      {exercise.inputs.some(
-                        (input) =>
-                          input.type === InputType.Weight ||
-                          input.type === InputType.Weightassist ||
-                          input.type === InputType.Time ||
-                          input.type === InputType.Reps,
-                      ) ? (
-                        <>
-                          <td className="text-xs text-gray-500">
-                            {schedule.exerciseProgram.baseWeight
-                              ? `${schedule.exerciseProgram.baseWeight} ${
-                                  exercise.inputs[effortInputIndex]
-                                    ?.metric_unit || ""
-                                }`
-                              : null}
-                          </td>
-                          <td className="text-xs text-gray-500">
-                            {schedule.exerciseProgram.increment
-                              ? `+${schedule.exerciseProgram.increment} ${
-                                  exercise.inputs[effortInputIndex]
-                                    ?.metric_unit || ""
-                                }`
-                              : null}
-                          </td>
-                          <td className="text-xs text-gray-500">
-                            {schedule.exerciseProgram.deloadFactor
-                              ? `${schedule.exerciseProgram.deloadFactor * 100}%`
-                              : null}
-                          </td>
-                        </>
-                      ) : null}
+                      </ScheduleCells>
+                      {Object.entries(
+                        hasEffort
+                          ? { sets, reps, baseEffort, increment, deload }
+                          : { sets, reps },
+                      ).map(([name, value]) => (
+                        <td
+                          key={name}
+                          className="text-xs text-gray-500 max-md:hidden"
+                        >
+                          {value}
+                        </td>
+                      ))}
                     </tr>
                   );
                 })}
