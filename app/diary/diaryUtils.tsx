@@ -4,6 +4,8 @@ import {
   isEqual,
   isWithinInterval,
   max,
+  min,
+  subMilliseconds,
 } from "date-fns";
 import { isGoalSleep } from "../../models/goalSleep";
 import {
@@ -230,8 +232,12 @@ export const getJournalEntryPrincipalDate = (
     return { start: principalDate.end, end: principalDate.end };
   }
   if (entry.__typename === "Todo") {
-    if (entry.completed)
-      return { start: entry.completed, end: entry.completed };
+    if (entry.completed) {
+      // What's done is before NOW, which ticks up to a minute behind what's
+      // just been ticked off
+      const done = min([entry.completed, subMilliseconds(now, 1)]);
+      return { start: done, end: done };
+    }
     if (entry.due) {
       return {
         start: max([entry.due, slightlyIntoTheFuture]),
