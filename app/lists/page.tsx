@@ -92,6 +92,7 @@ export default function ListPage() {
             key={todo.id}
             timeZone={timeZone}
             showLocation
+            showDue
             isFixed
           />
         ))}

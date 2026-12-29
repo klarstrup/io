@@ -239,6 +239,7 @@ export function Search() {
                   todo={todo}
                   timeZone={timeZone}
                   showLocation
+                  showDue
                   isFixed
                 />
               ))}

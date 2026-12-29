@@ -3,7 +3,8 @@ import { makeVar, type TypedDocumentNode } from "@apollo/client";
 import { useDraggable } from "@dnd-kit/core";
 import { useMutation, useReactiveVar } from "@apollo/client/react";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
-import { max, subSeconds } from "date-fns";
+import { TZDate } from "@date-fns/tz";
+import { differenceInCalendarDays, format, max, subSeconds } from "date-fns";
 import gql from "graphql-tag";
 import { useCallback, useRef, useState } from "react";
 import { showCouldntSave } from "../../components/CouldntSave";
@@ -16,7 +17,10 @@ import {
   UpdateTodoMutation,
 } from "../../graphql.generated/graphql";
 import { useClickOutside, useCurrentTime, useEvent } from "../../hooks";
-import { omitUndefined } from "../../utils";
+import {
+  omitUndefined,
+  startOfDayButItRespectsDayStartHour,
+} from "../../utils";
 import {
   addTodoToCache,
   removeTodoFromCache,
@@ -46,12 +50,55 @@ gql`
 // state, as a todo that failed to move is mounted again where it was
 const unsavedSummariesVar = makeVar<Record<string, string | undefined>>({});
 
+/** The day a todo is due, for lists that aren't in the diary's days */
+export function TodoDue({
+  due,
+  now,
+  timeZone,
+  isDone,
+}: {
+  due: Date;
+  now: Date;
+  timeZone: string;
+  /** When it's the day it was done instead, which isn't late */
+  isDone?: boolean;
+}) {
+  const day = startOfDayButItRespectsDayStartHour(new TZDate(due, timeZone));
+  const today = startOfDayButItRespectsDayStartHour(new TZDate(now, timeZone));
+  const days = differenceInCalendarDays(day, today);
+
+  return (
+    <span
+      className={
+        "shrink-0 text-[0.666rem] whitespace-nowrap " +
+        (days < 0 && !isDone ? "font-semibold text-red-600" : "opacity-75")
+      }
+    >
+      {days === 0
+        ? "Today"
+        : days === 1
+          ? "Tomorrow"
+          : days === -1
+            ? "Yesterday"
+            : // Further off a weekday alone could be either week's
+              days > 1 && days < 7
+              ? format(day, "EEEE")
+              : // Nearer than half a year it can only be the one year's
+                format(
+                  day,
+                  Math.abs(days) < 183 ? "EEE d MMM" : "EEE d MMM yyyy",
+                )}
+    </span>
+  );
+}
+
 export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   todo,
   cotemporalityOfSurroundingEvent,
   className,
   backlog,
   showLocation,
+  showDue,
   isFixed,
   timeZone,
 }: {
@@ -61,6 +108,8 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
   backlog?: boolean;
   /** Where there are no headings with the locations, like the diary has */
   showLocation?: boolean;
+  /** Where it isn't in the day it's due or was done, like it is in the diary */
+  showDue?: boolean;
   /** Where there's nowhere to drag it to, like in the lists */
   isFixed?: boolean;
   timeZone: string;
@@ -206,7 +255,9 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
       cotemporality={todo.completed ? "past" : "future"}
       cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEvent}
       className={className}
-      contentClassName={showLocation ? "items-center gap-1" : undefined}
+      contentClassName={
+        showLocation || showDue ? "items-center gap-1" : undefined
+      }
     >
       <div
         ref={innerWrapperRef}
@@ -354,6 +405,14 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
           </div>
         )}
       </div>
+      {showDue && (todo.completed || todo.due) ? (
+        <TodoDue
+          due={(todo.completed || todo.due)!}
+          now={now}
+          timeZone={timeZone}
+          isDone={Boolean(todo.completed)}
+        />
+      ) : null}
       {showLocation && todo.locationId ? (
         <TodoLocationName locationId={todo.locationId} />
       ) : null}
