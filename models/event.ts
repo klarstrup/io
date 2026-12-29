@@ -73,3 +73,31 @@ export function getEventDays(
       differenceInHours(end, start) > 24 ? dayKey(end, -dayStartHour) : first,
   };
 }
+
+/**
+ * Events as a search lists them: those by the same name are one, the next
+ * there is or else the last there was, with how many there are. Those to come
+ * are first, the soonest at the top, then those that were, the latest at the top.
+ */
+export function getEventsByName(events: CalendarEvent[], now: Date) {
+  const isToCome = ({ end }: CalendarEvent) => end >= now;
+
+  return [
+    ...Map.groupBy(events, ({ summary }) =>
+      summary.trim().toLowerCase(),
+    ).values(),
+  ]
+    .map((named) => {
+      named.sort((a, b) => a.start.getTime() - b.start.getTime());
+      return {
+        event: named.find(isToCome) ?? named.at(-1)!,
+        count: named.length,
+      };
+    })
+    .sort((a, b) =>
+      isToCome(a.event) !== isToCome(b.event)
+        ? Number(isToCome(b.event)) - Number(isToCome(a.event))
+        : (a.event.start.getTime() - b.event.start.getTime()) *
+          (isToCome(a.event) ? 1 : -1),
+    );
+}

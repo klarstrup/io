@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { twMerge } from "tailwind-merge";
 import { BrokenSourcesBadge } from "../../components/BrokenSourcesBadge";
+import { OPEN_SEARCH_EVENT } from "../../components/Search";
 import UserStuffLink from "../../components/UserStuffLink";
 import { useSession } from "../../lib/auth-client";
 
@@ -13,7 +14,7 @@ export function UserLayoutLinks({ className }: { className?: string }) {
   return (
     <div
       className={twMerge(
-        `mx-2 mb-4 flex items-center justify-evenly gap-x-1 overflow-hidden border border-black/25 bg-[#edab00] px-1 py-2 *:text-[min(2.25rem,8.25vw)] pointer-coarse:rounded-t-2xl pointer-coarse:border-b-0 pointer-fine:rounded-b-2xl pointer-fine:border-t-0`,
+        `mx-2 mb-4 flex items-center justify-evenly gap-x-1 overflow-hidden border border-black/25 bg-[#edab00] px-1 py-2 *:text-[min(2.25rem,7.1vw)] pointer-coarse:rounded-t-2xl pointer-coarse:border-b-0 pointer-fine:rounded-b-2xl pointer-fine:border-t-0`,
         className,
       )}
     >
@@ -44,6 +45,14 @@ export function UserLayoutLinks({ className }: { className?: string }) {
       >
         🏅
       </UserStuffLink>
+      <button
+        type="button"
+        title="Search (/)"
+        onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}
+        className="cursor-pointer text-4xl"
+      >
+        🔎
+      </button>
     </div>
   );
 }

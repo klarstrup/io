@@ -44,6 +44,10 @@ export const dateFields: Record<string, string[]> = {
   "Meal": [
     "datetime"
   ],
+  "SearchEvent": [
+    "end",
+    "start"
+  ],
   "Sleep": [
     "endedAt",
     "idealEndedAt",

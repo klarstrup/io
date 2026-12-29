@@ -65,6 +65,7 @@ import { getGoalTodos } from "./models/todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
   getUserCountdownEvents,
+  getUserSearchResults,
   getUserJournalEntries,
   getUserJournalEntry,
   Users,
@@ -738,6 +739,12 @@ export const resolvers: GQResolvers<
       if (!user) throw new Error("Unauthorized");
 
       return getUserCountdownEvents(user);
+    },
+    search: async (_parent, { text }, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return getUserSearchResults(user, text);
     },
     canEditCalendars: async (_parent, _args, context) => {
       const user = context?.user ?? (await authUser());
@@ -2365,6 +2372,8 @@ export const typeDefs = gql`
     events(interval: IntervalInput!): [Event!]
     "Their events to come that they count down to, soonest first"
     countdownEvents: [Event!]
+    "Their events and todos with this in their name"
+    search(text: String!): SearchResults
     workouts(interval: IntervalInput!): [Workout!]
     workout(id: ID!): Workout
     nextSets(exerciseIds: [Int!], asOf: Date): [GoalSet!]
@@ -2659,6 +2668,29 @@ export const typeDefs = gql`
     response: String
     "What its chip shows when it's one of the user's countdownEvents, where alone it's known"
     countdownEmoji: String
+  }
+
+  """
+  All the events by a name. Without an id, for the cache to not keep every one
+  that's found.
+  """
+  type SearchEvent {
+    "Of the next there is, or else of the last there was, as are its times"
+    eventId: ID!
+    summary: String!
+    start: Date!
+    end: Date!
+    "How many there are by the name"
+    count: Int!
+  }
+
+  type SearchResults {
+    "What was searched for, as the cache only keeps the latest"
+    text: String!
+    "Those to come first, the soonest at the top, then those that were, the latest at the top"
+    events: [SearchEvent!]!
+    "Those still to do first, the soonest due at the top, then those done, the latest at the top"
+    todos: [Todo!]!
   }
 
   type EventGuest {

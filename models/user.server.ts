@@ -3,6 +3,7 @@ import { waitUntil } from "@vercel/functions";
 import { Account } from "better-auth/types";
 import {
   addWeeks,
+  addYears,
   getDay,
   type Interval,
   isAfter,
@@ -48,9 +49,12 @@ import { WithingsSleepSummarySeries } from "../sources/withings.server";
 import {
   endOfDayButItRespectsDayStartHour,
   mergeGenerators,
+  pick,
   rangeToQuery,
   unique,
+  uniqueBy,
 } from "../utils";
+import { getEventsByName } from "./event";
 import { getUserEvent, getUserEventsBetween } from "./event.server";
 import { getUserSleepsBetween, toSleep } from "./goalSleep.server";
 import { proxyCollection } from "../utils.server";
@@ -251,6 +255,57 @@ export const getUserCountdownEvents = async (user: IUser) => {
   return events
     .filter((event) => event.start > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime());
+};
+
+/**
+ * The user's events and todos with a text in their name, the 50 first of each.
+ * Events by the same name are one. Todos still to do are first, the soonest
+ * due at the top, then those done, the latest at the top.
+ */
+export const getUserSearchResults = async (user: IUser, text: string) => {
+  const now = new Date();
+  const ever = { start: new Date(0), end: addYears(now, 1) };
+  const [events, undatedTodos, datedTodos] = await Promise.all([
+    getUserEventsBetween(user, ever, { text }),
+    // Which no interval has
+    Array.fromAsync(getUserIcalTodosBetween(user, null, { text })),
+    Array.fromAsync(getUserIcalTodosBetween(user, ever, { text })),
+  ]);
+
+  return {
+    __typename: "SearchResults" as const,
+    text,
+    events: getEventsByName(
+      // An occurrence can have another name than what it's one of, or none
+      events.filter(({ summary }) =>
+        summary?.toLowerCase().includes(text.toLowerCase()),
+      ),
+      now,
+    )
+      .slice(0, 50)
+      .map(({ event, count }) => ({
+        ...pick(event, "summary", "start", "end"),
+        eventId: event.id,
+        count,
+        __typename: "SearchEvent" as const,
+      })),
+    todos: uniqueBy([...undatedTodos, ...datedTodos], ({ uid }) => uid)
+      .sort((a, b) =>
+        a.completed && b.completed
+          ? b.completed.getTime() - a.completed.getTime()
+          : a.completed || b.completed
+            ? Number(Boolean(a.completed)) - Number(Boolean(b.completed))
+            : (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity),
+      )
+      .slice(0, 50)
+      .map((todo) => ({
+        ...todo,
+        id: todo.uid,
+        todoScheduleId: todo._io_todoScheduleId,
+        locationId: todo._io_locationId,
+        __typename: "Todo" as const,
+      })),
+  };
 };
 
 export const getUserJournalEntries = (

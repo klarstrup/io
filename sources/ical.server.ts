@@ -49,12 +49,20 @@ export interface IcalBetweenOptions {
    * already-fetched range, so it was returned by that earlier query.
    */
   includeSpanning?: boolean;
+  /** Only what has this in its name, however it's capitalised */
+  text?: string;
 }
+
+/** For the summary of what has a text in its name */
+export const summaryMatching = (text: string) => ({
+  $regex: text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  $options: "i",
+});
 
 export async function* getUserIcalEventsBetween(
   user: IUser,
   interval: Interval<Date, Date> | Interval<TZDate, TZDate>,
-  { includeSpanning = true }: IcalBetweenOptions = {},
+  { includeSpanning = true, text }: IcalBetweenOptions = {},
 ) {
   // Sadly we can't select the date range from the database because of recurrence logic
   const dateConditions = [
@@ -81,6 +89,7 @@ export async function* getUserIcalEventsBetween(
     {
       _io_userId: user.id,
       type: "VEVENT",
+      ...(text ? { summary: summaryMatching(text) } : undefined),
       // Each condition its own branch, for events and their recurrences
       // alike: MongoDB only uses indexes for an $or when every branch can,
       // and an $elemMatch with an $or inside can't, so it read every event
@@ -237,7 +246,7 @@ export async function* getUserIcalEventsBetween(
 export async function* getUserIcalTodosBetween(
   user: IUser,
   interval?: Interval<Date, Date> | Interval<TZDate, TZDate> | null,
-  { includeSpanning = true }: IcalBetweenOptions = {},
+  { includeSpanning = true, text }: IcalBetweenOptions = {},
 ) {
   const { start, end } = interval || {};
 
@@ -268,6 +277,7 @@ export async function* getUserIcalTodosBetween(
     {
       _io_userId: user.id,
       type: "VTODO",
+      ...(text ? { summary: summaryMatching(text) } : undefined),
       ...dateSelector,
     },
     {

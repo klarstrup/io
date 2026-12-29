@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { ApolloWrapper } from "../ApolloWrapper";
 import { KeyboardShortcuts } from "../components/KeyboardShortcuts";
+import { Search } from "../components/Search";
 import UserStuff from "../components/UserStuff";
 import Backdrop from "./Backdrop";
 import { BackdropImage } from "./BackdropImage";
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense>
             <UserStuff />
             <KeyboardShortcuts />
+            <Search />
             {children}
           </Suspense>
           {DYNAMIC_BACKDROP ? (

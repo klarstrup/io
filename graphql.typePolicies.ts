@@ -1,7 +1,9 @@
 import type {
   ApolloClient,
   FieldFunctionOptions,
+  FieldPolicy,
   Reference,
+  StoreObject,
   TypePolicies,
 } from "@apollo/client";
 import { addHours, isDate, max, min } from "date-fns";
@@ -106,6 +108,20 @@ const getCertainlyFetchedInterval = (args: Record<string, unknown> | null) =>
       }
     : null;
 
+/**
+ * A field that keeps one answer, to what was last asked, to not save an answer
+ * to everything that ever is. It has none to anything else, which it says back
+ * what it's to.
+ */
+const latestOnly = (argName: string): FieldPolicy<StoreObject> => ({
+  keyArgs: false,
+  merge: false,
+  read: (existing, { args, readField }) =>
+    existing && readField(argName, existing) === args?.[argName]
+      ? existing
+      : undefined,
+});
+
 /** The schema's date fields get theirs below */
 export const typePolicies: TypePolicies = {
   Todo: {
@@ -151,6 +167,7 @@ export const typePolicies: TypePolicies = {
             ? toReference({ __typename: "Workout", id: args?.id as string })
             : existing,
       },
+      search: latestOnly("text"),
       journalEntries: {
         keyArgs: ["on", "type"],
         merge(

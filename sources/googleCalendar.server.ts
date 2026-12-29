@@ -21,6 +21,7 @@ import {
   getURLsFromString,
   type IcalBetweenOptions,
   ioEmail,
+  summaryMatching,
 } from "./ical.server";
 
 /** All-day events have a date, the rest a time */
@@ -469,12 +470,13 @@ export function* getOccurrencesBetween(
 export async function* getUserGoogleCalendarEventsBetween(
   user: IUser,
   interval: Interval<Date, Date>,
-  { includeSpanning = true }: IcalBetweenOptions = {},
+  { includeSpanning = true, text }: IcalBetweenOptions = {},
 ) {
   const [events, replacedOccurrences] = await Promise.all([
     GoogleCalendarEvents.find(
       {
         _io_userId: user.id,
+        ...(text ? { summary: summaryMatching(text) } : undefined),
         // The iCal feed doesn't have these, which are the contacts'
         eventType: { $ne: "birthday" },
         $or: [

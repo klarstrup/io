@@ -9,6 +9,7 @@ import { useClickOutside } from "../hooks";
 import { BrokenSourcesBadge } from "./BrokenSourcesBadge";
 import { CouldntSave } from "./CouldntSave";
 import { GraphQLListener } from "./GraphQLListener";
+import { OPEN_SEARCH_EVENT } from "./Search";
 import UserStuffLink from "./UserStuffLink";
 
 export default function UserStuff() {
@@ -23,6 +24,13 @@ export default function UserStuff() {
       setIsSettingsBarOpen(false);
     }
   }, [currentHref]);
+
+  useEffect(() => {
+    // Or the first press in the search would be spent on closing the bar
+    const close = () => setIsSettingsBarOpen(false);
+    window.addEventListener(OPEN_SEARCH_EVENT, close);
+    return () => window.removeEventListener(OPEN_SEARCH_EVENT, close);
+  }, []);
 
   const client = useApolloClient();
 

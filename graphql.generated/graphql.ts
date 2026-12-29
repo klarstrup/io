@@ -475,6 +475,13 @@ export type ListPageUserQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type ListPageUserQuery = { user: { __typename: 'User', id: string, timeZone: string | null, todos: Array<{ __typename: 'Todo', id: string, created: Date | null, due: Date | null, completed: Date | null, summary: string | null, todoScheduleId: string | null, locationId: string | null }> | null } | null };
 
+export type SearchQueryVariables = Exact<{
+  text: string;
+}>;
+
+
+export type SearchQuery = { user: { __typename: 'User', id: string, search: { __typename: 'SearchResults', text: string, events: Array<{ __typename: 'SearchEvent', eventId: string, summary: string, start: Date, end: Date, count: number }>, todos: Array<{ __typename: 'Todo', id: string, created: Date | null, due: Date | null, completed: Date | null, summary: string | null, todoScheduleId: string | null, locationId: string | null }> } | null } | null };
+
 export type SourceWidgetQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -521,6 +528,7 @@ export const WorkoutFormNextSetsDocument = {"kind":"Document","definitions":[{"k
 export const GetWorkoutDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"GetWorkout"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"workout"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"workedOutAt"}},{"kind":"Field","name":{"kind":"Name","value":"materializedAt"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}},{"kind":"Field","name":{"kind":"Name","value":"source"}},{"kind":"Field","name":{"kind":"Name","value":"exercises"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"displayName"}},{"kind":"Field","name":{"kind":"Name","value":"comment"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseInfo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"aliases"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"isHidden"}},{"kind":"Field","name":{"kind":"Name","value":"inputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"options"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"value"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"tags"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"type"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"sets"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"comment"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"inputs"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"unit"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"assistType"}}]}},{"kind":"Field","name":{"kind":"Name","value":"meta"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"key"}},{"kind":"Field","name":{"kind":"Name","value":"value"}}]}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<GetWorkoutQuery, GetWorkoutQueryVariables>;
 export const GetUserLocationsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"GetUserLocations"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"timeZone"}},{"kind":"Field","name":{"kind":"Name","value":"locations"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"userId"}},{"kind":"Field","name":{"kind":"Name","value":"knownAddresses"}},{"kind":"Field","name":{"kind":"Name","value":"latitude"}},{"kind":"Field","name":{"kind":"Name","value":"longitude"}},{"kind":"Field","name":{"kind":"Name","value":"visitCount"}},{"kind":"Field","name":{"kind":"Name","value":"mostRecentVisit"}},{"kind":"Field","name":{"kind":"Name","value":"boulderCircuits"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"holdColor"}},{"kind":"Field","name":{"kind":"Name","value":"gradeEstimate"}},{"kind":"Field","name":{"kind":"Name","value":"gradeRange"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"labelColor"}},{"kind":"Field","name":{"kind":"Name","value":"hasZones"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"exerciseStats"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseId"}},{"kind":"Field","name":{"kind":"Name","value":"workedOutAt"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseCount"}},{"kind":"Field","name":{"kind":"Name","value":"monthlyCount"}},{"kind":"Field","name":{"kind":"Name","value":"quarterlyCount"}}]}}]}}]}}]} as unknown as DocumentNode<GetUserLocationsQuery, GetUserLocationsQueryVariables>;
 export const ListPageUserDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"ListPageUser"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"timeZone"}},{"kind":"Field","name":{"kind":"Name","value":"todos"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"todoScheduleId"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]} as unknown as DocumentNode<ListPageUserQuery, ListPageUserQueryVariables>;
+export const SearchDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"Search"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"text"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"search"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"text"},"value":{"kind":"Variable","name":{"kind":"Name","value":"text"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"text"}},{"kind":"Field","name":{"kind":"Name","value":"events"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"eventId"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"start"}},{"kind":"Field","name":{"kind":"Name","value":"end"}},{"kind":"Field","name":{"kind":"Name","value":"count"}}]}},{"kind":"Field","name":{"kind":"Name","value":"todos"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"todoScheduleId"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]}}]} as unknown as DocumentNode<SearchQuery, SearchQueryVariables>;
 export const SourceWidgetDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SourceWidget"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"dataSources"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"paused"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"lastSyncedAt"}},{"kind":"Field","name":{"kind":"Name","value":"lastSuccessfulAt"}},{"kind":"Field","name":{"kind":"Name","value":"lastSuccessfulRuntime"}},{"kind":"Field","name":{"kind":"Name","value":"lastResult"}},{"kind":"Field","name":{"kind":"Name","value":"lastFailedAt"}},{"kind":"Field","name":{"kind":"Name","value":"lastFailedRuntime"}},{"kind":"Field","name":{"kind":"Name","value":"lastAttemptedAt"}},{"kind":"Field","name":{"kind":"Name","value":"lastError"}},{"kind":"Field","name":{"kind":"Name","value":"source"}},{"kind":"Field","name":{"kind":"Name","value":"url"}}]}}]}}]}}]} as unknown as DocumentNode<SourceWidgetQuery, SourceWidgetQueryVariables>;
 export const UserSourcesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"UserSources"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"dataSources"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"paused"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"lastSuccessfulAt"}},{"kind":"Field","name":{"kind":"Name","value":"lastFailedAt"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"weatherSources"},"name":{"kind":"Name","value":"dataSources"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"source"},"value":{"kind":"StringValue","value":"tomorrow","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"config"}}]}},{"kind":"Field","alias":{"kind":"Name","value":"calendars"},"name":{"kind":"Name","value":"dataSources"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"source"},"value":{"kind":"StringValue","value":"googlecalendar","block":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"paused"}},{"kind":"Field","name":{"kind":"Name","value":"config"}}]}}]}}]}}]} as unknown as DocumentNode<UserSourcesQuery, UserSourcesQueryVariables>;
 /** All built-in and custom scalars, mapped to their actual values */
@@ -1015,6 +1023,31 @@ export type GQRespondToEventInput = {
   response: Scalars['String']['input'];
 };
 
+/**
+ * All the events by a name. Without an id, for the cache to not keep every one
+ * that's found.
+ */
+export type GQSearchEvent = {
+  __typename: 'SearchEvent';
+  /** How many there are by the name */
+  count: Scalars['Int']['output'];
+  end: Scalars['Date']['output'];
+  /** Of the next there is, or else of the last there was, as are its times */
+  eventId: Scalars['ID']['output'];
+  start: Scalars['Date']['output'];
+  summary: Scalars['String']['output'];
+};
+
+export type GQSearchResults = {
+  __typename: 'SearchResults';
+  /** Those to come first, the soonest at the top, then those that were, the latest at the top */
+  events: Array<GQSearchEvent>;
+  /** What was searched for, as the cache only keeps the latest */
+  text: Scalars['String']['output'];
+  /** Those still to do first, the soonest due at the top, then those done, the latest at the top */
+  todos: Array<GQTodo>;
+};
+
 export type GQServingSize = {
   __typename: 'ServingSize';
   nutritionMultiplier: Scalars['Float']['output'];
@@ -1293,6 +1326,8 @@ export type GQUser = {
   name: Scalars['String']['output'];
   nextSets?: Maybe<Array<GQGoalSet>>;
   pastBusynessFraction?: Maybe<Scalars['Float']['output']>;
+  /** Their events and todos with this in their name */
+  search?: Maybe<GQSearchResults>;
   sleepDebt?: Maybe<Scalars['Float']['output']>;
   sleepDebtFraction?: Maybe<Scalars['Float']['output']>;
   sleepDebtFractionTimeSeries?: Maybe<Array<GQFloatTimeSeriesEntry>>;
@@ -1348,6 +1383,11 @@ export type GQUserJournalEntryArgs = {
 export type GQUserNextSetsArgs = {
   asOf?: InputMaybe<Scalars['Date']['input']>;
   exerciseIds?: InputMaybe<Array<Scalars['Int']['input']>>;
+};
+
+
+export type GQUserSearchArgs = {
+  text: Scalars['String']['input'];
 };
 
 
@@ -1618,6 +1658,8 @@ export type GQResolversTypes = {
   PageInfo: ResolverTypeWrapper<GQPageInfo>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RespondToEventInput: GQRespondToEventInput;
+  SearchEvent: ResolverTypeWrapper<GQSearchEvent>;
+  SearchResults: ResolverTypeWrapper<GQSearchResults>;
   ServingSize: ResolverTypeWrapper<GQServingSize>;
   SetEventCountdownInput: GQSetEventCountdownInput;
   SetNextSetLocationInput: GQSetNextSetLocationInput;
@@ -1715,6 +1757,8 @@ export type GQResolversParentTypes = {
   PageInfo: GQPageInfo;
   Query: Record<PropertyKey, never>;
   RespondToEventInput: GQRespondToEventInput;
+  SearchEvent: GQSearchEvent;
+  SearchResults: GQSearchResults;
   ServingSize: GQServingSize;
   SetEventCountdownInput: GQSetEventCountdownInput;
   SetNextSetLocationInput: GQSetNextSetLocationInput;
@@ -2032,6 +2076,20 @@ export type GQQueryResolvers<ContextType = any, ParentType extends GQResolversPa
   user?: Resolver<Maybe<GQResolversTypes['User']>, ParentType, ContextType>;
 };
 
+export type GQSearchEventResolvers<ContextType = any, ParentType extends GQResolversParentTypes['SearchEvent'] = GQResolversParentTypes['SearchEvent']> = {
+  count?: Resolver<GQResolversTypes['Int'], ParentType, ContextType>;
+  end?: Resolver<GQResolversTypes['Date'], ParentType, ContextType>;
+  eventId?: Resolver<GQResolversTypes['ID'], ParentType, ContextType>;
+  start?: Resolver<GQResolversTypes['Date'], ParentType, ContextType>;
+  summary?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
+};
+
+export type GQSearchResultsResolvers<ContextType = any, ParentType extends GQResolversParentTypes['SearchResults'] = GQResolversParentTypes['SearchResults']> = {
+  events?: Resolver<Array<GQResolversTypes['SearchEvent']>, ParentType, ContextType>;
+  text?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
+  todos?: Resolver<Array<GQResolversTypes['Todo']>, ParentType, ContextType>;
+};
+
 export type GQServingSizeResolvers<ContextType = any, ParentType extends GQResolversParentTypes['ServingSize'] = GQResolversParentTypes['ServingSize']> = {
   nutritionMultiplier?: Resolver<GQResolversTypes['Float'], ParentType, ContextType>;
   unit?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
@@ -2166,6 +2224,7 @@ export type GQUserResolvers<ContextType = any, ParentType extends GQResolversPar
   name?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
   nextSets?: Resolver<Maybe<Array<GQResolversTypes['GoalSet']>>, ParentType, ContextType, Partial<GQUserNextSetsArgs>>;
   pastBusynessFraction?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
+  search?: Resolver<Maybe<GQResolversTypes['SearchResults']>, ParentType, ContextType, RequireFields<GQUserSearchArgs, 'text'>>;
   sleepDebt?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
   sleepDebtFraction?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
   sleepDebtFractionTimeSeries?: Resolver<Maybe<Array<GQResolversTypes['FloatTimeSeriesEntry']>>, ParentType, ContextType>;
@@ -2300,6 +2359,8 @@ export type GQResolvers<ContextType = any> = {
   NutritionalContents?: GQNutritionalContentsResolvers<ContextType>;
   PageInfo?: GQPageInfoResolvers<ContextType>;
   Query?: GQQueryResolvers<ContextType>;
+  SearchEvent?: GQSearchEventResolvers<ContextType>;
+  SearchResults?: GQSearchResultsResolvers<ContextType>;
   ServingSize?: GQServingSizeResolvers<ContextType>;
   SetNextSetLocationPayload?: GQSetNextSetLocationPayloadResolvers<ContextType>;
   SetTodoScheduleLocationPayload?: GQSetTodoScheduleLocationPayloadResolvers<ContextType>;
