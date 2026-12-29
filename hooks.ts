@@ -481,7 +481,10 @@ export const useNow = (
   updateInterval: number | null = 500,
   timeZone: string = DEFAULT_TIMEZONE,
 ) => {
-  const [now, setNow] = useState(() => new Date());
+  // In the given time zone from the start, like every tick after it. The
+  // server's own is another, with another date for some hours of the day,
+  // and what it rendered then didn't match the browser's.
+  const [now, setNow] = useState(() => TZDate.tz(timeZone));
 
   const pollInterval = useVisibilityAwarePollInterval(updateInterval ?? 0);
   useInterval(
