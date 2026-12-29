@@ -86,6 +86,12 @@ import {
 // rendering fewer days at first gets the diary on screen sooner on slow phones.
 const INITIAL_DAYS_BEFORE = 1;
 const INITIAL_DAYS_AFTER = 2;
+// Days before the shown ones that are placed and located too, without being
+// shown, from what an earlier visit left of them in the cache and what goes on
+// from them into the shown days. The first shown day then begins where they
+// end, as it does once they've loaded, instead of naming the place it begins
+// at and dropping it when they do.
+const DAYS_PLACED_BEFORE = 14;
 
 /** The days the diary opens with */
 const getDaysAroundToday = (now: Date) => ({
@@ -1159,20 +1165,25 @@ export function DiaryAgendaDay({
     isMissingDays,
   );
 
+  // A day looked at on its own begins with its own place
+  const daysPlacedBefore = selectedDayStart ? 0 : DAYS_PLACED_BEFORE;
   const fetchingInterval = useMemo(
     () => ({
-      start: startCursor
-        ? stringToDate(startCursor)
-        : selectedDayStart
-          ? startOfDay(selectedDayStart)
-          : startOfDay(subDays(now, INITIAL_DAYS_BEFORE)),
+      start: subDays(
+        startCursor
+          ? stringToDate(startCursor)
+          : selectedDayStart
+            ? startOfDay(selectedDayStart)
+            : startOfDay(subDays(now, INITIAL_DAYS_BEFORE)),
+        daysPlacedBefore,
+      ),
       end: endCursor
         ? stringToDate(endCursor)
         : selectedDayStart
           ? endOfDayButItRespectsDayStartHour(selectedDayStart)
           : endOfDayButItRespectsDayStartHour(addDays(now, INITIAL_DAYS_AFTER)),
     }),
-    [selectedDayStart, startCursor, endCursor, now],
+    [selectedDayStart, startCursor, endCursor, now, daysPlacedBefore],
   );
 
   const daysOfInterval = useMemo(
@@ -1376,8 +1387,10 @@ export function DiaryAgendaDay({
 
   const daysJournalEntriesIncludingLocationChanges2 = useMemo(
     () =>
-      locatedDays.map((day) => [day.dayRange, day.located.entries] as const),
-    [locatedDays],
+      locatedDays
+        .slice(daysPlacedBefore)
+        .map((day) => [day.dayRange, day.located.entries] as const),
+    [locatedDays, daysPlacedBefore],
   );
 
   const lastInteractedWithPageRef = useRef<Date | null>(null);
