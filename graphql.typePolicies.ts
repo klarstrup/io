@@ -167,6 +167,7 @@ export const typePolicies: TypePolicies = {
             ? toReference({ __typename: "Workout", id: args?.id as string })
             : existing,
       },
+      onThisDay: latestOnly("date"),
       search: latestOnly("text"),
       journalEntries: {
         keyArgs: ["on", "type"],

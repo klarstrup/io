@@ -1686,6 +1686,10 @@ export function DiaryAgendaDay({
         !isXL ||
         !(event instanceof WheelEvent) ||
         !event.deltaY ||
+        // A swipe more sideways than up or down is the browser's to do, along
+        // the days or along what goes sideways in one. What little it has of
+        // up or down isn't the wheel.
+        Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
         !(event.currentTarget instanceof HTMLElement) ||
         (closestDayEntry &&
           !(event.deltaY > 0

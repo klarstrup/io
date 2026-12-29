@@ -65,6 +65,7 @@ import { getGoalTodos } from "./models/todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./models/user";
 import {
   getUserCountdownEvents,
+  getUserOnThisDay,
   getUserSearchResults,
   getUserJournalEntries,
   getUserJournalEntry,
@@ -739,6 +740,12 @@ export const resolvers: GQResolvers<
       if (!user) throw new Error("Unauthorized");
 
       return getUserCountdownEvents(user);
+    },
+    onThisDay: async (_parent, { date }, context) => {
+      const user = context?.user ?? (await authUser());
+      if (!user) throw new Error("Unauthorized");
+
+      return getUserOnThisDay(user, date);
     },
     search: async (_parent, { text }, context) => {
       const user = context?.user ?? (await authUser());
@@ -2374,6 +2381,8 @@ export const typeDefs = gql`
     countdownEvents: [Event!]
     "Their events and todos with this in their name"
     search(text: String!): SearchResults
+    "What they did on a day's date in the years before it, the day as YYYY-MM-DD"
+    onThisDay(date: String!): OnThisDay
     workouts(interval: IntervalInput!): [Workout!]
     workout(id: ID!): Workout
     nextSets(exerciseIds: [Int!], asOf: Date): [GoalSet!]
@@ -2691,6 +2700,23 @@ export const typeDefs = gql`
     events: [SearchEvent!]!
     "Those still to do first, the soonest due at the top, then those done, the latest at the top"
     todos: [Todo!]!
+  }
+
+  "What was on a day's date in a year before it"
+  type OnThisDayYear {
+    "The day it was then, as YYYY-MM-DD"
+    date: String!
+    "Of its workouts"
+    exerciseIds: [Int!]!
+    "The names of its events that don't repeat"
+    events: [String!]!
+  }
+
+  type OnThisDay {
+    "The day it's of, as the cache only keeps the latest"
+    date: String!
+    "Those there's anything from, the latest first"
+    years: [OnThisDayYear!]!
   }
 
   type EventGuest {

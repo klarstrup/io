@@ -340,6 +340,13 @@ export type DiaryWeatherQueryVariables = Exact<{
 
 export type DiaryWeatherQuery = { user: { __typename: 'User', id: string, weather: { __typename: 'Weather', startTime: Date, weatherCode: number | null, temperatureApparent: number | null, precipitationIntensity: number | null, precipitationProbability: number | null } | null } | null };
 
+export type OnThisDayQueryVariables = Exact<{
+  date: string;
+}>;
+
+
+export type OnThisDayQuery = { user: { __typename: 'User', id: string, onThisDay: { __typename: 'OnThisDay', date: string, years: Array<{ __typename: 'OnThisDayYear', date: string, exerciseIds: Array<number>, events: Array<string> }> } | null } | null };
+
 export type UserSleepScheduleQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -510,6 +517,7 @@ export const CompleteTodoScheduleDocument = {"kind":"Document","definitions":[{"
 export const SetTodoScheduleLocationDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"SetTodoScheduleLocation"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"SetTodoScheduleLocationInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"setTodoScheduleLocation"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"goalTodo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"todoSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]}}]} as unknown as DocumentNode<SetTodoScheduleLocationMutation, SetTodoScheduleLocationMutationVariables>;
 export const SnoozeTodoScheduleDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"SnoozeTodoSchedule"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"SnoozeTodoScheduleInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"snoozeTodoSchedule"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"goalTodo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"lastDoneAt"}},{"kind":"Field","name":{"kind":"Name","value":"dueOn"}},{"kind":"Field","name":{"kind":"Name","value":"todoSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"frequency"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"years"}},{"kind":"Field","name":{"kind":"Name","value":"months"}},{"kind":"Field","name":{"kind":"Name","value":"weeks"}},{"kind":"Field","name":{"kind":"Name","value":"days"}},{"kind":"Field","name":{"kind":"Name","value":"hours"}},{"kind":"Field","name":{"kind":"Name","value":"minutes"}},{"kind":"Field","name":{"kind":"Name","value":"seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"snoozedUntil"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]}}]} as unknown as DocumentNode<SnoozeTodoScheduleMutation, SnoozeTodoScheduleMutationVariables>;
 export const DiaryWeatherDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"DiaryWeather"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"at"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Date"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"geohash"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"weather"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"at"},"value":{"kind":"Variable","name":{"kind":"Name","value":"at"}}},{"kind":"Argument","name":{"kind":"Name","value":"geohash"},"value":{"kind":"Variable","name":{"kind":"Name","value":"geohash"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"startTime"}},{"kind":"Field","name":{"kind":"Name","value":"weatherCode"}},{"kind":"Field","name":{"kind":"Name","value":"temperatureApparent"}},{"kind":"Field","name":{"kind":"Name","value":"precipitationIntensity"}},{"kind":"Field","name":{"kind":"Name","value":"precipitationProbability"}}]}}]}}]}}]} as unknown as DocumentNode<DiaryWeatherQuery, DiaryWeatherQueryVariables>;
+export const OnThisDayDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"OnThisDay"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"date"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"onThisDay"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"date"},"value":{"kind":"Variable","name":{"kind":"Name","value":"date"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"date"}},{"kind":"Field","name":{"kind":"Name","value":"years"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"date"}},{"kind":"Field","name":{"kind":"Name","value":"exerciseIds"}},{"kind":"Field","name":{"kind":"Name","value":"events"}}]}}]}}]}}]}}]} as unknown as DocumentNode<OnThisDayQuery, OnThisDayQueryVariables>;
 export const UserSleepScheduleDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"UserSleepSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"user"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"sleepSchedule"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"bedtimes"}},{"kind":"Field","name":{"kind":"Name","value":"sleepMinutes"}},{"kind":"Field","name":{"kind":"Name","value":"getReadyMinutes"}}]}}]}}]}}]} as unknown as DocumentNode<UserSleepScheduleQuery, UserSleepScheduleQueryVariables>;
 export const UpdateTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"UpdateTodoInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updateTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"todo"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"created"}},{"kind":"Field","name":{"kind":"Name","value":"due"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"todoScheduleId"}},{"kind":"Field","name":{"kind":"Name","value":"locationId"}}]}}]}}]}}]} as unknown as DocumentNode<UpdateTodoMutation, UpdateTodoMutationVariables>;
 export const DeleteTodoDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"DeleteTodo"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"deleteTodo"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}]}]}}]} as unknown as DocumentNode<DeleteTodoMutation, DeleteTodoMutationVariables>;
@@ -1002,6 +1010,25 @@ export type GQNutritionalContents = {
   protein?: Maybe<Scalars['Float']['output']>;
 };
 
+export type GQOnThisDay = {
+  __typename: 'OnThisDay';
+  /** The day it's of, as the cache only keeps the latest */
+  date: Scalars['String']['output'];
+  /** Those there's anything from, the latest first */
+  years: Array<GQOnThisDayYear>;
+};
+
+/** What was on a day's date in a year before it */
+export type GQOnThisDayYear = {
+  __typename: 'OnThisDayYear';
+  /** The day it was then, as YYYY-MM-DD */
+  date: Scalars['String']['output'];
+  /** The names of its events that don't repeat */
+  events: Array<Scalars['String']['output']>;
+  /** Of its workouts */
+  exerciseIds: Array<Scalars['Int']['output']>;
+};
+
 export type GQPageInfo = {
   __typename: 'PageInfo';
   endCursor?: Maybe<Scalars['String']['output']>;
@@ -1325,6 +1352,8 @@ export type GQUser = {
   locations?: Maybe<Array<GQLocation>>;
   name: Scalars['String']['output'];
   nextSets?: Maybe<Array<GQGoalSet>>;
+  /** What they did on a day's date in the years before it, the day as YYYY-MM-DD */
+  onThisDay?: Maybe<GQOnThisDay>;
   pastBusynessFraction?: Maybe<Scalars['Float']['output']>;
   /** Their events and todos with this in their name */
   search?: Maybe<GQSearchResults>;
@@ -1383,6 +1412,11 @@ export type GQUserJournalEntryArgs = {
 export type GQUserNextSetsArgs = {
   asOf?: InputMaybe<Scalars['Date']['input']>;
   exerciseIds?: InputMaybe<Array<Scalars['Int']['input']>>;
+};
+
+
+export type GQUserOnThisDayArgs = {
+  date: Scalars['String']['input'];
 };
 
 
@@ -1655,6 +1689,8 @@ export type GQResolversTypes = {
   Meal: ResolverTypeWrapper<GQMeal>;
   Mutation: ResolverTypeWrapper<Record<PropertyKey, never>>;
   NutritionalContents: ResolverTypeWrapper<GQNutritionalContents>;
+  OnThisDay: ResolverTypeWrapper<GQOnThisDay>;
+  OnThisDayYear: ResolverTypeWrapper<GQOnThisDayYear>;
   PageInfo: ResolverTypeWrapper<GQPageInfo>;
   Query: ResolverTypeWrapper<Record<PropertyKey, never>>;
   RespondToEventInput: GQRespondToEventInput;
@@ -1754,6 +1790,8 @@ export type GQResolversParentTypes = {
   Meal: GQMeal;
   Mutation: Record<PropertyKey, never>;
   NutritionalContents: GQNutritionalContents;
+  OnThisDay: GQOnThisDay;
+  OnThisDayYear: GQOnThisDayYear;
   PageInfo: GQPageInfo;
   Query: Record<PropertyKey, never>;
   RespondToEventInput: GQRespondToEventInput;
@@ -2064,6 +2102,17 @@ export type GQNutritionalContentsResolvers<ContextType = any, ParentType extends
   protein?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
 };
 
+export type GQOnThisDayResolvers<ContextType = any, ParentType extends GQResolversParentTypes['OnThisDay'] = GQResolversParentTypes['OnThisDay']> = {
+  date?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
+  years?: Resolver<Array<GQResolversTypes['OnThisDayYear']>, ParentType, ContextType>;
+};
+
+export type GQOnThisDayYearResolvers<ContextType = any, ParentType extends GQResolversParentTypes['OnThisDayYear'] = GQResolversParentTypes['OnThisDayYear']> = {
+  date?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
+  events?: Resolver<Array<GQResolversTypes['String']>, ParentType, ContextType>;
+  exerciseIds?: Resolver<Array<GQResolversTypes['Int']>, ParentType, ContextType>;
+};
+
 export type GQPageInfoResolvers<ContextType = any, ParentType extends GQResolversParentTypes['PageInfo'] = GQResolversParentTypes['PageInfo']> = {
   endCursor?: Resolver<Maybe<GQResolversTypes['String']>, ParentType, ContextType>;
   hasNextPage?: Resolver<GQResolversTypes['Boolean'], ParentType, ContextType>;
@@ -2223,6 +2272,7 @@ export type GQUserResolvers<ContextType = any, ParentType extends GQResolversPar
   locations?: Resolver<Maybe<Array<GQResolversTypes['Location']>>, ParentType, ContextType>;
   name?: Resolver<GQResolversTypes['String'], ParentType, ContextType>;
   nextSets?: Resolver<Maybe<Array<GQResolversTypes['GoalSet']>>, ParentType, ContextType, Partial<GQUserNextSetsArgs>>;
+  onThisDay?: Resolver<Maybe<GQResolversTypes['OnThisDay']>, ParentType, ContextType, RequireFields<GQUserOnThisDayArgs, 'date'>>;
   pastBusynessFraction?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
   search?: Resolver<Maybe<GQResolversTypes['SearchResults']>, ParentType, ContextType, RequireFields<GQUserSearchArgs, 'text'>>;
   sleepDebt?: Resolver<Maybe<GQResolversTypes['Float']>, ParentType, ContextType>;
@@ -2357,6 +2407,8 @@ export type GQResolvers<ContextType = any> = {
   Meal?: GQMealResolvers<ContextType>;
   Mutation?: GQMutationResolvers<ContextType>;
   NutritionalContents?: GQNutritionalContentsResolvers<ContextType>;
+  OnThisDay?: GQOnThisDayResolvers<ContextType>;
+  OnThisDayYear?: GQOnThisDayYearResolvers<ContextType>;
   PageInfo?: GQPageInfoResolvers<ContextType>;
   Query?: GQQueryResolvers<ContextType>;
   SearchEvent?: GQSearchEventResolvers<ContextType>;

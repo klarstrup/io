@@ -15,6 +15,7 @@ import { DiaryAgendaDayCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayDayAllDayEvents } from "./DiaryAgendaDayDayAllDayEvents";
 import DiaryAgendaDayDayBacklog from "./DiaryAgendaDayDayBacklog";
 import { DiaryAgendaDayDayContents } from "./DiaryAgendaDayDayContents";
+import { DiaryAgendaDayOnThisDay } from "./DiaryAgendaDayOnThisDay";
 import {
   getJournalEntryPrincipalDate,
   isEventEntireDay,
@@ -163,9 +164,10 @@ function DiaryAgendaDayDayImpl({
         className={
           "diary-agenda-day-entry z-4 w-full border-0 " +
           "mx-auto mb-1 flex max-w-lg flex-0! flex-col items-stretch p-0 transition-colors lg:max-h-[calc(80vh-80px)] lg:overflow-x-hidden lg:overflow-y-auto xl:max-w-none " +
-          // Leaves a few lines for the backlog
+          // Leaves a few lines for the backlog. Square where what was on this
+          // day is its foot.
           (isToday
-            ? "lg:max-h-[min(80vh-80px,100dvh-16rem)] lg:shrink-0! "
+            ? "has-[+.on-this-day]:rounded-b-none lg:max-h-[min(80vh-80px,100dvh-16rem)] lg:shrink-0! "
             : "") +
           colorClassName
         }
@@ -195,6 +197,7 @@ function DiaryAgendaDayDayImpl({
           />
         </Suspense>
       </FieldSetX>
+      {isToday ? <DiaryAgendaDayOnThisDay date={date} /> : null}
       {isToday ? <DiaryAgendaDayDayBacklog dayRange={dayRange} /> : null}
     </div>
   );

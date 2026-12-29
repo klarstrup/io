@@ -1,9 +1,11 @@
-import { tz } from "@date-fns/tz";
+import { TZDate, tz } from "@date-fns/tz";
 import { waitUntil } from "@vercel/functions";
 import { Account } from "better-auth/types";
 import {
+  addDays,
   addWeeks,
   addYears,
+  format,
   getDay,
   type Interval,
   isAfter,
@@ -47,6 +49,9 @@ import type { Steam } from "../sources/steam";
 import { DataSource } from "../sources/utils";
 import { WithingsSleepSummarySeries } from "../sources/withings.server";
 import {
+  dateToString,
+  dayStartHour,
+  DEFAULT_TIMEZONE,
   endOfDayButItRespectsDayStartHour,
   mergeGenerators,
   pick,
@@ -54,7 +59,7 @@ import {
   unique,
   uniqueBy,
 } from "../utils";
-import { getEventsByName } from "./event";
+import { getEventDays, getEventsByName } from "./event";
 import { getUserEvent, getUserEventsBetween } from "./event.server";
 import { getUserSleepsBetween, toSleep } from "./goalSleep.server";
 import { proxyCollection } from "../utils.server";
@@ -255,6 +260,85 @@ export const getUserCountdownEvents = async (user: IUser) => {
   return events
     .filter((event) => event.start > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime());
+};
+
+/**
+ * What the user did on a day's date in the years before it: the exercises of
+ * its workouts and the events that don't repeat, for the years with any
+ */
+export const getUserOnThisDay = async (user: IUser, date: string) => {
+  const [year, month, day] = date.split("-").map(Number);
+  const timeZone = user.timeZone || DEFAULT_TIMEZONE;
+  const days = Array.from({ length: 20 }, (_, i) => {
+    const start = new TZDate(
+      year! - 1 - i,
+      month! - 1,
+      day!,
+      dayStartHour,
+      timeZone,
+    );
+    return {
+      date: dateToString(start),
+      key: format(start, "yyyy-MM-dd"),
+      // To the same time the day after where the user is, however long it is
+      interval: { start: new Date(start), end: new Date(addDays(start, 1)) },
+      // All-Day workouts are stored with workedOutAt at UTC 00:00 of the day
+      allDay: new Date(Date.UTC(year! - 1 - i, month! - 1, day)),
+      // A 29th of February isn't in most years
+      isThen: start.getDate() === day,
+    };
+  }).filter(({ isThen }) => isThen);
+
+  const [workouts, ...events] = await Promise.all([
+    MaterializedWorkoutsView.find(
+      {
+        userId: user.id,
+        $or: days.flatMap(({ interval, allDay }) => [
+          { workedOutAt: { $gte: interval.start, $lt: interval.end } },
+          { workedOutAt: allDay },
+        ]),
+        deletedAt: { $exists: false },
+      },
+      { projection: { workedOutAt: 1, exercises: 1 } },
+    ).toArray(),
+    ...days.map(({ interval }) => getUserEventsBetween(user, interval)),
+  ]);
+
+  return {
+    __typename: "OnThisDay" as const,
+    date,
+    years: days
+      .map(({ date, key, interval, allDay }, i) => ({
+        __typename: "OnThisDayYear" as const,
+        date,
+        exerciseIds: unique(
+          workouts
+            .filter(
+              ({ workedOutAt }) =>
+                (workedOutAt >= interval.start && workedOutAt < interval.end) ||
+                workedOutAt.getTime() === allDay.getTime(),
+            )
+            .flatMap(({ exercises }) =>
+              exercises.map(({ exerciseId }) => exerciseId),
+            ),
+        ),
+        // Not what's there every week or every year, what has no name, nor
+        // what's the day before's or after's and only in the day's night. Each
+        // name once, without the spaces some have around them.
+        events: unique(
+          events[i]!.filter((event) => {
+            const { first, last } = getEventDays(event, timeZone);
+            return (
+              !event.seriesId &&
+              event.summary?.trim() &&
+              first <= key &&
+              key <= last
+            );
+          }).map(({ summary }) => summary.trim()),
+        ),
+      }))
+      .filter(({ exerciseIds, events }) => exerciseIds.length || events.length),
+  };
 };
 
 /**
