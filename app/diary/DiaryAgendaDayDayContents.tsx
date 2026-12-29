@@ -758,9 +758,13 @@ export function DiaryAgendaDayDayContents({
 
   return dayJournalItems.length ? (
     dayJournalItems
-  ) : isLoading ? null : (
+  ) : (
     <div className={"pl-10 text-gray-400/50 italic"}>
-      {dayRange.end < now ? "Nothing logged" : "Nothing planned"}
+      {isLoading
+        ? "Loading..."
+        : dayRange.end < now
+          ? "Nothing logged"
+          : "Nothing planned"}
     </div>
   );
 }
