@@ -195,6 +195,7 @@ function EntryPopup({
   timeZone,
   timeNote,
   wrapTime = (time) => time,
+  besideTime,
   children,
   sources,
 }: {
@@ -207,6 +208,8 @@ function EntryPopup({
   timeZone: string;
   timeNote?: React.ReactNode;
   wrapTime?: (time: React.ReactNode) => React.ReactNode;
+  /** What's small enough to share the time's line, at its end */
+  besideTime?: React.ReactNode;
   children?: React.ReactNode;
   sources?: React.ReactNode;
 }) {
@@ -231,27 +234,30 @@ function EntryPopup({
         <FontAwesomeIcon icon={icon} className="text-base" />
         {title}
       </h2>
-      <div className="text-sm text-stone-600 tabular-nums">
-        {wrapTime(
-          <>
-            {isAllDay
-              ? `${isOneDay ? formatDay(start) : `${formatDay(start)} – ${formatDay(roundedEnd)}`} · all day`
-              : !end
-                ? `${formatDay(start)} · ${formatTime(start, timeZone)}`
-                : isOneDay
-                  ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
-                  : [start, roundedEnd].map((date, index) => (
-                      // To break between them, rather than within either
-                      <Fragment key={+date}>
-                        {index ? " – " : null}
-                        <span className="whitespace-nowrap">
-                          {formatDay(date)} {formatTime(date, timeZone)}
-                        </span>
-                      </Fragment>
-                    ))}
-            {timeNote}
-          </>,
-        )}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-600 tabular-nums">
+        <div className="min-w-0 flex-auto">
+          {wrapTime(
+            <>
+              {isAllDay
+                ? `${isOneDay ? formatDay(start) : `${formatDay(start)} – ${formatDay(roundedEnd)}`} · all day`
+                : !end
+                  ? `${formatDay(start)} · ${formatTime(start, timeZone)}`
+                  : isOneDay
+                    ? `${formatDay(start)} · ${formatTime(start, timeZone)}–${formatTime(roundedEnd, timeZone)} · ${formatShortDuration(intervalToDuration({ start, end: roundedEnd }))}`
+                    : [start, roundedEnd].map((date, index) => (
+                        // To break between them, rather than within either
+                        <Fragment key={+date}>
+                          {index ? " – " : null}
+                          <span className="whitespace-nowrap">
+                            {formatDay(date)} {formatTime(date, timeZone)}
+                          </span>
+                        </Fragment>
+                      ))}
+              {timeNote}
+            </>,
+          )}
+        </div>
+        {besideTime}
       </div>
       {children}
       {sources ? (
@@ -364,107 +370,105 @@ function EventCountdown({
     SetEventCountdownDocument,
   );
   const { clearError, showError, errorElement } = useEventError();
-  // What's been typed for its chip to show, until it's saved
-  const [savingEmoji, setSavingEmoji] = useState<string | null>();
+  // What's been typed for its chip to show, until it's saved: a moment later
+  // when it's counted down to, or else with the press that switches that on
+  const [typedEmoji, setTypedEmoji] = useState<string | null>();
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const countdown = data?.user?.countdownEvents?.find(
     (event) => event.id === id,
   );
   const emoji =
-    savingEmoji !== undefined
-      ? savingEmoji
-      : (countdown?.countdownEmoji ?? null);
-
-  // What its chip shows unless another is typed
-  const predicted = getEventEmoji(summary) ?? "⏳";
+    typedEmoji !== undefined ? typedEmoji : (countdown?.countdownEmoji ?? null);
 
   return (
     <div className="flex flex-col items-start gap-1 text-sm">
-      {/* The switch, with what the chip shows in it, to type another over
-          once it's on */}
-      <div
-        // As tall off as with the field in it
-        className={`flex min-h-6 items-center rounded-xl font-semibold has-[button:disabled]:opacity-50 ${
+      <button
+        type="button"
+        // Until it's known whether it's on
+        disabled={!data}
+        aria-pressed={Boolean(countdown)}
+        onClick={() => {
+          // Not while it's being switched, nor off just before what's been
+          // typed is saved, which would switch it on
+          if (loading || (countdown && typedEmoji !== undefined)) return;
+
+          clearError();
+          setEventCountdown({
+            variables: {
+              input: countdown
+                ? { id, isCountedDown: false }
+                : { id, isCountedDown: true, emoji: typedEmoji },
+            },
+          })
+            .catch(showError)
+            .finally(() => setTypedEmoji(undefined));
+        }}
+        className={`flex cursor-pointer items-center gap-1.5 rounded-xl py-0.5 pr-0.5 pl-2 font-semibold text-black disabled:cursor-not-allowed disabled:opacity-50 ${
           countdown ? "bg-[#ff0]" : "bg-stone-100 hover:bg-stone-200"
         }`}
       >
-        {countdown ? (
-          <input
-            value={emoji ?? ""}
-            placeholder={predicted}
-            title="An emoji or up to four letters"
-            aria-label="Shown as"
-            autoCapitalize="characters"
-            autoCorrect="off"
-            spellCheck={false}
-            // For the next one to take its place
-            onFocus={(e) => e.target.select()}
-            onKeyDown={(e) => {
-              // Which would save the event
-              if (e.key === "Enter") e.preventDefault();
-            }}
-            onChange={(e) => {
-              const typed = Array.from(
-                new Intl.Segmenter().segment(e.target.value),
-                ({ segment }) => segment,
-              ).filter((one) => one.trim());
-              const emojis = typed.filter((one) =>
-                /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(one),
-              );
-              const letters = typed.filter((one) => !emojis.includes(one));
-              // One emoji, the new one of them if it's typed next to what's
-              // there. Or else the letters, which take the place of an emoji.
-              const next =
-                emojis.findLast((one) => one !== emoji) ??
-                (letters.slice(0, 4).join("") || emojis.at(-1)) ??
-                null;
-              if (next === emoji) return;
-
-              clearError();
-              setSavingEmoji(next);
-              // Once, for letters typed one after the other
-              clearTimeout(saveTimeoutRef.current);
-              saveTimeoutRef.current = setTimeout(
-                () =>
-                  setEventCountdown({
-                    variables: {
-                      input: { id, isCountedDown: true, emoji: next },
-                    },
-                  })
-                    .catch(showError)
-                    // Unless more was typed meanwhile
-                    .finally(() =>
-                      setSavingEmoji((saving) =>
-                        saving === next ? undefined : saving,
-                      ),
-                    ),
-                500,
-              );
-            }}
-            // A field set into the switch, as round as it is
-            className="my-0.5 ml-0.5 w-10 rounded-[10px] bg-white text-center"
-          />
-        ) : null}
-        <button
-          type="button"
-          // Also until it's known whether it's on, and not to be switched off
-          // just before what's been typed is saved, which would switch it on
-          disabled={loading || !data || savingEmoji !== undefined}
-          aria-pressed={Boolean(countdown)}
-          onClick={() => {
-            clearError();
-            setEventCountdown({
-              variables: { input: { id, isCountedDown: !countdown } },
-            }).catch(showError);
+        Count down
+        {/* What its chip shows, in the button like the choices of Snooze and
+            Do now are in theirs */}
+        <input
+          value={emoji ?? ""}
+          // Unless another is typed
+          placeholder={getEventEmoji(summary) ?? "⏳"}
+          title="An emoji or up to four letters"
+          aria-label="Shown as"
+          autoCapitalize="characters"
+          autoCorrect="off"
+          spellCheck={false}
+          onClick={(e) => e.stopPropagation()}
+          // For the next one to take its place
+          onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => {
+            // Which would save the event, and a space press the button
+            if (e.key === "Enter" || e.key === " ") e.preventDefault();
           }}
-          className={
-            "cursor-pointer self-stretch pr-2 leading-none disabled:cursor-not-allowed " +
-            (countdown ? "pl-1" : "pl-2")
-          }
-        >
-          {countdown ? null : `${predicted} `}Count down
-        </button>
-      </div>
+          onChange={(e) => {
+            const typed = Array.from(
+              new Intl.Segmenter().segment(e.target.value),
+              ({ segment }) => segment,
+            ).filter((one) => one.trim());
+            const emojis = typed.filter((one) =>
+              /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(one),
+            );
+            const letters = typed.filter((one) => !emojis.includes(one));
+            // One emoji, the new one of them if it's typed next to what's
+            // there. Or else the letters, which take the place of an emoji.
+            const next =
+              emojis.findLast((one) => one !== emoji) ??
+              (letters.slice(0, 4).join("") || emojis.at(-1)) ??
+              null;
+            if (next === emoji) return;
+
+            clearError();
+            setTypedEmoji(next);
+            if (!countdown) return;
+
+            // Once, for letters typed one after the other
+            clearTimeout(saveTimeoutRef.current);
+            saveTimeoutRef.current = setTimeout(
+              () =>
+                setEventCountdown({
+                  variables: {
+                    input: { id, isCountedDown: true, emoji: next },
+                  },
+                })
+                  .catch(showError)
+                  // Unless more was typed meanwhile
+                  .finally(() =>
+                    setTypedEmoji((typed) =>
+                      typed === next ? undefined : typed,
+                    ),
+                  ),
+              500,
+            );
+          }}
+          className="w-10 rounded-md border border-black/5 bg-white px-1 text-center text-sm text-black"
+        />
+      </button>
       {errorElement}
     </div>
   );
@@ -525,6 +529,11 @@ function EventPopup({
               ) : null
             }
             wrapTime={(time) => renderPart("times", time)}
+            besideTime={
+              event.id && event.start > now ? (
+                <EventCountdown id={event.id} summary={event.summary} />
+              ) : null
+            }
             sources={
               event.id ? (
                 <SourceWidget
@@ -537,9 +546,6 @@ function EventPopup({
           >
             {event.response && canEditCalendars ? (
               <EventResponse event={event as PopupEvent} onDeclined={close} />
-            ) : null}
-            {event.id && event.start > now ? (
-              <EventCountdown id={event.id} summary={event.summary} />
             ) : null}
             {renderPart(
               "location",
