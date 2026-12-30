@@ -4,7 +4,13 @@ import { useDraggable } from "@dnd-kit/core";
 import { useMutation, useReactiveVar } from "@apollo/client/react";
 import { faCircleCheck } from "@fortawesome/free-solid-svg-icons";
 import { TZDate } from "@date-fns/tz";
-import { differenceInCalendarDays, format, max, subSeconds } from "date-fns";
+import {
+  differenceInCalendarDays,
+  format,
+  formatDistanceStrict,
+  max,
+  subSeconds,
+} from "date-fns";
 import gql from "graphql-tag";
 import { useCallback, useRef, useState } from "react";
 import { showCouldntSave } from "../../components/CouldntSave";
@@ -412,6 +418,12 @@ export const DiaryAgendaDayTodo = function DiaryAgendaDayTodo({
           timeZone={timeZone}
           isDone={Boolean(todo.completed)}
         />
+      ) : null}
+      {backlog && todo.created ? (
+        // How long it's been waiting
+        <span className="shrink-0 text-[0.666rem] whitespace-nowrap opacity-75">
+          {formatDistanceStrict(todo.created, now)}
+        </span>
       ) : null}
       {showLocation && todo.locationId ? (
         <TodoLocationName locationId={todo.locationId} />

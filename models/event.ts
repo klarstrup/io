@@ -101,3 +101,49 @@ export function getEventsByName(events: CalendarEvent[], now: Date) {
           (isToCome(a.event) ? 1 : -1),
     );
 }
+
+// Soonest what an event is, then where or how it's held
+const eventEmojis: [emoji: string, words: string][] = [
+  ["🎂", "fødselsdag\\p{L}*|birthday|bday"],
+  ["💍", "bryllup\\p{L}*|wedding"],
+  ["🎆", "nytår\\p{L}*|new year\\p{L}*"],
+  ["🎄", "jul|jule\\p{L}+|christmas|xmas"],
+  ["🐣", "påske\\p{L}*|easter"],
+  ["🥋", "karate\\p{L}*|kyokushin|shinkyokushin|dojo|kumite|kata|judo|bjj"],
+  ["🧗", "klatr\\p{L}+|climbing|boulder\\p{L}*"],
+  [
+    "🏆",
+    "cup|\\p{L}*mesterskab\\p{L}*|championships?|turnering|tournament|stævne|konkurrence|competition|dm|em|vm",
+  ],
+  ["🏃", "\\p{L}*løb|\\p{L}*marathon|race"],
+  ["🎪", "\\p{L}*festival\\p{L}*|copenhell"],
+  ["🎸", "\\p{L}*koncert\\p{L}*|concert|gig|releasefest|tour"],
+  ["🎭", "teater|theatre|theater|opera|ballet|musical"],
+  ["🎬", "film|movie|biograf\\p{L}*|bio|cinema|premiere"],
+  ["✈️", "fly|flight|flyve\\p{L}*|rejse\\p{L}*|ferie|vacation|holiday|trip"],
+  ["🚆", "tog|train"],
+  ["🦷", "tandlæge\\p{L}*|dentist"],
+  ["🏥", "læge\\p{L}*|doctor|hospital\\p{L}*|operation"],
+  ["💇", "frisør|haircut"],
+  ["🎓", "eksamen\\p{L}*|exam|dimission|graduation"],
+  ["🏠", "flytning|flytte\\p{L}*|moving"],
+  ["🏕️", "camping|\\p{L}*lejr|camp"],
+  ["🎿", "ski|skiferie"],
+  ["🍽️", "middag|dinner|frokost|lunch|brunch"],
+  ["🍻", "fest|party|fredagsbar|bar|drinks"],
+  ["💼", "møde|meeting|interview|samtale|konference|conference"],
+];
+const eventEmojiPatterns = eventEmojis.map(
+  ([emoji, words]) =>
+    // Whole words, of a language with letters that \b doesn't know
+    [emoji, new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, "iu")] as const,
+);
+
+/** The emoji an event goes by where there's no room for its name, if its name says what kind it is */
+export function getEventEmoji(summary: string | null | undefined) {
+  if (!summary) return null;
+
+  return (
+    eventEmojiPatterns.find(([, pattern]) => pattern.test(summary))?.[0] ?? null
+  );
+}

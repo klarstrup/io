@@ -16,6 +16,7 @@ import { useNow } from "../../hooks";
 import { useIsSSR } from "../../hooks/useIsSSR";
 import { useUserPosition } from "../../hooks/useUserPosition";
 import useTrendingNumber from "../../hooks/useTrendingNumber";
+import { getEventEmoji } from "../../models/event";
 import { useSession } from "../../lib/auth-client";
 import {
   decodeGeohash,
@@ -426,7 +427,8 @@ export default function DashBar() {
         const days = differenceInCalendarDays(event.start, now, {
           in: tz(timeZone),
         });
-        const icon = event.countdownEmoji || "⏳";
+        const icon =
+          event.countdownEmoji || getEventEmoji(event.summary) || "⏳";
         return (
           <Link
             key={event.id}
