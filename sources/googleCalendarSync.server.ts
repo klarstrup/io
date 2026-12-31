@@ -43,6 +43,7 @@ export function syncGoogleCalendars(
         { key: { _io_userId: 1, _io_end: 1 } },
         { key: { _io_userId: 1, recurrence: 1 } },
         { key: { _io_userId: 1, recurringEventId: 1 } },
+        { key: { _io_userId: 1, _io_originalStart: 1 } },
         { key: { _io_userId: 1, id: 1 } },
       ]);
 

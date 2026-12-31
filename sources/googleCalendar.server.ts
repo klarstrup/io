@@ -526,11 +526,11 @@ export async function* getUserGoogleCalendarEventsBetween(
           {
             _io_userId: user.id,
             recurringEventId: { $type: "string" },
-            $nor: [
+            _io_originalStart: {
               // Their events are far shorter, so they'd be over by the interval
-              { _io_originalStart: { $lt: subDays(interval.start, 31) } },
-              { _io_originalStart: { $gt: interval.end } },
-            ],
+              $gte: subDays(interval.start, 31),
+              $lte: interval.end,
+            },
           },
           {
             projection: {
