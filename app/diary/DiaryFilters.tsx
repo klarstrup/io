@@ -93,10 +93,16 @@ export function DiaryFilters({
     isOpen && shownOnly === undefined,
   );
 
-  // All their days once they're in view, so a pick has nothing to wait for
+  // All their days once they're in view, or the diary's been open a moment,
+  // so a pick has nothing to wait for
   useEffect(() => {
-    if (isOpen)
-      for (const { types } of diaryFilters) void loadDays(client, types);
+    const timeout = setTimeout(
+      () => {
+        for (const { types } of diaryFilters) void loadDays(client, types);
+      },
+      isOpen ? 0 : 3000,
+    );
+    return () => clearTimeout(timeout);
   }, [isOpen, client]);
 
   const pick = (filter?: (typeof diaryFilters)[number]) => {
@@ -162,7 +168,7 @@ export function DiaryFilters({
           <FontAwesomeIcon icon={faFilter} />
         </span>
       </button>
-      {diaryFilters.map((filter) => {
+      {diaryFilters.map((filter, index) => {
         const { name, icon } = filter;
         const kind = name.toLowerCase();
         const isOn = kind === shownOnly;
@@ -178,7 +184,8 @@ export function DiaryFilters({
               e.preventDefault();
               pick(isOn ? undefined : filter);
             }}
-            title={name}
+            // With the key it has, see KeyboardShortcuts
+            title={`${name} (${index + 1})`}
             aria-current={isOn ? "page" : undefined}
             className="pointer-coarse:flex-1"
           >
