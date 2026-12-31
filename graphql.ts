@@ -356,19 +356,17 @@ export const resolvers: GQResolvers<
         );
       }
 
-      const type = args.type;
-      if (typeof type === "string" && !isValidJournalEntryType(type)) {
-        throw new Error(`Invalid journal entry type: ${type}`);
+      const types = args.types ?? (args.type == null ? null : [args.type]);
+      if (types && !types.every(isValidJournalEntryType)) {
+        throw new Error(`Invalid journal entry type: ${types.join(", ")}`);
       }
 
       const { entries, hasNextPage, hasPreviousPage } = getUserJournalEntries(
         user,
         after,
         before,
-        type,
-        {
-          includeSpanning: args.includeSpanning ?? true,
-        },
+        types,
+        { includeSpanning: args.includeSpanning ?? true },
       );
 
       return {
@@ -2369,6 +2367,8 @@ export const typeDefs = gql`
       before: String
       on: String
       type: String
+      "Only entries of these types"
+      types: [String!]
       """
       Include entries spanning the whole range (ongoing events, overdue open todos).
       Set to false when paginating into a range adjacent to an already fetched one.

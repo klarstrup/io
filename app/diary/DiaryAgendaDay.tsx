@@ -76,30 +76,25 @@ import {
   isSeparatedEnd,
   type TripPlaces,
   isVisuallyIdenticalEvent,
+  FILTERED_DAYS,
+  getDaysAroundToday,
+  INITIAL_DAYS_AFTER,
+  INITIAL_DAYS_BEFORE,
   LocationChange,
   REFRESH_DIARY_EVENT,
   type JournalEntry,
+  type JournalEntryType,
   type WithSeparatedEnd,
 } from "./diaryUtils";
 
-// Days around today to show on open. More load as soon as the user scrolls, and
-// rendering fewer days at first gets the diary on screen sooner on slow phones.
-const INITIAL_DAYS_BEFORE = 1;
-const INITIAL_DAYS_AFTER = 2;
 // Days before the shown ones that are placed and located too, without being
 // shown, from what an earlier visit left of them in the cache and what goes on
 // from them into the shown days. The first shown day then begins where they
 // end, as it does once they've loaded, instead of naming the place it begins
 // at and dropping it when they do.
 const DAYS_PLACED_BEFORE = 14;
-
-/** The days the diary opens with */
-const getDaysAroundToday = (now: Date) => ({
-  after: dateToString(startOfDay(subDays(now, INITIAL_DAYS_BEFORE))),
-  before: dateToString(
-    endOfDayButItRespectsDayStartHour(addDays(now, INITIAL_DAYS_AFTER)),
-  ),
-});
+// The most days asked for at a time while they keep having nothing
+const LAST_FILTERED_DAYS = FILTERED_DAYS * 32;
 
 /**
  * An error in one field of one entry, such as a date stored wrong, otherwise
@@ -161,6 +156,7 @@ export const UserJournalEntriesDocument = graphql(`
     $before: String
     $on: String
     $type: String
+    $types: [String!]
     $includeSpanning: Boolean
   ) {
     user {
@@ -170,6 +166,7 @@ export const UserJournalEntriesDocument = graphql(`
         before: $before
         on: $on
         type: $type
+        types: $types
         includeSpanning: $includeSpanning
       ) {
         __typename
@@ -428,12 +425,16 @@ const sortDayJournalEntries = (
   entries: readonly JournalEntry[],
   now: Date,
   dayRange: DayRange,
+  isFiltered: boolean,
 ) =>
   entries
     // A meal that's served somewhere is only for when something's on there. It's
-    // left out here, for nothing after this to have to know about it.
+    // left out here, for nothing after this to have to know about it. Not among
+    // meals alone, which nothing is on with.
     .filter((entry) => {
-      if (entry.__typename !== "Meal" || !entry.location) return true;
+      if (entry.__typename !== "Meal" || !entry.location || isFiltered) {
+        return true;
+      }
 
       const during = entries.filter(
         (other) =>
@@ -953,8 +954,14 @@ type LocatedDay = {
 
 export function DiaryAgendaDay({
   selectedDayStart,
+  onlyTypes,
 }: {
   selectedDayStart?: Date;
+  /**
+   * The types of entry to show nothing else than, on the days that have any.
+   * A diary of other types is another one: this stays the same.
+   */
+  onlyTypes?: JournalEntryType[];
 }) {
   const pollInterval = useVisibilityAwarePollInterval(300000);
 
@@ -970,17 +977,20 @@ export function DiaryAgendaDay({
   const timeZone = sessionData?.user?.timeZone || DEFAULT_TIMEZONE;
   const now = useNow(60 * 1000, timeZone);
 
-  const { after, before } = getDaysAroundToday(now);
+  const { after, before } = getDaysAroundToday(now, Boolean(onlyTypes));
   // These stay the days the page was opened with. Changing them while the query
   // is being refetched, as it is when the page becomes visible, makes Apollo
   // ignore the response, and drop cache updates until then.
   const variables = useMemo(
-    (): { on?: string; after?: string; before?: string } =>
+    (): { on?: string; after?: string; before?: string; types?: string[] } =>
       selectedDayStart
         ? { on: dateToString(startOfDay(selectedDayStart)) }
-        : getDaysAroundToday(now),
+        : {
+            ...getDaysAroundToday(now, Boolean(onlyTypes)),
+            ...(onlyTypes && { types: onlyTypes }),
+          },
     // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- see above
-    [selectedDayStart],
+    [selectedDayStart, onlyTypes],
   );
 
   const { data: userLocationsData } = useQuery(UserLocationsDocument);
@@ -993,7 +1003,9 @@ export function DiaryAgendaDay({
     refetch,
   } = useQuery(UserJournalEntriesDocument, {
     variables,
-    fetchPolicy: selectedDayStart ? "cache-and-network" : "cache-first",
+    // What's saved of some types alone is from whenever they were last shown
+    fetchPolicy:
+      selectedDayStart || onlyTypes ? "cache-and-network" : "cache-first",
     errorPolicy: journalEntriesErrorPolicy,
   });
   // With this error policy, a refetch that fails altogether leaves the query
@@ -1032,6 +1044,7 @@ export function DiaryAgendaDay({
       router.prefetch("/calendar");
       router.prefetch("/lists");
       router.prefetch("/diary/2026-01-01");
+      router.prefetch("/diary/only/any");
       router.prefetch("/diary/locations/any");
       router.prefetch("/diary/exercises/1");
       router.prefetch("/diary/2026-01-01/workout/any");
@@ -1124,10 +1137,10 @@ export function DiaryAgendaDay({
       }
     }
     Promise.all(
-      ranges.map((variables) =>
+      ranges.map((range) =>
         client.query({
           query: UserJournalEntriesDocument,
-          variables,
+          variables: { ...range, ...(onlyTypes && { types: onlyTypes }) },
           fetchPolicy: "network-only",
           errorPolicy: journalEntriesErrorPolicy,
         }),
@@ -1223,7 +1236,18 @@ export function DiaryAgendaDay({
   );
 
   const userLocations = userLocationsData?.user?.locations || emptyArray;
-  const userJournalEntries = data?.user?.journalEntries.nodes || emptyArray;
+  const journalEntryNodes = data?.user?.journalEntries.nodes;
+  // An entry that's made is added to every range of entries there is, also to
+  // those of other types than its own
+  const userJournalEntries = useMemo(
+    () =>
+      (onlyTypes
+        ? journalEntryNodes?.filter((entry) =>
+            onlyTypes.includes(entry.__typename),
+          )
+        : journalEntryNodes) || emptyArray,
+    [journalEntryNodes, onlyTypes],
+  );
 
   const nowDivider = useMemo(
     () =>
@@ -1338,11 +1362,11 @@ export function DiaryAgendaDay({
         const sorted =
           previous && previous.now === now && isSameList(previous.input, input)
             ? previous.sorted
-            : sortDayJournalEntries(input, now, dayRange);
+            : sortDayJournalEntries(input, now, dayRange, Boolean(onlyTypes));
         return { dayRange, now, input, sorted };
       });
     },
-    [dayRanges, journalEntriesByDate2, now],
+    [dayRanges, journalEntriesByDate2, now, onlyTypes],
   );
 
   const locatedDays = useMemoWithPrevious(
@@ -1389,8 +1413,10 @@ export function DiaryAgendaDay({
     () =>
       locatedDays
         .slice(daysPlacedBefore)
+        // Of some types alone, only the days that have any, and today
+        .filter((day) => !onlyTypes || day.located.entries.length)
         .map((day) => [day.dayRange, day.located.entries] as const),
-    [locatedDays, daysPlacedBefore],
+    [locatedDays, daysPlacedBefore, onlyTypes],
   );
 
   const lastInteractedWithPageRef = useRef<Date | null>(null);
@@ -1427,9 +1453,28 @@ export function DiaryAgendaDay({
 
   const isSSR = useIsSSR();
   const isIdle = useIdle();
+  const openedAtRef = useRef<[number, number]>(null);
   useEffect(() => {
-    if (!isSSR) scrollToNow();
+    if (isSSR) return;
+    scrollToNow();
+    openedAtRef.current = [window.scrollX, window.scrollY];
   }, [isSSR, scrollToNow]);
+  // Of some types alone, the days it opens with are the ones saved from when
+  // they were last shown, if any, and those that then come go in front of
+  // today. Only those: the days are asked for anew whenever anything changes.
+  // And only if it's still where it opened, not scrolled away from already.
+  const hasOpenedRef = useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    if (!onlyTypes || loading || hasOpenedRef.current) return;
+    hasOpenedRef.current = true;
+    const openedAt = openedAtRef.current;
+    if (
+      !openedAt ||
+      (window.scrollX === openedAt[0] && window.scrollY === openedAt[1])
+    ) {
+      scrollToNow();
+    }
+  }, [onlyTypes, loading, scrollToNow]);
 
   useInterval(() => {
     // Not from under a popup that's being read
@@ -1486,15 +1531,19 @@ export function DiaryAgendaDay({
   const firstDate = daysJournalEntriesIncludingLocationChanges2[0]
     ? dateToString(daysJournalEntriesIncludingLocationChanges2[0][0].start)
     : undefined;
+  // Also when the days it was for have come without any that's shown, as of
+  // some types alone, or it would be put back there whenever the first day
+  // next changes
   useIsomorphicLayoutEffect(() => {
     scrollToAnchor(scrollAnchorRef.current);
     scrollAnchorRef.current = null;
-  }, [firstDate]);
+  }, [firstDate, startCursor]);
 
   // Closing an entry opened on top goes back, where the browser scrolls to the
   // offset it was opened at, which is other days once earlier ones were added
   const keepDayInView = useEffectEvent(() => {
-    if (window.location.pathname !== "/diary") return;
+    const { pathname } = window.location;
+    if (pathname !== "/diary" && !pathname.startsWith("/diary/only/")) return;
     const anchor = getScrollAnchor();
     requestAnimationFrame(() => scrollToAnchor(anchor));
   });
@@ -1597,6 +1646,7 @@ export function DiaryAgendaDay({
    * loading at once new days often weren't delivered until loading stopped.
    */
   const loadDays = async (
+    end: "earlier" | "later",
     range: { after: string; before: string },
     signal: AbortSignal,
     beforeAdding?: () => Promise<void>,
@@ -1605,6 +1655,7 @@ export function DiaryAgendaDay({
       query: UserJournalEntriesDocument,
       variables: {
         ...range,
+        ...(onlyTypes && { types: onlyTypes }),
         // The already-loaded range covers anything spanning this one
         includeSpanning: false,
       },
@@ -1626,7 +1677,34 @@ export function DiaryAgendaDay({
     }));
     // Written as the days it's of, so entries that are gone from them are dropped
     client.cache.writeQuery({ ...pageQuery, data: page });
+
+    if (!onlyTypes) return;
+    const { nodes, pageInfo } = page.user.journalEntries;
+    const days = pageDaysRef.current[end];
+    if (
+      !(end === "earlier" ? pageInfo.hasPreviousPage : pageInfo.hasNextPage) ||
+      (!nodes.length && days >= LAST_FILTERED_DAYS)
+    ) {
+      setEndsReached((endsReached) => ({ ...endsReached, [end]: true }));
+    }
+    pageDaysRef.current[end] = nodes.length
+      ? FILTERED_DAYS
+      : end === "later"
+        ? LAST_FILTERED_DAYS
+        : days * 2;
   };
+
+  // Of some types alone, a page that has nothing adds no day, so its end stays
+  // near, and the next is asked for at once. Going back, each is then of twice
+  // as many days, to get past a year without any in a few, until five years
+  // have had nothing. What's to come is little once a month has nothing, so the
+  // next is of all the days that are asked about, and the last if it has
+  // nothing either. Both end where the server knows of nothing further.
+  const pageDaysRef = useRef({ earlier: FILTERED_DAYS, later: FILTERED_DAYS });
+  const [endsReached, setEndsReached] = useState({
+    earlier: false,
+    later: false,
+  });
 
   // Pages continue from the range already asked for, once the data covers it. It
   // doesn't while a mutation's optimistic response has the entries from before,
@@ -1637,8 +1715,16 @@ export function DiaryAgendaDay({
 
     const before = loadedRange.after || dateToString(new Date());
     return loadDays(
+      "earlier",
       {
-        after: dateToString(startOfDay(subDays(stringToDate(before), 4))),
+        after: dateToString(
+          startOfDay(
+            subDays(
+              stringToDate(before),
+              onlyTypes ? pageDaysRef.current.earlier : 4,
+            ),
+          ),
+        ),
         before,
       },
       signal,
@@ -1662,10 +1748,16 @@ export function DiaryAgendaDay({
 
     const after = loadedRange.before || dateToString(new Date());
     return loadDays(
+      "later",
       {
         after,
         before: dateToString(
-          endOfDayButItRespectsDayStartHour(addDays(stringToDate(after), 4)),
+          endOfDayButItRespectsDayStartHour(
+            addDays(
+              stringToDate(after),
+              onlyTypes ? pageDaysRef.current.later : 4,
+            ),
+          ),
         ),
       },
       signal,
@@ -1673,11 +1765,15 @@ export function DiaryAgendaDay({
   };
   // Only on the current day view, not when looking at a specific day
   const isLoadingMoreEnabled = !selectedDayStart && !isSSR;
+  // Of some types alone, the days it opens with can be few, or none but today,
+  // with nothing to scroll to: the rest are loaded until the screen is full
   const earlierDaysEdgeRef = useEdgeLoader(loadEarlierDays, {
-    enabled: isLoadingMoreEnabled,
+    enabled: isLoadingMoreEnabled && !endsReached.earlier,
+    waitsForInput: !onlyTypes,
   });
   const laterDaysEdgeRef = useEdgeLoader(loadLaterDays, {
-    enabled: isLoadingMoreEnabled,
+    enabled: isLoadingMoreEnabled && !endsReached.later,
+    waitsForInput: !onlyTypes,
   });
 
   const isPointerFine = useMediaQuery("(pointer: fine)");
@@ -1820,8 +1916,7 @@ export function DiaryAgendaDay({
               (journalEntry) =>
                 (isSeparatedEnd(journalEntry) ? "end-of-" : "") +
                 (journalEntry.__typename !== "LocationChange" &&
-                journalEntry.__typename !== "NowDivider" &&
-                journalEntry.__typename !== "DateChange"
+                journalEntry.__typename !== "NowDivider"
                   ? client.cache.identify(journalEntry)!
                   : journalEntry.id),
             )
@@ -1840,6 +1935,7 @@ export function DiaryAgendaDay({
                 dayJournalEntries={dayJournalEntries}
                 isSelectedDay={Boolean(selectedDayStart)}
                 isLoading={!data}
+                onlyTypes={onlyTypes}
               />
             ),
           )}

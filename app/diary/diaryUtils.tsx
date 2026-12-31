@@ -1,10 +1,13 @@
 import {
+  addDays,
   addMinutes,
   type Interval,
   isEqual,
   isWithinInterval,
   max,
   min,
+  startOfDay,
+  subDays,
   subMilliseconds,
 } from "date-fns";
 import { isGoalSleep } from "../../models/goalSleep";
@@ -36,6 +39,7 @@ import {
   type WorkoutExerciseSet,
 } from "../../models/workout";
 import {
+  dateToString,
   endOfDayButItRespectsDayStartHour,
   isUTCMidnight,
   omitUndefined,
@@ -66,8 +70,7 @@ export type JournalEntry =
   | GQDelivery
   // These are synthetic entries that don't correspond to models but are used for rendering purposes
   | LocationChange
-  | NowDividerEntry
-  | DateChange;
+  | NowDividerEntry;
 
 /**
  * Dispatched on window when the user asks for the diary to be refreshed, for
@@ -77,9 +80,29 @@ export type JournalEntry =
  */
 export const REFRESH_DIARY_EVENT = "io:refresh-diary";
 
+// Days around today to show on open. More load as soon as the user scrolls, and
+// rendering fewer days at first gets the diary on screen sooner on slow phones.
+export const INITIAL_DAYS_BEFORE = 1;
+export const INITIAL_DAYS_AFTER = 2;
+// Days on each side of today when only some types of entry are shown, and more
+// at a time from there, as most days then have nothing and are left out
+export const FILTERED_DAYS = 30;
+
+/** The days the diary opens with */
+export const getDaysAroundToday = (now: Date, isFiltered: boolean) => ({
+  after: dateToString(
+    startOfDay(subDays(now, isFiltered ? FILTERED_DAYS : INITIAL_DAYS_BEFORE)),
+  ),
+  before: dateToString(
+    endOfDayButItRespectsDayStartHour(
+      addDays(now, isFiltered ? FILTERED_DAYS : INITIAL_DAYS_AFTER),
+    ),
+  ),
+});
+
 export type JournalEntryType = Exclude<
   JournalEntry["__typename"],
-  "NowDivider" | "LocationChange" | "DateChange"
+  "NowDivider" | "LocationChange"
 >;
 
 export const journalEntryTypes = [
@@ -178,15 +201,6 @@ export interface LocationChange {
   /** Represents halfway between the precending and following entries */
   start: Date;
   /** Represents immediately before the entry this is location change for */
-  end: Date;
-}
-
-// Fake client-only type for date changes, which are not stored in the database but are generated on the fly when rendering the diary agenda
-export interface DateChange {
-  __typename: "DateChange";
-  id: string;
-  date: Date;
-  start: Date;
   end: Date;
 }
 

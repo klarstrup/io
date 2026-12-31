@@ -170,7 +170,7 @@ export const typePolicies: TypePolicies = {
       onThisDay: latestOnly("date"),
       search: latestOnly("text"),
       journalEntries: {
-        keyArgs: ["on", "type"],
+        keyArgs: ["on", "type", "types"],
         merge(
           existing: GQJournalEntriesConnection | undefined,
           incoming: GQJournalEntriesConnection | undefined,

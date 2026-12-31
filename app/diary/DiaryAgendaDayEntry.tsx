@@ -61,8 +61,7 @@ export function DiaryAgendaDayEntry({
     () =>
       (isSeparatedEnd(entry) ? "end-of-" : "") +
       (entry.__typename !== "LocationChange" &&
-      entry.__typename !== "NowDivider" &&
-      entry.__typename !== "DateChange"
+      entry.__typename !== "NowDivider"
         ? client.cache.identify(entry)!
         : entry.id),
     [client.cache, entry],

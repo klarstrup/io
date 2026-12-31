@@ -35,7 +35,10 @@ export function useEdgeLoader(
     enabled?: boolean;
     /** IntersectionObserver rootMargin: how far from the viewport to start loading */
     margin?: string;
-    /** False where the end says that it's loading, which it then is from the start */
+    /**
+     * False where the end says that it's loading, which it then is from the
+     * start, and where what's there to begin with can be too little to scroll
+     */
     waitsForInput?: boolean;
   } = {},
 ) {
@@ -52,15 +55,16 @@ export function useEdgeLoader(
     let retryTimeout: ReturnType<typeof setTimeout> | undefined;
     const abortController = new AbortController();
 
-    const retryIn = (ms: number) => {
-      clearTimeout(retryTimeout);
-      retryTimeout = setTimeout(maybeLoad, ms);
-    };
     // Observing again gets a fresh report of where the end is, once the
     // loaded content has been laid out
     const checkAgain = () => {
       observer.unobserve(element);
       observer.observe(element);
+    };
+    // From where the end is by then: what it waited for can have moved it away
+    const retryIn = (ms: number) => {
+      clearTimeout(retryTimeout);
+      retryTimeout = setTimeout(checkAgain, ms);
     };
     function maybeLoad() {
       if (

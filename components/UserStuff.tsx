@@ -1,8 +1,9 @@
 "use client";
 import { useApolloClient } from "@apollo/client/react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import DashBar from "../app/diary/DashBar";
+import { DiaryFilters } from "../app/diary/DiaryFilters";
 import { REFRESH_DIARY_EVENT } from "../app/diary/diaryUtils";
 import { UserLayoutLinks } from "../app/user/UserLayoutLinks";
 import { useClickOutside } from "../hooks";
@@ -34,6 +35,48 @@ export default function UserStuff() {
 
   const client = useApolloClient();
 
+  // The diary that's open, also under a popup, which has an address of its own
+  const segments = useSelectedLayoutSegments();
+  const isDiaryOfEverything = segments.length === 1 && segments[0] === "diary";
+  const only =
+    segments[0] === "diary" && segments[1] === "only" ? segments[2] : undefined;
+  // Its filters get out of the way once it's scrolled a bit, not at a brush of
+  // the trackpad, unless one is on, until they're asked for with its button
+  const [areFiltersShown, setAreFiltersShown] = useState(true);
+  useEffect(() => {
+    if (!isDiaryOfEverything || !areFiltersShown) return;
+
+    let scrolled = 0;
+    let lastTouch: Touch | undefined;
+    const hide = (e: WheelEvent | TouchEvent) => {
+      // Not by what's scrolled in the bar itself, or in a popup over the diary
+      if (
+        e.target instanceof Element &&
+        (ref.current?.contains(e.target) || e.target.closest("dialog"))
+      ) {
+        return;
+      }
+      if (e instanceof WheelEvent) {
+        scrolled += Math.abs(e.deltaX) + Math.abs(e.deltaY);
+      } else {
+        const touch = e.touches[0];
+        if (touch && touch.identifier === lastTouch?.identifier) {
+          scrolled +=
+            Math.abs(touch.clientX - lastTouch.clientX) +
+            Math.abs(touch.clientY - lastTouch.clientY);
+        }
+        lastTouch = touch;
+      }
+      if (scrolled > 40) setAreFiltersShown(false);
+    };
+    window.addEventListener("wheel", hide, { passive: true });
+    window.addEventListener("touchmove", hide, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", hide);
+      window.removeEventListener("touchmove", hide);
+    };
+  }, [isDiaryOfEverything, areFiltersShown]);
+
   // The bar is near-opaque instead of blurring what's under it: a blur over
   // the diary is redrawn on every frame of a scroll.
   return (
@@ -51,7 +94,12 @@ export default function UserStuff() {
       <UserStuffLink
         href="/diary"
         onClick={(e) => {
-          if (currentHref === "/diary" || currentHref === "/") {
+          setAreFiltersShown(true);
+          if (
+            currentHref === "/diary" ||
+            currentHref === "/" ||
+            currentHref.startsWith("/diary/only/")
+          ) {
             e.preventDefault();
 
             const nowDivider =
@@ -104,6 +152,9 @@ export default function UserStuff() {
           <DashBar />
         </Suspense>
       </div>
+      {!isSettingsBarOpen && (only || isDiaryOfEverything) ? (
+        <DiaryFilters only={only} isTuckedAway={!only && !areFiltersShown} />
+      ) : null}
       <div className="absolute left-1/2 z-100 w-[95%] -translate-x-1/2 transform pointer-coarse:bottom-full pointer-fine:top-full">
         {isSettingsBarOpen && <UserLayoutLinks className="m-0" />}
         <CouldntSave />

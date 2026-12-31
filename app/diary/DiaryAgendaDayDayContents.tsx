@@ -1,6 +1,5 @@
 "use client";
 import { useApolloClient } from "@apollo/client/react";
-import { TZDate } from "@date-fns/tz";
 import {
   faBoxesPacking,
   faExternalLink,
@@ -9,12 +8,10 @@ import {
   differenceInDays,
   isBefore,
   isEqual,
-  isSameDay,
   roundToNearestMinutes,
   type Interval,
 } from "date-fns";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useMemo, type ReactElement } from "react";
 import { browser } from "react-dom";
@@ -36,9 +33,6 @@ import {
   isSameDayButItRespectsDayStartHour,
   startOfDayButItRespectsDayStartHour,
 } from "../../utils";
-import { DiaryAgendaDayCreateExpander } from "./DiaryAgendaDayCreateExpander";
-import { DiaryAgendaDayCreateEvent } from "./DiaryAgendaDayCreateEvent";
-import { DiaryAgendaDayCreateTodo } from "./DiaryAgendaDayCreateTodo";
 import { DiaryAgendaDayGoalSet } from "./DiaryAgendaDayGoalSet";
 import { DiaryAgendaDayGoalTodo } from "./DiaryAgendaDayGoalTodo";
 import { DiaryAgendaDayEntry } from "./DiaryAgendaDayEntry";
@@ -52,7 +46,6 @@ import { DiaryAgendaDayTrip } from "./DiaryAgendaDayTrip";
 import { DiaryAgendaDayWorkout } from "./DiaryAgendaDayWorkout";
 import {
   doEntriesOverlapExactly,
-  getDateTimeFormat,
   getJournalEntryPrincipalDate,
   getLocationFromJournalEntry,
   isEntryThatCanHaveSeparatedEnd,
@@ -111,8 +104,7 @@ export function DiaryAgendaDayDayContents({
       const entryId =
         (isSeparatedEnd(journalEntry) ? "end-of-" : "") +
         (journalEntry.__typename !== "LocationChange" &&
-        journalEntry.__typename !== "NowDivider" &&
-        journalEntry.__typename !== "DateChange"
+        journalEntry.__typename !== "NowDivider"
           ? client.cache.identify(journalEntry)!
           : journalEntry.id);
       const principalDate = getJournalEntryPrincipalDate(journalEntry);
@@ -120,12 +112,8 @@ export function DiaryAgendaDayDayContents({
       const precedingJournalEntry = dayJournalEntries[i - 1];
       const followingJournalEntry = dayJournalEntries[i + 1];
 
-      const isFirstOfDay =
-        precedingJournalEntry?.__typename === "DateChange" ||
-        !precedingJournalEntry;
-      const isLastOfDay =
-        followingJournalEntry?.__typename === "DateChange" ||
-        !followingJournalEntry;
+      const isFirstOfDay = !precedingJournalEntry;
+      const isLastOfDay = !followingJournalEntry;
 
       const previousEntries = dayJournalEntries
         .slice(0, i)
@@ -659,83 +647,6 @@ export function DiaryAgendaDayDayContents({
                   <FontAwesomeIcon icon={faExternalLink} />
                 </a>
               ) : null}
-            </div>
-          </DiaryAgendaDayEntry>,
-        );
-      } else if (journalEntry.__typename === "DateChange") {
-        const dayName = dateToString(
-          startOfDayButItRespectsDayStartHour(journalEntry.date),
-        );
-
-        dayJournalEntryElements.push(
-          <DiaryAgendaDayEntry
-            key={entryId}
-            date={journalEntry.date}
-            userTimeZone={timeZone}
-            entry={journalEntry}
-            cotemporality={cotemporality(journalEntry, now)}
-            cotemporalityOfSurroundingEvent={cotemporalityOfSurroundingEntry}
-            contentClassName="flex w-full items-center justify-center pl-2 gap-1 text-lg leading-none font-medium text-stone-600 [font-variant:small-caps]"
-          >
-            <div
-              className={
-                "relative z-5 mx-auto mt-1 -mb-px flex w-full max-w-lg items-center gap-1 pr-2 leading-normal transition-colors xl:max-w-none"
-              }
-              style={{
-                textShadow:
-                  "0 0 1px rgba(255,255,255,0.5),0 0 2px rgba(255,255,255,0.5),0 0 3px rgba(255,255,255,0.5),0 0 4px rgba(255,255,255,0.5),0 0 5px rgba(255,255,255,0.5),0 0 6px rgba(255,255,255,0.5)",
-              }}
-            >
-              <Link
-                prefetch={false}
-                href="/calendar"
-                className={
-                  "w-8 text-right font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums"
-                }
-              >
-                {getDateTimeFormat("da-DK", {
-                  month: "numeric",
-                  day: "numeric",
-                  timeZone,
-                }).format(new TZDate(dayName, timeZone))}
-              </Link>
-              <Link
-                prefetch={false}
-                href={`/diary/${dayName}`}
-                className="font-bold"
-              >
-                {isSameDay(journalEntry.date, now)
-                  ? "Today"
-                  : getDateTimeFormat("en-DK", {
-                      weekday: "long",
-                      timeZone,
-                    }).format(new TZDate(dayName, timeZone))}
-              </Link>
-              {dateToString(now) === dayName ? null : (
-                <DiaryAgendaDayCreateExpander
-                  inactiveButtonClassName={
-                    journalEntry.date < now ? "bg-green-200" : "bg-yellow-200"
-                  }
-                >
-                  <DiaryAgendaDayCreateTodo date={journalEntry.date} />
-                  {journalEntry.date < now ? (
-                    <>
-                      <Link
-                        prefetch={false}
-                        href={`/diary/${dayName}/workout`}
-                        className={
-                          "cursor-pointer rounded-md bg-[#ff0] px-1 py-0.5 pr-1.5 text-sm font-semibold shadow-md shadow-black/30"
-                        }
-                      >
-                        <span className="text-xs opacity-25">➕</span> Workout
-                      </Link>
-                    </>
-                  ) : null}
-                  <DiaryAgendaDayCreateEvent
-                    start={new Date(`${dayName}T12:00`)}
-                  />
-                </DiaryAgendaDayCreateExpander>
-              )}
             </div>
           </DiaryAgendaDayEntry>,
         );

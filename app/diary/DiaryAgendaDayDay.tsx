@@ -21,6 +21,7 @@ import {
   isEventEntireDay,
   getDateTimeFormat,
   type JournalEntry,
+  type JournalEntryType,
 } from "./diaryUtils";
 
 const getJournalEntryPassed = (journalEntry: JournalEntry, now: Date) => {
@@ -37,6 +38,7 @@ function DiaryAgendaDayDayImpl({
   dayJournalEntries,
   isSelectedDay,
   isLoading,
+  onlyTypes,
 }: {
   now: Date;
   date: `${number}-${number}-${number}`;
@@ -47,6 +49,8 @@ function DiaryAgendaDayDayImpl({
   isSelectedDay?: boolean;
   /** Nothing's been fetched yet, so the day may not be as empty as it looks */
   isLoading?: boolean;
+  /** The types of entry the diary shows nothing else than */
+  onlyTypes?: JournalEntryType[];
 }) {
   const timeZone = userTimeZone || DEFAULT_TIMEZONE;
   const todayStr = useMemo(
@@ -121,6 +125,12 @@ function DiaryAgendaDayDayImpl({
                   timeZone,
                 }).format(new TZDate(dayName, timeZone))}
           </Link>
+          {/* Of some types alone the days are far apart, and soon years back */}
+          {onlyTypes && dayName.split("-")[0] !== todayStr.split("-")[0] ? (
+            <span className="font-mono text-xs tracking-[-1px] text-gray-900/70 tabular-nums">
+              {dayName.split("-")[0]}
+            </span>
+          ) : null}
           {todayStr === dayName ? null : (
             <DiaryAgendaDayCreateExpander
               inactiveButtonClassName={
@@ -197,8 +207,11 @@ function DiaryAgendaDayDayImpl({
           />
         </Suspense>
       </FieldSetX>
-      {isToday ? <DiaryAgendaDayOnThisDay date={date} /> : null}
-      {isToday ? <DiaryAgendaDayDayBacklog dayRange={dayRange} /> : null}
+      {isToday && !onlyTypes ? <DiaryAgendaDayOnThisDay date={date} /> : null}
+      {/* Todos, though of no day */}
+      {isToday && (!onlyTypes || onlyTypes.includes("Todo")) ? (
+        <DiaryAgendaDayDayBacklog dayRange={dayRange} />
+      ) : null}
     </div>
   );
 }

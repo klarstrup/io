@@ -405,7 +405,7 @@ export const getUserJournalEntries = (
   user: IUser,
   fromDay: Date,
   toDay: Date,
-  typeFilter?: JournalEntryType | null,
+  typeFilter?: JournalEntryType[] | null,
   { includeSpanning = true }: IcalBetweenOptions = {},
 ) => {
   const now = new Date();
@@ -433,7 +433,7 @@ export const getUserJournalEntries = (
     ));
 
   for (const type of journalEntryTypes) {
-    if (typeFilter && typeFilter !== type) continue;
+    if (typeFilter && !typeFilter.includes(type)) continue;
 
     switch (type) {
       case "Todo":
