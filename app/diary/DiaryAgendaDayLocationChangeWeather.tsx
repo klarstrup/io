@@ -180,7 +180,7 @@ function WeatherBadge({
           )}{" "}
           <span>
             {Math.floor(weather.temperatureApparent ?? 0)}
-            <span className="align-super text-[0.444rem]">℃</span>
+            <span className="align-super text-[0.444rem] leading-0">℃</span>
           </span>
           {(weather.precipitationProbability ?? 0) > 0 &&
           (weather.precipitationIntensity ?? 0) >= 0.2 ? (
