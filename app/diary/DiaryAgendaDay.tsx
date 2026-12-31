@@ -19,14 +19,7 @@ import {
   isWithinInterval,
 } from "date-fns";
 import { useRouter } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { noop } from "../../actions";
 import { CouldntLoad } from "../../components/CouldntLoad";
 import { FieldSetY } from "../../components/FieldSet";
@@ -82,6 +75,7 @@ import {
   INITIAL_DAYS_BEFORE,
   LocationChange,
   REFRESH_DIARY_EVENT,
+  scrollToNow,
   type JournalEntry,
   type JournalEntryType,
   type WithSeparatedEnd,
@@ -1432,35 +1426,6 @@ export function DiaryAgendaDay({
     };
   }, []);
 
-  const scrollToNow = useCallback(() => {
-    if (typeof document === "undefined") return;
-    const nowDivider = document.querySelector<HTMLElement>(".now-divider");
-    const el = nowDivider?.closest<HTMLElement>(
-      ".diary-agenda-day-entry",
-    )?.parentElement;
-    if (!el) return;
-
-    const viewportHeight = window.innerHeight;
-    const viewportWidth = window.innerWidth;
-    const elVerticalCenter = el.offsetTop + el.offsetHeight / 2;
-    const elHorizontalCenter = el.offsetLeft + el.offsetWidth / 2;
-    nowDivider.scrollIntoView();
-    // Today in the middle, or as near to it as keeps NOW within the middle
-    // half of the screen when today is taller than that
-    const nowRect = nowDivider.getBoundingClientRect();
-    const nowCenter = window.scrollY + nowRect.top + nowRect.height / 2;
-    window.scrollTo(
-      elHorizontalCenter - viewportWidth / 2 + el.offsetWidth / 2,
-      Math.min(
-        Math.max(
-          elVerticalCenter - viewportHeight / 2,
-          nowCenter - viewportHeight * 0.75,
-        ),
-        nowCenter - viewportHeight * 0.25,
-      ),
-    );
-  }, []);
-
   const isSSR = useIsSSR();
   const isIdle = useIdle();
   const openedAtRef = useRef<[number, number]>(null);
@@ -1468,7 +1433,7 @@ export function DiaryAgendaDay({
     if (isSSR) return;
     scrollToNow();
     openedAtRef.current = [window.scrollX, window.scrollY];
-  }, [isSSR, scrollToNow]);
+  }, [isSSR]);
   // Of some types alone, the days it opens with are the ones saved from when
   // they were last shown, if any, and those that then come go in front of
   // today. Only those: the days are asked for anew whenever anything changes.
@@ -1484,7 +1449,7 @@ export function DiaryAgendaDay({
     ) {
       scrollToNow();
     }
-  }, [onlyTypes, loading, scrollToNow]);
+  }, [onlyTypes, loading]);
 
   useInterval(() => {
     // Not from under a popup that's being read
@@ -1646,7 +1611,7 @@ export function DiaryAgendaDay({
       window.removeEventListener("scroll", capture, { capture: true });
       window.removeEventListener("resize", restore);
     };
-  }, [scrollToNow]);
+  }, []);
 
   /**
    * Loads one more page of days, which the cache merges into the ones it has.

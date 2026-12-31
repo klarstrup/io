@@ -457,6 +457,35 @@ export function getDateTimeFormat(
 }
 
 /** Ref for an opened entry's buttons, which can otherwise end up below the edge of the day or screen */
+/** Puts today in the middle of the screen, with NOW in view */
+export const scrollToNow = () => {
+  const nowDivider = document.querySelector<HTMLElement>(".now-divider");
+  const el = nowDivider?.closest<HTMLElement>(
+    ".diary-agenda-day-entry",
+  )?.parentElement;
+  if (!el) return;
+
+  const viewportHeight = window.innerHeight;
+  const viewportWidth = window.innerWidth;
+  const elVerticalCenter = el.offsetTop + el.offsetHeight / 2;
+  const elHorizontalCenter = el.offsetLeft + el.offsetWidth / 2;
+  nowDivider.scrollIntoView();
+  // Today in the middle, or as near to it as keeps NOW within the middle
+  // half of the screen when today is taller than that
+  const nowRect = nowDivider.getBoundingClientRect();
+  const nowCenter = window.scrollY + nowRect.top + nowRect.height / 2;
+  window.scrollTo(
+    elHorizontalCenter - viewportWidth / 2 + el.offsetWidth / 2,
+    Math.min(
+      Math.max(
+        elVerticalCenter - viewportHeight / 2,
+        nowCenter - viewportHeight * 0.75,
+      ),
+      nowCenter - viewportHeight * 0.25,
+    ),
+  );
+};
+
 export const scrollIntoView = (element: HTMLElement | null) =>
   element?.scrollIntoView({ block: "nearest", inline: "nearest" });
 
