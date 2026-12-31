@@ -36,6 +36,12 @@ function DiaryDay({ params }: Props) {
     return dayStart;
   }, [date]);
 
+  const showDay = useEffectEvent((daysAway: number) => {
+    // In this one's place, for closing it to still go back to where the first
+    // was opened from
+    router.replace(`/diary/${dateToString(addDays(dayStart, daysAway))}`);
+  });
+
   // ← and → show the day before and the day after
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
@@ -51,16 +57,58 @@ function DiaryDay({ params }: Props) {
     }
 
     e.preventDefault();
-    // In this one's place, for closing it to still go back to where the first
-    // was opened from
-    router.replace(
-      `/diary/${dateToString(addDays(dayStart, e.key === "ArrowLeft" ? -1 : 1))}`,
-    );
+    showDay(e.key === "ArrowLeft" ? -1 : 1);
   });
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => onKeyDown(e);
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  // As does a quick swipe across it, the day after coming from the right
+  useEffect(() => {
+    let from: Touch | undefined;
+    let startedAt = 0;
+    const handleTouchStart = (e: TouchEvent) => {
+      from = e.touches.length === 1 ? e.touches[0] : undefined;
+      startedAt = e.timeStamp;
+      // Not along what goes sideways itself, nor under the popup of
+      // something of the day's
+      if (document.querySelectorAll("dialog[open]").length > 1)
+        from = undefined;
+      for (
+        let el = e.target instanceof Element ? e.target : null;
+        el && from;
+        el = el.parentElement
+      ) {
+        if (
+          el.scrollWidth > el.clientWidth &&
+          /auto|scroll/.test(getComputedStyle(el).overflowX)
+        ) {
+          from = undefined;
+        }
+      }
+    };
+    const handleTouchEnd = (e: TouchEvent) => {
+      const to = e.changedTouches[0];
+      if (!from || to?.identifier !== from.identifier) return;
+      const x = to.clientX - from.clientX;
+      // A held todo is moved slower than this, and a scroll is more up or down
+      if (
+        e.timeStamp - startedAt < 300 &&
+        Math.abs(x) > 60 &&
+        Math.abs(x) > 2 * Math.abs(to.clientY - from.clientY)
+      ) {
+        showDay(x < 0 ? 1 : -1);
+      }
+      from = undefined;
+    };
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchend", handleTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchend", handleTouchEnd);
+    };
   }, []);
 
   return <DiaryAgendaDay selectedDayStart={dayStart} />;
