@@ -956,7 +956,10 @@ export function WorkoutForm<R extends string>({
                       {exercise.name}
                     </Link>
                     <StealthButton
-                      onClick={() => remove(index)}
+                      onClick={() => {
+                        if (confirm(`Delete ${exercise.name} and its sets?`))
+                          remove(index);
+                      }}
                       disabled={isSubmitting}
                       className="leading-0"
                     >
@@ -1278,7 +1281,12 @@ function SetsForm({
     );
 
   return (
-    <table className="w-full max-w-md min-w-1/2 border-separate border-spacing-0.5">
+    <table
+      className={
+        // Taller for a finger, and wider where a phone has the room
+        "w-full max-w-md min-w-1/2 border-separate border-spacing-0.5 pointer-coarse:[&_button]:min-h-9 pointer-coarse:min-[360px]:[&_button]:min-w-7 pointer-coarse:[&_input]:min-h-9 pointer-coarse:[&_select]:min-h-9"
+      }
+    >
       <thead>
         <tr className="text-xs">
           <th className="text-base">
@@ -1495,7 +1503,10 @@ function SetsForm({
               <td width="1%">
                 <StealthButton
                   disabled={isDisabled}
-                  onClick={() => remove(index)}
+                  onClick={() => {
+                    // It's next to what's pressed for every set
+                    if (confirm(`Delete set ${index + 1}?`)) remove(index);
+                  }}
                 >
                   🗑️
                 </StealthButton>

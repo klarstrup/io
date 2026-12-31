@@ -49,7 +49,12 @@ export function NextSets({
           <li key={goalSet.id} className="flex items-start gap-2">
             <div className="flex flex-col leading-tight">
               {onAddExerciseAction && !exercise.is_hidden ? (
-                <StealthButton onClick={() => onAddExerciseAction(goalSet)}>
+                <StealthButton
+                  onClick={() => onAddExerciseAction(goalSet)}
+                  // More of it to hit with a finger than there is to see, down to
+                  // the snooze under it
+                  className="relative pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-top-2 pointer-coarse:after:bottom-0"
+                >
                   ➕
                 </StealthButton>
               ) : null}
