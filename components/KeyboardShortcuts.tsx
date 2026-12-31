@@ -2,12 +2,14 @@
 import { roundToNearestMinutes } from "date-fns";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useEffectEvent } from "react";
+import { PICK_DIARY_FILTER_EVENT } from "../app/diary/diaryUtils";
 import { OPEN_SEARCH_EVENT } from "./Search";
 
 /**
  * Keys for a keyboard, where nothing is being typed and no popup is open: / to
  * search, or the - a Danish keyboard has in its place, t for a todo at NOW, w
- * for a workout and e for an event
+ * for a workout, e for an event, and in the diary 1 to 8 for one of its kinds
+ * of entry alone, in its filters' order, and 0 for all of them
  */
 export function KeyboardShortcuts() {
   const router = useRouter();
@@ -38,6 +40,11 @@ export function KeyboardShortcuts() {
           nearestTo: 30,
           roundingMethod: "ceil",
         }).getTime()}`,
+      );
+    } else if (/^[0-8]$/.test(e.key)) {
+      // Which the diary's filters pick by, see DiaryFilters
+      window.dispatchEvent(
+        new CustomEvent(PICK_DIARY_FILTER_EVENT, { detail: Number(e.key) }),
       );
     } else return;
 

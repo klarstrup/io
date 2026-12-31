@@ -11,14 +11,26 @@ import {
   faUtensils,
   type IconDefinition,
 } from "@fortawesome/free-solid-svg-icons";
+import type { ApolloClient } from "@apollo/client";
 import { useApolloClient } from "@apollo/client/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useOptimistic, useRef, useState, useTransition } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { FontAwesomeIcon } from "../../components/FontAwesomeIcon";
 import { UserJournalEntriesDocument } from "../../graphql.generated/graphql";
 import { useClickOutside } from "../../hooks";
-import { getDaysAroundToday, type JournalEntryType } from "./diaryUtils";
+import {
+  getDaysAroundToday,
+  PICK_DIARY_FILTER_EVENT,
+  type JournalEntryType,
+} from "./diaryUtils";
 
 // By the icon their entries have in the diary, each with what's to come of it
 export const diaryFilters: {
@@ -40,6 +52,16 @@ export const diaryFilters: {
 // over it
 const cellClassName =
   "flex items-center justify-center gap-1 rounded-md px-1 py-0.5 text-sm leading-none pointer-coarse:py-1.5 ";
+
+/** A kind's days, as the diary would ask for them, if they aren't here from before */
+const loadDays = (client: ApolloClient, types: JournalEntryType[]) =>
+  client
+    .query({
+      query: UserJournalEntriesDocument,
+      variables: { ...getDaysAroundToday(new Date(), true), types },
+      errorPolicy: "all",
+    })
+    .catch(() => {});
 
 /**
  * A tab hanging off the bar under the diary's button, as part of it, to show
@@ -70,6 +92,38 @@ export function DiaryFilters({
     () => setIsOpenByButton(undefined),
     isOpen && shownOnly === undefined,
   );
+
+  // All their days once they're in view, so a pick has nothing to wait for
+  useEffect(() => {
+    if (isOpen)
+      for (const { types } of diaryFilters) void loadDays(client, types);
+  }, [isOpen, client]);
+
+  const pick = (filter?: (typeof diaryFilters)[number]) => {
+    setIsOpenByButton(undefined);
+    startTransition(async () => {
+      setShownOnly(filter?.name.toLowerCase());
+      // With its days: a diary without them is today alone until they come
+      if (filter) await loadDays(client, filter.types);
+      startTransition(() =>
+        router.push(
+          filter ? `/diary/only/${filter.name.toLowerCase()}` : "/diary",
+        ),
+      );
+    });
+  };
+  // By its number on a keyboard, see KeyboardShortcuts
+  const onPickByNumber = useEffectEvent((e: Event) => {
+    const filter = diaryFilters[(e as CustomEvent<number>).detail - 1];
+    if (filter?.name.toLowerCase() !== shownOnly) pick(filter);
+    else if (filter) pick();
+  });
+  useEffect(() => {
+    const handlePick = (e: Event) => onPickByNumber(e);
+    window.addEventListener(PICK_DIARY_FILTER_EVENT, handlePick);
+    return () =>
+      window.removeEventListener(PICK_DIARY_FILTER_EVENT, handlePick);
+  }, []);
 
   return (
     // The bar's own look and glow, cut off where the two meet, which it slides
@@ -108,40 +162,21 @@ export function DiaryFilters({
           <FontAwesomeIcon icon={faFilter} />
         </span>
       </button>
-      {diaryFilters.map(({ name, icon, types }) => {
+      {diaryFilters.map((filter) => {
+        const { name, icon } = filter;
         const kind = name.toLowerCase();
         const isOn = kind === shownOnly;
         if (!isOpen && !isOn) return null;
-        const href = isOn ? "/diary" : (`/diary/only/${kind}` as const);
 
         return (
           <Link
             key={name}
             // They're the same page, which the diary asks for once
             prefetch={false}
-            href={href}
+            href={isOn ? "/diary" : `/diary/only/${kind}`}
             onNavigate={(e) => {
               e.preventDefault();
-              setIsOpenByButton(undefined);
-              startTransition(async () => {
-                setShownOnly(isOn ? undefined : kind);
-                // With its days, as the diary would ask for them, if they
-                // aren't here from before: a diary without them is today alone
-                // until they come
-                if (!isOn) {
-                  await client
-                    .query({
-                      query: UserJournalEntriesDocument,
-                      variables: {
-                        ...getDaysAroundToday(new Date(), true),
-                        types,
-                      },
-                      errorPolicy: "all",
-                    })
-                    .catch(() => {});
-                }
-                startTransition(() => router.push(href));
-              });
+              pick(isOn ? undefined : filter);
             }}
             title={name}
             aria-current={isOn ? "page" : undefined}

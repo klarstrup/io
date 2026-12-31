@@ -79,6 +79,8 @@ export type JournalEntry =
  * day that's been loaded.
  */
 export const REFRESH_DIARY_EVENT = "io:refresh-diary";
+/** With the place in the diary's filters of the one to show alone, from 1, or 0 for all */
+export const PICK_DIARY_FILTER_EVENT = "io:pick-diary-filter";
 
 // Days around today to show on open. More load as soon as the user scrolls, and
 // rendering fewer days at first gets the diary on screen sooner on slow phones.
