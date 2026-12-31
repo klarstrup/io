@@ -422,6 +422,16 @@ export const getUserJournalEntries = (
 
   const userId = user.id;
 
+  // Looked up once for the diary and for the nights' plans, which are for the
+  // mornings up to two days after the interval
+  let events: ReturnType<typeof getUserEventsBetween> | undefined;
+  const getEvents = () =>
+    (events ??= getUserEventsBetween(
+      user,
+      { start: interval.start, end: addDays(interval.end, 3) },
+      { includeSpanning },
+    ));
+
   for (const type of journalEntryTypes) {
     if (typeFilter && typeFilter !== type) continue;
 
@@ -450,9 +460,17 @@ export const getUserJournalEntries = (
         hasPreviousPage = true;
         generators.push(
           (async function* () {
-            for (const event of await getUserEventsBetween(user, interval, {
-              includeSpanning,
-            })) {
+            for (const event of await getEvents()) {
+              // Not what's only there for the mornings after the interval,
+              // or spans the interval by ending in those
+              if (
+                event.start > interval.end ||
+                (!includeSpanning &&
+                  event.start < interval.start &&
+                  event.end > interval.end)
+              ) {
+                continue;
+              }
               yield { ...event, __typename: "Event" } satisfies GQEvent;
             }
           })(),
@@ -520,7 +538,7 @@ export const getUserJournalEntries = (
         hasNextPage = true; // The goal sleeps of the nights to come
         generators.push(
           (async function* () {
-            yield* await getUserSleepsBetween(user, interval, now);
+            yield* await getUserSleepsBetween(user, interval, now, getEvents);
           })(),
         );
         break;

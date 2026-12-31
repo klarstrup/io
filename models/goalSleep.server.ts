@@ -134,6 +134,8 @@ export async function getUserSleepPlans(
   sleepPlanEditsPromise:
     | Map<string, SleepPlanEdit>
     | Promise<Map<string, SleepPlanEdit>> = new Map(),
+  // Events that hold the mornings', when they're looked up anyway
+  getEvents?: () => ReturnType<typeof getUserEventsBetween>,
 ) {
   const sleepPlans = new Map<string, SleepPlan>();
   const timeZone = user.timeZone || DEFAULT_TIMEZONE;
@@ -152,11 +154,17 @@ export async function getUserSleepPlans(
   }
   if (!mornings.length) return sleepPlans;
 
+  const eventsFrom = max([mornings[0]!.start, now]);
   const [events, locations, sleepPlanEdits] = await Promise.all([
-    getUserEventsBetween(user, {
-      start: max([mornings[0]!.start, now]),
-      end: min([mornings.at(-1)!.end, addDays(now, PLAN_DAYS + 1)]),
-    }),
+    getEvents
+      ? getEvents().then((events) =>
+          // Not what's over already
+          events.filter((event) => event.end >= eventsFrom),
+        )
+      : getUserEventsBetween(user, {
+          start: eventsFrom,
+          end: min([mornings.at(-1)!.end, addDays(now, PLAN_DAYS + 1)]),
+        }),
     Locations.find(
       { userId: user.id, deletedAt: { $exists: false } },
       { projection: { name: 1, knownAddresses: 1, point: 1 } },
@@ -280,6 +288,7 @@ export async function getUserSleepsBetween(
   user: IUser,
   interval: { start: Date; end: Date },
   now = new Date(),
+  getEvents?: () => ReturnType<typeof getUserEventsBetween>,
 ) {
   const timeZone = user.timeZone || DEFAULT_TIMEZONE;
   const sleepPlanEditsPromise = SleepPlanEdits.find({
@@ -310,7 +319,7 @@ export async function getUserSleepsBetween(
       getUserFallAsleepSeconds(user),
       sleepPlanEditsPromise,
       // The mornings set off from where the nights are slept
-      getUserSleepPlans(user, interval, now, sleepPlanEditsPromise),
+      getUserSleepPlans(user, interval, now, sleepPlanEditsPromise, getEvents),
     ]);
 
   const goalSleeps = getGoalSleepsBetween(
