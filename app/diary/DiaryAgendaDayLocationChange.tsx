@@ -127,9 +127,12 @@ export function LocationChangePlace({
           onDismiss={() => setIsAdding(false)}
         />
       ) : (
-        location
-          .replace(/\d\d\d\d (.+), Denmark/g, "$1")
-          .replace(/(.+)\(.+\)/, "$1")
+        // On one line: the whole address is the row's title
+        <span className="line-clamp-1">
+          {location
+            .replace(/\d\d\d\d (.+), Denmark/g, "$1")
+            .replace(/(.+)\(.+\)/, "$1")}
+        </span>
       )}
     </>
   );
