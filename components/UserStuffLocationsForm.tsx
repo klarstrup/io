@@ -6,8 +6,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { v4 } from "uuid";
-import { lookUpLocation, updateLocation } from "../app/diary/actions";
-import { frenchRounded } from "../grades";
+import {
+  lookUpLocation,
+  suggestBoulderCircuitGrades,
+  updateLocation,
+} from "../app/diary/actions";
+import Grade, { frenchRounded } from "../grades";
 import {
   formatCoordinates,
   LocationData,
@@ -90,6 +94,10 @@ function UserStuffLocationForm({
     | "no position"
     | { label: string }
     | null
+  >(null);
+
+  const [gradeSuggestions, setGradeSuggestions] = useState<
+    Awaited<ReturnType<typeof suggestBoulderCircuitGrades>> | "asking" | null
   >(null);
 
   const isDisabled = isSubmitting;
@@ -324,7 +332,66 @@ function UserStuffLocationForm({
                     <th>Hold Color</th>
                     <th>Label Color</th>
                     <th>Grade</th>
-                    <th>Grade Range</th>
+                    <th>
+                      Grade Range{" "}
+                      <button
+                        type="button"
+                        disabled={gradeSuggestions === "asking"}
+                        title="Going by the problems sent here, and at the other locations in the past half year"
+                        onClick={async () => {
+                          if (!user) return;
+                          setGradeSuggestions("asking");
+                          const suggestions = await suggestBoulderCircuitGrades(
+                            user.id,
+                            location.id,
+                          ).catch(() => null);
+                          setGradeSuggestions(suggestions);
+                          // Filled in where there's none yet and one to suggest
+                          for (const suggestion of suggestions ?? []) {
+                            const index = getValues(
+                              "boulderCircuits",
+                            )?.findIndex(({ id }) => id === suggestion.id);
+                            if (
+                              index === undefined ||
+                              index < 0 ||
+                              suggestion.estimate === null ||
+                              getValues(
+                                `boulderCircuits.${index}.gradeEstimate`,
+                              )
+                            ) {
+                              continue;
+                            }
+                            setValue(
+                              `boulderCircuits.${index}.gradeEstimate`,
+                              suggestion.estimate,
+                              { shouldDirty: true },
+                            );
+                            // A grade to either side, like a circuit spans:
+                            // how sure the suggestion is shows below it
+                            const at = frenchRounded.data.findIndex(
+                              ({ value }) => value === suggestion.estimate,
+                            );
+                            setValue(
+                              `boulderCircuits.${index}.gradeRange`,
+                              [
+                                frenchRounded.data[at - 1]?.value ??
+                                  suggestion.estimate,
+                                frenchRounded.data[at + 1]?.value ??
+                                  suggestion.estimate,
+                              ],
+                              { shouldDirty: true },
+                            );
+                          }
+                        }}
+                        className="cursor-pointer text-xs font-normal text-gray-500 underline disabled:opacity-50"
+                      >
+                        {gradeSuggestions === "asking"
+                          ? "…"
+                          : gradeSuggestions?.length === 0
+                            ? "nothing to go by"
+                            : "suggest"}
+                      </button>
+                    </th>
                   </>
                 ) : null}
               </tr>
@@ -454,6 +521,23 @@ function UserStuffLocationForm({
                           ))}
                         </select>
                       </div>
+                      {Array.isArray(gradeSuggestions)
+                        ? gradeSuggestions
+                            .filter(({ id }) => id === bC.id)
+                            .map(({ sent, tried, range: [from, to] }) => (
+                              <div
+                                key={bC.id}
+                                className="text-center text-xs whitespace-nowrap text-gray-500"
+                              >
+                                {sent} of {tried} sent:{" "}
+                                {from === null
+                                  ? `up to ${new Grade(to!).name}`
+                                  : to === null
+                                    ? `${new Grade(from).name} or harder`
+                                    : `${new Grade(from).name}–${new Grade(to).name}`}
+                              </div>
+                            ))
+                        : null}
                     </td>
                   </tr>
                 );

@@ -1,11 +1,13 @@
 "use server";
 
 import { waitUntil } from "@vercel/functions";
+import { subMonths } from "date-fns";
 import { ObjectId } from "mongodb";
 import { refresh, revalidatePath } from "next/cache";
 import { v4 as uuid } from "uuid";
 import { authUser, ensureGoogleAuth } from "../../auth";
 import { exercisesById } from "../../models/exercises";
+import { SendType } from "../../models/exercises.types";
 import { geocodeLocation } from "../../models/geocode.server";
 import {
   parseSleepSchedule,
@@ -30,6 +32,13 @@ import type {
 } from "../../models/user";
 import { Users } from "../../models/user.server";
 import {
+  estimateGradeFromSends,
+  getSetGrade,
+  getSetMeta,
+  isClimbingExercise,
+} from "../../models/workout";
+import {
+  MaterializedWorkoutsView,
   updateLocationCounts,
   updateWorkoutCounts,
   Workouts,
@@ -443,6 +452,69 @@ export async function getGoogleCalendars() {
     id,
     name: summaryOverride ?? summary,
   }));
+}
+
+/**
+ * What grade each circuit of a location seems to be, from how many of its
+ * problems the user sent, against what they've sent at the other locations in
+ * the past half year
+ */
+export async function suggestBoulderCircuitGrades(
+  userId: string,
+  locationId: string,
+) {
+  const user = await authUser();
+  if (!user || user.id !== userId) throw new Error("Unauthorized");
+
+  const [locations, workouts] = await Promise.all([
+    Locations.find(
+      { userId },
+      { projection: { boulderCircuits: 1 } },
+    ).toArray(),
+    MaterializedWorkoutsView.find(
+      { userId, "exercises.exerciseId": 2001, deletedAt: { $exists: false } },
+      { projection: { workedOutAt: 1, locationId: 1, exercises: 1 } },
+    ).toArray(),
+  ]);
+  const problems = workouts.flatMap((workout) => {
+    const boulderCircuits = locations.find(
+      (location) => String(location._id) === workout.locationId,
+    )?.boulderCircuits;
+    return workout.exercises
+      .filter((exercise) => isClimbingExercise(exercise.exerciseId))
+      .flatMap((exercise) => exercise.sets)
+      .filter((set) => set.inputs[2] && set.inputs[2].value !== SendType.Repeat)
+      .map((set) => ({
+        workout,
+        boulderCircuitId: getSetMeta(set, "boulderCircuitId"),
+        grade: getSetGrade(set, boulderCircuits),
+        sent:
+          set.inputs[2]!.value === SendType.Flash ||
+          set.inputs[2]!.value === SendType.Top,
+      }));
+  });
+  const halfAYearAgo = subMonths(new Date(), 6);
+  const elsewhere = problems.flatMap(({ workout, grade, sent }) =>
+    grade &&
+    workout.locationId !== locationId &&
+    workout.workedOutAt >= halfAYearAgo
+      ? { grade, sent }
+      : [],
+  );
+
+  return (
+    locations.find((location) => String(location._id) === locationId)
+      ?.boulderCircuits ?? []
+  ).flatMap(({ id }) => {
+    const tried = problems.filter(
+      ({ workout, boulderCircuitId }) =>
+        workout.locationId === locationId && boulderCircuitId === id,
+    );
+    const sent = tried.filter((problem) => problem.sent).length;
+    const suggestion =
+      tried.length && estimateGradeFromSends(elsewhere, sent, tried.length);
+    return suggestion ? { id, sent, tried: tried.length, ...suggestion } : [];
+  });
 }
 
 export async function updateLocation(

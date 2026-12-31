@@ -1,6 +1,6 @@
 import type { TZDate } from "@date-fns/tz";
 import { add, isAfter, max, type Duration as DateFnsDuration } from "date-fns";
-import Grade from "../grades";
+import Grade, { frenchRounded } from "../grades";
 import type {
   GQDuration,
   GQGoalSet,
@@ -408,6 +408,65 @@ export function getSetGrade(
   if (colorGrade) return colorGrade;
 
   return null;
+}
+
+/**
+ * What grade a circuit seems to be, going by how many of its problems were
+ * sent and how often those of each grade are sent elsewhere: the likeliest
+ * grade, and the grades at least a fifth as likely as it. When all or none
+ * were sent there's no likeliest one, and nothing to say how easy, or how
+ * hard, it could be.
+ */
+export function estimateGradeFromSends(
+  reference: { grade: number; sent: boolean }[],
+  sent: number,
+  tried: number,
+) {
+  const sentElsewhere = reference.filter((problem) => problem.sent).length;
+  if (
+    reference.length < 30 ||
+    !sentElsewhere ||
+    sentElsewhere === reference.length
+  ) {
+    return null;
+  }
+
+  // The grade half of the problems are sent at, and how fast that drops off
+  let half =
+    reference.reduce((sum, { grade }) => sum + grade, 0) / reference.length;
+  let slope = 5;
+  const sentShare = (grade: number) =>
+    1 / (1 + Math.exp(-slope * (half - grade)));
+  for (let i = 0; i < 2000; i++) {
+    let halfStep = 0;
+    let slopeStep = 0;
+    for (const problem of reference) {
+      const off = Number(problem.sent) - sentShare(problem.grade);
+      halfStep += off * slope;
+      slopeStep += off * (half - problem.grade);
+    }
+    half += (0.02 * halfStep) / reference.length;
+    slope = Math.max(0.5, slope + (0.5 * slopeStep) / reference.length);
+  }
+
+  const likelihoods = frenchRounded.data.map(({ value }) => {
+    const share = Math.min(1 - 1e-9, Math.max(1e-9, sentShare(value)));
+    return {
+      value,
+      log: sent * Math.log(share) + (tried - sent) * Math.log(1 - share),
+    };
+  });
+  const likeliest = likelihoods.reduce((a, b) => (b.log > a.log ? b : a));
+  const likely = likelihoods.filter(
+    ({ log }) => log >= likeliest.log + Math.log(0.2),
+  );
+  return {
+    estimate: sent && sent < tried ? likeliest.value : null,
+    range: [
+      sent < tried ? likely[0]!.value : null,
+      sent ? likely.at(-1)!.value : null,
+    ] as [number | null, number | null],
+  };
 }
 
 export function ClimbingStats({
