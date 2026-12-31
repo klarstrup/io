@@ -1445,9 +1445,19 @@ export function DiaryAgendaDay({
     const elVerticalCenter = el.offsetTop + el.offsetHeight / 2;
     const elHorizontalCenter = el.offsetLeft + el.offsetWidth / 2;
     nowDivider.scrollIntoView();
+    // Today in the middle, or as near to it as keeps NOW within the middle
+    // half of the screen when today is taller than that
+    const nowRect = nowDivider.getBoundingClientRect();
+    const nowCenter = window.scrollY + nowRect.top + nowRect.height / 2;
     window.scrollTo(
       elHorizontalCenter - viewportWidth / 2 + el.offsetWidth / 2,
-      elVerticalCenter - viewportHeight / 2,
+      Math.min(
+        Math.max(
+          elVerticalCenter - viewportHeight / 2,
+          nowCenter - viewportHeight * 0.75,
+        ),
+        nowCenter - viewportHeight * 0.25,
+      ),
     );
   }, []);
 
