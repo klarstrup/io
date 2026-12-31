@@ -48,7 +48,12 @@ export default function UserStuff() {
 
     let scrolled = 0;
     let lastTouch: Touch | undefined;
-    const hide = (e: WheelEvent | TouchEvent) => {
+    // The diary scrolls by itself too, to NOW and to stay put as days come in,
+    // so what the page scrolls counts only while the mouse is held, as it is
+    // on a scrollbar
+    let isMouseHeld = false;
+    let lastScroll = [window.scrollX, window.scrollY] as const;
+    const hide = (e: Event) => {
       // Not by what's scrolled in the bar itself, or in a popup over the diary
       if (
         e.target instanceof Element &&
@@ -58,7 +63,7 @@ export default function UserStuff() {
       }
       if (e instanceof WheelEvent) {
         scrolled += Math.abs(e.deltaX) + Math.abs(e.deltaY);
-      } else {
+      } else if (e instanceof TouchEvent) {
         const touch = e.touches[0];
         if (touch && touch.identifier === lastTouch?.identifier) {
           scrolled +=
@@ -66,14 +71,47 @@ export default function UserStuff() {
             Math.abs(touch.clientY - lastTouch.clientY);
         }
         lastTouch = touch;
+      } else if (e instanceof KeyboardEvent) {
+        // By as far as the keys that scroll take a page, when they aren't
+        // for what they're pressed in
+        if (
+          !e.defaultPrevented &&
+          !(
+            e.target instanceof Element &&
+            e.target.matches(
+              "input, textarea, select, button, [contenteditable]",
+            )
+          )
+        ) {
+          if (e.key.startsWith("Arrow")) scrolled += 40;
+          else if (/^( |Page(Up|Down)|Home|End)$/.test(e.key)) scrolled += 400;
+        }
+      } else if (e instanceof PointerEvent) {
+        isMouseHeld = e.pointerType === "mouse" && e.buttons > 0;
+      } else {
+        if (isMouseHeld) {
+          scrolled +=
+            Math.abs(window.scrollX - lastScroll[0]) +
+            Math.abs(window.scrollY - lastScroll[1]);
+        }
+        lastScroll = [window.scrollX, window.scrollY];
       }
       if (scrolled > 40) setAreFiltersShown(false);
     };
-    window.addEventListener("wheel", hide, { passive: true });
-    window.addEventListener("touchmove", hide, { passive: true });
+    const types = [
+      "wheel",
+      "touchmove",
+      "keydown",
+      "pointerdown",
+      "pointermove",
+      "pointerup",
+      "scroll",
+    ];
+    for (const type of types) {
+      window.addEventListener(type, hide, { passive: true });
+    }
     return () => {
-      window.removeEventListener("wheel", hide);
-      window.removeEventListener("touchmove", hide);
+      for (const type of types) window.removeEventListener(type, hide);
     };
   }, [isDiaryOfEverything, areFiltersShown]);
 
@@ -116,9 +154,19 @@ export default function UserStuff() {
             const scrollTop = window.scrollY;
             const scrollLeft = window.scrollX;
             nowDivider.scrollIntoView();
+            // Today in the middle, or as near to it as keeps NOW within the middle
+            // half of the screen when today is taller than that
+            const nowRect = nowDivider.getBoundingClientRect();
+            const nowCenter = window.scrollY + nowRect.top + nowRect.height / 2;
             window.scrollTo(
               elHorizontalCenter - viewportWidth / 2 + el.offsetWidth / 2,
-              elVerticalCenter - viewportHeight / 2,
+              Math.min(
+                Math.max(
+                  elVerticalCenter - viewportHeight / 2,
+                  nowCenter - viewportHeight * 0.75,
+                ),
+                nowCenter - viewportHeight * 0.25,
+              ),
             );
 
             // If we are already roughly scrolled to the right place, refetch active queries
