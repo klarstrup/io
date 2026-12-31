@@ -1,4 +1,5 @@
 import { startOfYear, subMonths, subYears } from "date-fns";
+import { ObjectId } from "mongodb";
 import Link from "next/link";
 import { Suspense } from "react";
 import { authUser } from "../../../../auth";
@@ -32,12 +33,15 @@ export default async function DiaryExercise({
   prType,
   mergeWorkouts,
   timeframe = ExerciseHistoryTimeframe.Past3Months,
+  locationId,
   scheduleId,
 }: {
   exerciseId: number;
   prType?: PRType;
   mergeWorkouts?: boolean;
   timeframe?: ExerciseHistoryTimeframe;
+  /** The one place to show the workouts at */
+  locationId?: string;
   /** The schedule to start out editing */
   scheduleId?: string;
 }) {
@@ -45,6 +49,27 @@ export default async function DiaryExercise({
   const exercise = exercisesById.get(exerciseId);
 
   if (!exercise) return <ModalNote>There’s no such exercise</ModalNote>;
+
+  // Where it's been done, to pick one of them from
+  const locations = user
+    ? await Locations.find(
+        {
+          userId: user.id,
+          _id: {
+            $in: (
+              await MaterializedWorkoutsView.distinct("locationId", {
+                userId: user.id,
+                "exercises.exerciseId": exerciseId,
+                deletedAt: { $exists: false },
+              })
+            )
+              .filter((id) => typeof id === "string" && ObjectId.isValid(id))
+              .map((id) => new ObjectId(id as string)),
+          },
+        },
+        { projection: { name: 1 }, sort: { name: 1 } },
+      ).toArray()
+    : [];
 
   return (
     <>
@@ -67,6 +92,11 @@ export default async function DiaryExercise({
         exerciseId={exerciseId}
         prType={prType}
         timeframe={timeframe}
+        locationId={locationId}
+        locations={locations.map(({ _id, name }) => ({
+          id: _id.toString(),
+          name,
+        }))}
         mergeWorkouts={mergeWorkouts}
       />
       {user ? (
@@ -76,6 +106,7 @@ export default async function DiaryExercise({
             exerciseId={exerciseId}
             prType={prType}
             timeframe={timeframe}
+            locationId={locationId}
             mergeWorkouts={mergeWorkouts}
           />
         </Suspense>
@@ -92,12 +123,14 @@ async function DiaryExerciseList({
   prType,
   mergeWorkouts,
   timeframe,
+  locationId,
 }: {
   userId: string;
   exerciseId: number;
   prType?: PRType;
   mergeWorkouts?: boolean;
   timeframe?: ExerciseHistoryTimeframe;
+  locationId?: string;
 }) {
   const now = new Date();
   let workedOutAtFilter: Date | undefined;
@@ -153,6 +186,12 @@ async function DiaryExerciseList({
       ({ workedOutAt }) => workedOutAt >= workedOutAtFilter,
     );
   }
+  // After the PRs, which are PRs wherever they were set
+  if (locationId) {
+    allWorkoutsOfExercise = allWorkoutsOfExercise.filter(
+      (workout) => workout.locationId === locationId,
+    );
+  }
 
   const workoutsExerciseSetPRs: Record<string, Record<PRType, boolean>[][]> =
     {};
@@ -200,6 +239,7 @@ async function DiaryExerciseList({
         userId,
         "exercises.exerciseId": exerciseId,
         deletedAt: { $exists: false },
+        ...(locationId && { locationId }),
       },
       { projection: { _id: 1 } },
     ));
@@ -211,6 +251,7 @@ async function DiaryExerciseList({
           <BoulderingGraph
             allWorkoutsOfExercise={unmergedWorkoutsOfExercise}
             userId={userId}
+            locationId={locationId}
           />
         </Suspense>
       ) : null}
@@ -253,6 +294,7 @@ async function DiaryExerciseList({
                     query: {
                       timeframe: ExerciseHistoryTimeframe.AllTime,
                       ...(prType && { prType }),
+                      ...(locationId && { locationId }),
                       ...(mergeWorkouts && { mergeWorkouts }),
                     },
                   }}

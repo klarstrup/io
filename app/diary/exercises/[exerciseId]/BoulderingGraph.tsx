@@ -29,8 +29,11 @@ const roundDataToWeeks = false;
 export default async function BoulderingGraph({
   userId,
   allWorkoutsOfExercise,
+  locationId,
 }: {
   userId: string;
+  /** The one place to count the workouts at */
+  locationId?: string;
   allWorkoutsOfExercise: {
     exercises: WorkoutExercise[];
     userId: string;
@@ -64,6 +67,7 @@ export default async function BoulderingGraph({
       userId,
       "exercises.exerciseId": 2001,
       deletedAt: { $exists: false },
+      ...(locationId && { locationId }),
     }).toArray(),
   ]);
 
@@ -103,9 +107,12 @@ export default async function BoulderingGraph({
     return null;
   }
 
-  const top10sendGradeTrend = getTrendLine(top10sendGradeData);
-  const top10flashGradeTrend = getTrendLine(top10flashGradeData);
-  const top10attemptGradeTrend = getTrendLine(top10attemptGradeData);
+  // One day, as at a place visited once, has no trend
+  const trendOf = (data: { x: Date; y: number }[]) =>
+    data.length > 1 ? getTrendLine(data) : [];
+  const top10sendGradeTrend = trendOf(top10sendGradeData);
+  const top10flashGradeTrend = trendOf(top10flashGradeData);
+  const top10attemptGradeTrend = trendOf(top10attemptGradeData);
 
   // How many of the problems tried at each grade were sent, by quarter: the top
   // 10 above is only the best of them, and stays up while fewer are sent
@@ -200,7 +207,8 @@ export default async function BoulderingGraph({
             color: "rgba(128, 64, 255, 0.5)",
             trend: true,
           },
-        ]}
+          // The graph can't draw a line without points
+        ].filter((serie) => serie.data.length)}
       />
       {problems.length ? (
         <table className="mb-4 w-full table-fixed border-collapse border border-gray-200 text-center text-sm tabular-nums">

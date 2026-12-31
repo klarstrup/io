@@ -29,6 +29,11 @@ async function DiaryExerciseFromParams(props: Props) {
     : undefined;
 
   const mergeWorkouts = searchParams.mergeWorkouts === "true";
+  // The one place to show the workouts at
+  const locationId =
+    typeof searchParams.locationId === "string" && searchParams.locationId
+      ? searchParams.locationId
+      : undefined;
   // The schedule to edit, from a goal set's "Edit schedule"
   const scheduleId =
     typeof searchParams.scheduleId === "string"
@@ -41,6 +46,7 @@ async function DiaryExerciseFromParams(props: Props) {
       mergeWorkouts={mergeWorkouts}
       prType={prType}
       timeframe={timeframe}
+      locationId={locationId}
       scheduleId={scheduleId}
     />
   );

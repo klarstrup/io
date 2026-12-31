@@ -13,11 +13,16 @@ export function DiaryExerciseFilters({
   exerciseId,
   prType,
   timeframe,
+  locationId,
+  locations,
   mergeWorkouts,
 }: {
   exerciseId: number;
   prType?: PRType;
   timeframe: ExerciseHistoryTimeframe;
+  locationId?: string;
+  /** Where it's been done */
+  locations: { id: string; name: string }[];
   mergeWorkouts?: boolean;
 }) {
   return (
@@ -50,6 +55,20 @@ export function DiaryExerciseFilters({
           </option>
         ))}
       </select>
+      {locations.length > 1 ? (
+        <select
+          className={selectClassName + " max-w-40"}
+          name="locationId"
+          defaultValue={locationId || ""}
+        >
+          <option value="">All locations</option>
+          {locations.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      ) : null}
       <label className="cursor-pointer">
         <input
           type="checkbox"
