@@ -1,4 +1,4 @@
-import { TZDate, tz } from "@date-fns/tz";
+import { tz, TZDate } from "@date-fns/tz";
 import { waitUntil } from "@vercel/functions";
 import { Account } from "better-auth/types";
 import {
@@ -22,9 +22,9 @@ import type {
   GQAchievement,
   GQEvent,
   GQExerciseInfo,
+  GQGoalSet,
   GQJournalEntryUnion,
   GQMeal,
-  GQGoalSet,
   GQTodo,
   GQTrip,
   GQWorkout,
@@ -41,12 +41,12 @@ import {
 } from "../sources/ical.server";
 import { MeyersMenus } from "../sources/meyers.server";
 import { PostNordShipmentInformation } from "../sources/postnord.server";
+import type { Steam } from "../sources/steam";
 import {
   SteamAppAchievements,
   SteamStoreItems,
   SteamUserAchievements,
 } from "../sources/steam.server";
-import type { Steam } from "../sources/steam";
 import { DataSource } from "../sources/utils";
 import { WithingsSleepSummarySeries } from "../sources/withings.server";
 import {
@@ -60,10 +60,10 @@ import {
   unique,
   uniqueBy,
 } from "../utils";
+import { proxyCollection } from "../utils.server";
 import { getEventDays, getEventsByName } from "./event";
 import { getUserEvent, getUserEventsBetween } from "./event.server";
 import { getUserSleepsBetween, toSleep } from "./goalSleep.server";
-import { proxyCollection } from "../utils.server";
 import { getGoalTodos } from "./todoSchedules.server";
 import type { ITodoScheduleWithExerciseProgram, IUser } from "./user";
 import { getNextSets, MaterializedWorkoutsView } from "./workout.server";
@@ -377,7 +377,7 @@ export const getUserSearchResults = async (user: IUser, text: string) => {
     )
       .slice(0, 50)
       .map(({ event, count }) => ({
-        ...pick(event, "summary", "start", "end"),
+        ...pick(event, "summary", "start", "end", "location"),
         eventId: event.id,
         count,
         __typename: "SearchEvent" as const,

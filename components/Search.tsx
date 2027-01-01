@@ -29,6 +29,7 @@ gql`
         events {
           eventId
           summary
+          location
           start
           end
           count
@@ -234,7 +235,8 @@ export function Search() {
                   timeZone={timeZone}
                   isPast={event.end < now}
                 >
-                  {event.summary}
+                  {event.summary}{" "}
+                  {event.location ? <small>{event.location}</small> : null}
                 </Found>
               ))}
             </FieldSetY>

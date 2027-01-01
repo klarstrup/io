@@ -2687,6 +2687,7 @@ export const typeDefs = gql`
     "Of the next there is, or else of the last there was, as are its times"
     eventId: ID!
     summary: String!
+    location: String
     start: Date!
     end: Date!
     "How many there are by the name"
