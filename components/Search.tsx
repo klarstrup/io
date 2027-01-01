@@ -1,8 +1,6 @@
 "use client";
 import { gql } from "@apollo/client";
 import { skipToken, useQuery } from "@apollo/client/react";
-import { tz } from "@date-fns/tz";
-import { format } from "date-fns";
 import type { Route } from "next";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -13,7 +11,7 @@ import {
 } from "../graphql.generated/graphql";
 import { useNow } from "../hooks";
 import { exercisesById } from "../models/exercises";
-import { DEFAULT_TIMEZONE } from "../utils";
+import { dateToString, DEFAULT_TIMEZONE } from "../utils";
 import { CouldntLoad } from "./CouldntLoad";
 import { ExerciseName } from "./ExerciseName";
 import { FieldSetY } from "./FieldSet";
@@ -65,25 +63,38 @@ function Found<R extends string>({
   isPast?: boolean;
   children: ReactNode;
 }) {
+  const formatDay = (date: Date) =>
+    date.toLocaleDateString("en-DK", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone,
+    });
   return (
-    <Link
-      prefetch={false}
-      href={href}
-      className={
-        "flex items-baseline gap-2 rounded-md px-2 py-0.5 outline-none hover:bg-[#ff0]/40 focus-visible:bg-[#ff0]" +
-        (isPast ? " text-black/60" : "")
-      }
-    >
-      <span className="min-w-0 font-medium wrap-break-word">{children}</span>
-      {count && count > 1 ? (
-        <span className="shrink-0 text-xs opacity-75">×{count}</span>
-      ) : null}
+    <div className="flex items-baseline justify-between gap-2">
+      <Link
+        prefetch={false}
+        href={href}
+        className={
+          "flex flex-1 items-baseline gap-2 rounded-md px-2 py-0.5 outline-none hover:bg-[#ff0]/40 focus-visible:bg-[#ff0]" +
+          (isPast ? " text-black/60" : "")
+        }
+      >
+        <span className="min-w-0 font-medium wrap-break-word">{children}</span>
+        {count && count > 1 ? (
+          <span className="shrink-0 text-xs opacity-75">×{count}</span>
+        ) : null}
+      </Link>
       {date ? (
-        <span className="ml-auto shrink-0 text-xs whitespace-nowrap opacity-75">
-          {format(date, "EEE d MMM yyyy", { in: tz(timeZone) })}
-        </span>
+        <Link
+          href={`/diary/${dateToString(date)}`}
+          className="ml-auto shrink-0 cursor-pointer text-xs whitespace-nowrap underline underline-offset-2 opacity-75 hover:text-yellow-400"
+        >
+          {formatDay(date)}
+        </Link>
       ) : null}
-    </Link>
+    </div>
   );
 }
 
