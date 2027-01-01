@@ -86,7 +86,7 @@ function DiaryAgendaDayDayImpl({
         className={
           // Above the day's box, as wide as it: the day in the first row, its
           // all-day events as halves and thirds of the rows after
-          "relative z-5 mx-auto mt-1 grid w-full max-w-lg grid-cols-6 gap-x-0.75 leading-normal transition-colors xl:max-w-none"
+          "relative z-5 mx-auto mt-1 grid w-full max-w-lg grid-cols-6 gap-x-0.75 leading-loose transition-colors xl:max-w-none"
         }
         style={{
           textShadow:
@@ -151,7 +151,7 @@ function DiaryAgendaDayDayImpl({
                   </Link>
                 </>
               ) : null}
-              <DiaryAgendaDayCreateEvent start={new Date(`${dayName}T12:00`)} />
+              <DiaryAgendaDayCreateEvent start={dayRange.start} />
             </DiaryAgendaDayCreateExpander>
           )}
         </div>
