@@ -81,6 +81,7 @@ export function DiaryAgendaDayEntry({
     data: { date, entry },
     disabled: !isDraggable,
   });
+  const isEntryEnd = isSeparatedEnd(entry);
 
   return (
     <div
@@ -115,6 +116,30 @@ export function DiaryAgendaDayEntry({
           }
         />
       ) : null}
+      {isEntryWithSeparatedEnd && cotemporality && !isDragging ? (
+        <div
+          className={
+            "absolute top-1/2 bottom-0 left-0.5 w-1.5 rounded-tl border-t-2 border-l-2 " +
+            (cotemporality === "past"
+              ? " z-2 border-green-400"
+              : cotemporality === "current"
+                ? " z-3 border-[#EDAB00]"
+                : " z-1 border-gray-500")
+          }
+        />
+      ) : null}
+      {isEntryEnd && cotemporality && !isDragging ? (
+        <div
+          className={
+            "absolute top-0 bottom-1/2 left-0.5 w-1.5 rounded-bl border-b-2 border-l-2 " +
+            (cotemporality === "past"
+              ? " z-2 border-green-400"
+              : cotemporality === "current"
+                ? " z-3 border-[#EDAB00]"
+                : " z-1 border-gray-500")
+          }
+        />
+      ) : null}
       <DiaryAgendaDayEntryBody
         entry={entry}
         date={date}
@@ -127,7 +152,6 @@ export function DiaryAgendaDayEntry({
         onContentClick={onContentClick}
         onIconClick={onIconClick}
         cotemporality={cotemporality}
-        isEntryWithSeparatedEnd={isEntryWithSeparatedEnd}
       >
         {children}
       </DiaryAgendaDayEntryBody>
@@ -153,7 +177,6 @@ const DiaryAgendaDayEntryBody = memo(function DiaryAgendaDayEntryBody({
   onContentClick,
   onIconClick,
   cotemporality,
-  isEntryWithSeparatedEnd,
 }: {
   entry: JournalEntry;
   date: Date;
@@ -169,7 +192,6 @@ const DiaryAgendaDayEntryBody = memo(function DiaryAgendaDayEntryBody({
     e: React.MouseEvent<HTMLButtonElement | HTMLDivElement>,
   ) => void;
   cotemporality?: "past" | "current" | "future";
-  isEntryWithSeparatedEnd?: boolean;
 }) {
   const IconContainer = onIconClick ? "button" : "div";
   const timeFormatter = getDateTimeFormat("en-DK", {
@@ -185,30 +207,6 @@ const DiaryAgendaDayEntryBody = memo(function DiaryAgendaDayEntryBody({
 
   return (
     <>
-      {isEntryWithSeparatedEnd && cotemporality ? (
-        <div
-          className={
-            "absolute top-1/2 bottom-0 left-0.5 w-1.5 rounded-tl border-t-2 border-l-2 " +
-            (cotemporality === "past"
-              ? " z-2 border-green-400"
-              : cotemporality === "current"
-                ? " z-3 border-[#EDAB00]"
-                : " z-1 border-gray-500")
-          }
-        />
-      ) : null}
-      {isEntryEnd && cotemporality ? (
-        <div
-          className={
-            "absolute top-0 bottom-1/2 left-0.5 w-1.5 rounded-bl border-b-2 border-l-2 " +
-            (cotemporality === "past"
-              ? " z-2 border-green-400"
-              : cotemporality === "current"
-                ? " z-3 border-[#EDAB00]"
-                : " z-1 border-gray-500")
-          }
-        />
-      ) : null}
       {icon || iconTxt ? (
         <IconContainer
           disabled={iconDisabled}
