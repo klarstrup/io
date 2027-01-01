@@ -642,15 +642,40 @@ export const getUserJournalEntries = (
               : []) {
               if (getDay(menu.date_time) === 3) continue; // wfh wednesday, skip
 
+              const datetime = setHours(menu.date_time, 12, {
+                in: tz("Europe/Copenhagen"),
+              });
+              const location =
+                "H. C. Andersens Blvd. 11, 1553 København, Denmark";
+
+              // Only had when something's on where it's served, and nothing's
+              // on anywhere else. Not counting what's on all day.
+              const dayStart = setHours(menu.date_time, dayStartHour, {
+                in: tz("Europe/Copenhagen"),
+              });
+              const during = (await getEvents()).filter(
+                (event) =>
+                  event.datetype !== "date" &&
+                  !(
+                    event.start <= dayStart && event.end >= addDays(dayStart, 1)
+                  ) &&
+                  event.start <= datetime &&
+                  event.end >= datetime,
+              );
+              if (
+                !during.length ||
+                !during.every((event) => event.location === location)
+              ) {
+                continue;
+              }
+
               yield {
                 __typename: "Meal",
                 id: menu._id.toString(),
-                datetime: setHours(menu.date_time, 12, {
-                  in: tz("Europe/Copenhagen"),
-                }),
+                datetime,
                 type: "LUNCH",
                 mealName: "Lunch",
-                location: "H. C. Andersens Blvd. 11, 1553 København, Denmark",
+                location,
                 foodEntries: unique(
                   menu.menu_sections
                     .filter(

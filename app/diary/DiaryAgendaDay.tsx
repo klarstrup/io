@@ -422,9 +422,9 @@ const sortDayJournalEntries = (
   isFiltered: boolean,
 ) =>
   entries
-    // A meal that's served somewhere is only for when something's on there. It's
-    // left out here, for nothing after this to have to know about it. Not among
-    // meals alone, which nothing is on with.
+    // A meal that's served somewhere is only for when something's on there. The
+    // server leaves the others out; this is for those a browser has saved from
+    // before it did. Not among meals alone, which nothing is on with.
     .filter((entry) => {
       if (entry.__typename !== "Meal" || !entry.location || isFiltered) {
         return true;
