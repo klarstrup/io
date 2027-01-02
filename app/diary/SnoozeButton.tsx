@@ -14,6 +14,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../../components/FormButtons";
 import { useCurrentTime } from "../../hooks";
 import { startOfDayButItRespectsDayStartHour } from "../../utils";
+import { formatDay } from "./diaryUtils";
 
 const partsOfDay = [
   { key: "afternoon", hour: 13, today: "This afternoon", name: "afternoon" },
@@ -66,7 +67,7 @@ export function getSnoozeOptions(from: Date, now: Date) {
     .sort((a, b) => +a.until - +b.until)
     .map((option) => ({
       ...option,
-      label: `${option.label} (${format(startOfDayButItRespectsDayStartHour(option.until), "EEE d MMM")})`,
+      label: `${option.label} (${formatDay(startOfDayButItRespectsDayStartHour(option.until), now)})`,
     }));
 
   return [...laterThatDay, ...days];

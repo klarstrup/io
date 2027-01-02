@@ -84,6 +84,7 @@ import {
 } from "../../utils";
 import { ObjectId } from "../../vendor/objectid";
 import { deleteWorkout, snoozeUserExerciseSchedule } from "./actions";
+import { formatDay } from "./diaryUtils";
 import { NextSets } from "./NextSets";
 import { SetTimer } from "./SetTimer";
 import { WorkoutEntryExerciseSetRow } from "./WorkoutEntryExerciseSetRow";
@@ -1020,9 +1021,7 @@ export function WorkoutForm<R extends string>({
                           style={{ color: "#edab00" }}
                         >
                           last set{" "}
-                          {nextExerciseSet.lastWorkedOutAt.toLocaleDateString(
-                            "da-DK",
-                          )}
+                          {formatDay(nextExerciseSet.lastWorkedOutAt, now)}
                         </Link>
                       </span>
                     ) : null}

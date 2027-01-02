@@ -456,6 +456,31 @@ export function getDateTimeFormat(
   return dateTimeFormat;
 }
 
+/**
+ * A day as it's written out wherever one is, like "Fri 1 Jan". With its year
+ * from half a year off, as nearer than that it can only be the one's. In the
+ * time zone given, or else a TZDate's own, or else the browser's.
+ */
+export const formatDay = (
+  date: Date,
+  now: Date,
+  timeZone = "timeZone" in date && typeof date.timeZone === "string"
+    ? date.timeZone
+    : undefined,
+) =>
+  getDateTimeFormat("en-DK", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(Math.abs(date.getTime() - now.getTime()) >= 183 * 24 * 3600_000 && {
+      year: "numeric",
+    }),
+    timeZone,
+  })
+    .format(date)
+    // Some have a comma after the weekday
+    .replace(",", "");
+
 /** Ref for an opened entry's buttons, which can otherwise end up below the edge of the day or screen */
 /** Puts today in the middle of the screen, with NOW in view */
 export const scrollToNow = () => {

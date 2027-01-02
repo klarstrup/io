@@ -5,13 +5,20 @@ import type { Route } from "next";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { DiaryAgendaDayTodo } from "../app/diary/DiaryAgendaDayTodo";
+import { formatDay } from "../app/diary/diaryUtils";
 import {
   GetUserLocationsDocument,
   SearchDocument,
 } from "../graphql.generated/graphql";
 import { useNow } from "../hooks";
 import { exercisesById } from "../models/exercises";
-import { dateToString, DEFAULT_TIMEZONE } from "../utils";
+import { findLocationAtAddress } from "../models/location";
+import {
+  dateToString,
+  DEFAULT_TIMEZONE,
+  isUTCMidnight,
+  startOfDayButItRespectsDayStartHour,
+} from "../utils";
 import { CouldntLoad } from "./CouldntLoad";
 import { ExerciseName } from "./ExerciseName";
 import { FieldSetY } from "./FieldSet";
@@ -54,6 +61,7 @@ function Found<R extends string>({
   count,
   date,
   timeZone,
+  now,
   isPast,
   children,
 }: {
@@ -61,17 +69,10 @@ function Found<R extends string>({
   count?: number | null;
   date?: Date | null;
   timeZone: string;
+  now: Date;
   isPast?: boolean;
   children: ReactNode;
 }) {
-  const formatDay = (date: Date) =>
-    date.toLocaleDateString("en-DK", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone,
-    });
   return (
     <div className="flex items-baseline justify-between gap-2">
       <Link
@@ -89,10 +90,19 @@ function Found<R extends string>({
       </Link>
       {date ? (
         <Link
-          href={`/diary/${dateToString(date)}`}
-          className="ml-auto shrink-0 cursor-pointer text-xs whitespace-nowrap underline underline-offset-2 opacity-75 hover:text-yellow-400"
+          prefetch={false}
+          // The day the diary has it on: the one before, when it's before a day
+          // starts. Not what has no time, which is midnight UTC of its day.
+          href={`/diary/${dateToString(
+            isUTCMidnight(date)
+              ? date
+              : startOfDayButItRespectsDayStartHour(date),
+          )}`}
+          // Not one of what the arrow keys go through
+          data-day-link
+          className="ml-auto shrink-0 cursor-pointer rounded-md text-xs whitespace-nowrap underline underline-offset-2 opacity-75 outline-none hover:bg-[#ff0]/40 focus-visible:bg-[#ff0]"
         >
-          {formatDay(date)}
+          {formatDay(date, now, timeZone)}
         </Link>
       ) : null}
     </div>
@@ -185,7 +195,9 @@ export function Search() {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
           // From the text through what's found, and back
           const stops = [
-            ...e.currentTarget.querySelectorAll<HTMLElement>("input, a[href]"),
+            ...e.currentTarget.querySelectorAll<HTMLElement>(
+              "input, a[href]:not([data-day-link])",
+            ),
           ];
           const at = stops.indexOf(e.target as HTMLElement);
           const next = stops[at + (e.key === "ArrowDown" ? 1 : -1)];
@@ -233,10 +245,22 @@ export function Search() {
                   count={event.count}
                   date={event.start}
                   timeZone={timeZone}
+                  now={now}
                   isPast={event.end < now}
                 >
                   {event.summary}{" "}
-                  {event.location ? <small>{event.location}</small> : null}
+                  {event.location ? (
+                    <small className="font-normal opacity-75">
+                      {
+                        // Their own place's name, or else what the address
+                        // starts with
+                        findLocationAtAddress(
+                          ownData?.user?.locations ?? [],
+                          event.location,
+                        )?.name ?? event.location.split(/,|\n/)[0]
+                      }
+                    </small>
+                  ) : null}
                 </Found>
               ))}
             </FieldSetY>
@@ -267,6 +291,7 @@ export function Search() {
                   count={stat.exerciseCount}
                   date={stat.workedOutAt}
                   timeZone={timeZone}
+                  now={now}
                 >
                   <ExerciseName
                     exerciseInfo={exercisesById.get(stat.exerciseId)!}
@@ -284,6 +309,7 @@ export function Search() {
                   count={place.visitCount}
                   date={place.mostRecentVisit}
                   timeZone={timeZone}
+                  now={now}
                 >
                   {place.name}
                 </Found>

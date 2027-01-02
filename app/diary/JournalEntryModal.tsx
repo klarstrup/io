@@ -31,7 +31,11 @@ import { DataSource } from "../../sources/dataSource";
 import { DEFAULT_TIMEZONE } from "../../utils";
 import { getEventIcon } from "./DiaryAgendaDayEvent";
 import { getTripIcon } from "./DiaryAgendaDayTrip";
-import { getStationName, REFRESH_DIARY_EVENT } from "./diaryUtils";
+import {
+  formatDay as formatPopupDay,
+  getStationName,
+  REFRESH_DIARY_EVENT,
+} from "./diaryUtils";
 import { EventDescription, linkClassName } from "./EventDescription";
 import {
   AllowCalendarEditing,
@@ -213,13 +217,8 @@ function EntryPopup({
   children?: React.ReactNode;
   sources?: React.ReactNode;
 }) {
-  const formatDay = (date: Date) =>
-    date.toLocaleDateString("en-DK", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      timeZone,
-    });
+  const now = useCurrentTime();
+  const formatDay = (date: Date) => formatPopupDay(date, now, timeZone);
   // Events are stored a millisecond before they end
   const roundedEnd = !end
     ? start

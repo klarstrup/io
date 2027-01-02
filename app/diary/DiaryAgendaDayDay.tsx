@@ -1,5 +1,5 @@
 import { TZDate } from "@date-fns/tz";
-import { isBefore } from "date-fns";
+import { isBefore, setHours } from "date-fns";
 import Link from "next/link";
 import { memo, Suspense, useMemo } from "react";
 import { FieldSetX } from "../../components/FieldSet";
@@ -151,7 +151,7 @@ function DiaryAgendaDayDayImpl({
                   </Link>
                 </>
               ) : null}
-              <DiaryAgendaDayCreateEvent start={dayRange.start} />
+              <DiaryAgendaDayCreateEvent start={setHours(dayRange.start, 12)} />
             </DiaryAgendaDayCreateExpander>
           )}
         </div>

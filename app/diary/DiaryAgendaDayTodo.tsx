@@ -37,7 +37,11 @@ import { DiaryAgendaDayTodoMarkdown } from "./DiaryAgendaDayTodoMarkdown";
 import { TodoGoalFrequency } from "./GoalFrequency";
 import { SnoozeButton } from "./SnoozeButton";
 import { TodoLocationName, TodoLocationSelect } from "./TodoLocation";
-import { getJournalEntryPrincipalDate, scrollIntoView } from "./diaryUtils";
+import {
+  formatDay,
+  getJournalEntryPrincipalDate,
+  scrollIntoView,
+} from "./diaryUtils";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-expressions
 gql`
@@ -89,11 +93,7 @@ export function TodoDue({
             : // Further off a weekday alone could be either week's
               days > 1 && days < 7
               ? format(day, "EEEE")
-              : // Nearer than half a year it can only be the one year's
-                format(
-                  day,
-                  Math.abs(days) < 183 ? "EEE d MMM" : "EEE d MMM yyyy",
-                )}
+              : formatDay(day, today)}
     </span>
   );
 }
